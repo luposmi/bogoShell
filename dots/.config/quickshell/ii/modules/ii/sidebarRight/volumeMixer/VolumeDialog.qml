@@ -12,19 +12,33 @@ WindowDialog {
     id: root
     property bool isSink: true
     backgroundHeight: 600
+    focus: true
+
+    onShowChanged: {
+        if (show) {
+            dialogContent.resetOnShow();
+            Qt.callLater(() => root.forceActiveFocus());
+        }
+    }
+
+    Keys.onPressed: event => {
+        dialogContent.handleKeyPressed(event);
+    }
 
     WindowDialogTitle {
         text: root.isSink ? Translation.tr("Audio output") : Translation.tr("Audio input")
     }
 
     WindowDialogSeparator {
-        Layout.topMargin: -22
+        Layout.topMargin: -16
         Layout.leftMargin: 0
         Layout.rightMargin: 0
     }
 
     VolumeDialogContent {
+        id: dialogContent
         isSink: root.isSink
+        onRequestDismiss: root.dismiss()
     }
 
     WindowDialogButtonRow {

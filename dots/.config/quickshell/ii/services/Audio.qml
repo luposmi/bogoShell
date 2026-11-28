@@ -26,10 +26,10 @@ Singleton {
     property bool muted: !usePulseFallback ? (sink?.audio?.muted ?? false) : pactlMuted
     
     function friendlyDeviceName(node) {
-        return (node.nickname || node.description || Translation.tr("Unknown"));
+        return (node?.nickname || node?.description || Translation.tr("Unknown"));
     }
     function appNodeDisplayName(node) {
-        return (node.properties["application.name"] || node.description || node.name)
+        return (node?.properties?.["application.name"] || node?.description || node?.name || "")
     }
 
     // Lists
