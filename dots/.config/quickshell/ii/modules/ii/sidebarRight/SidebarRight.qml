@@ -10,6 +10,7 @@ import Quickshell.Hyprland
 Scope {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
+    property bool instantOpen: false
 
     PanelWindow {
         id: panelWindow
@@ -21,7 +22,7 @@ Scope {
 
         exclusiveZone: 0
         implicitWidth: sidebarWidth
-        WlrLayershell.namespace: "quickshell:sidebarRight"
+        WlrLayershell.namespace: root.instantOpen ? "quickshell:sidebarRightInstant" : "quickshell:sidebarRight"
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
@@ -36,6 +37,7 @@ Scope {
                 GlobalFocusGrab.addDismissable(panelWindow);
             } else {
                 GlobalFocusGrab.removeDismissable(panelWindow);
+                root.instantOpen = false;
             }
         }
         Connections {
@@ -67,6 +69,31 @@ Scope {
         }
     }
 
+    function toggleDialog(propName) {
+        const content = sidebarContentLoader.item;
+        if (GlobalStates.sidebarRightOpen && content && content[propName]) {
+            content[propName] = false;
+            content.closeSidebarOnDialogDismiss = false;
+            GlobalStates.sidebarRightOpen = false;
+        } else {
+            const shouldCloseBoth = !GlobalStates.sidebarRightOpen || !!(content && content.closeSidebarOnDialogDismiss);
+            if (!GlobalStates.sidebarRightOpen)
+                root.instantOpen = true;
+            GlobalStates.sidebarRightOpen = true;
+            Qt.callLater(() => {
+                const c = sidebarContentLoader.item;
+                if (!c) return;
+                c.closeSidebarOnDialogDismiss = shouldCloseBoth;
+                c.showWifiDialog = false;
+                c.showBluetoothDialog = false;
+                c.showAudioOutputDialog = false;
+                c.showAudioInputDialog = false;
+                c.showNightLightDialog = false;
+                c[propName] = true;
+            });
+        }
+    }
+
     IpcHandler {
         target: "sidebarRight"
 
@@ -81,6 +108,14 @@ Scope {
         function open(): void {
             GlobalStates.sidebarRightOpen = true;
         }
+
+        function bluetoothToggle(): void {
+            root.toggleDialog("showBluetoothDialog");
+        }
+
+        function audioOutputToggle(): void {
+            root.toggleDialog("showAudioOutputDialog");
+        }
     }
 
     GlobalShortcut {
@@ -89,6 +124,22 @@ Scope {
 
         onPressed: {
             GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
+        }
+    }
+    GlobalShortcut {
+        name: "bluetoothToggle"
+        description: "Toggles Bluetooth devices dialog on press"
+
+        onPressed: {
+            root.toggleDialog("showBluetoothDialog");
+        }
+    }
+    GlobalShortcut {
+        name: "audioOutputToggle"
+        description: "Toggles audio output mixer dialog on press"
+
+        onPressed: {
+            root.toggleDialog("showAudioOutputDialog");
         }
     }
     GlobalShortcut {

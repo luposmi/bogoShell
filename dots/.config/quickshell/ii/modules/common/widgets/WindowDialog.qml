@@ -9,6 +9,7 @@ Rectangle {
     id: root
 
     property bool show: false
+    property bool animate: true
     default property alias contentData: contentColumn.data
     property real backgroundHeight: dialogBackground.implicitHeight
     property real backgroundWidth: 350
@@ -24,6 +25,7 @@ Rectangle {
 
     color: root.show ? Appearance.colors.colScrim : ColorUtils.transparentize(Appearance.colors.colScrim)
     Behavior on color {
+        enabled: root.animate
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
     }
     visible: dialogBackground.implicitHeight > 0
@@ -53,6 +55,7 @@ Rectangle {
         implicitWidth: root.backgroundWidth
         implicitHeight: contentColumn.implicitHeight + dialogBackground.radius * 2
         Behavior on implicitHeight {
+            enabled: root.animate
             NumberAnimation {
                 id: dialogBackgroundHeightAnimation
                 duration: Appearance.animation.elementMoveFast.duration
@@ -61,6 +64,7 @@ Rectangle {
             }
         }
         Behavior on y {
+            enabled: root.animate
             NumberAnimation {
                 duration: dialogBackgroundHeightAnimation.duration
                 easing.type: dialogBackgroundHeightAnimation.easing.type
@@ -83,6 +87,7 @@ Rectangle {
             spacing: 16
             opacity: root.show ? 1 : 0
             Behavior on opacity {
+                enabled: root.animate
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
 

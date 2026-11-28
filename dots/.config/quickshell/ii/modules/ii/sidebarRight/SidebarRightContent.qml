@@ -27,12 +27,14 @@ Item {
     property bool showBluetoothDialog: false
     property bool showNightLightDialog: false
     property bool showWifiDialog: false
+    property bool closeSidebarOnDialogDismiss: false
     property bool editMode: false
 
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
             if (!GlobalStates.sidebarRightOpen) {
+                root.closeSidebarOnDialogDismiss = false;
                 root.showWifiDialog = false;
                 root.showBluetoothDialog = false;
                 root.showAudioOutputDialog = false;
@@ -160,10 +162,28 @@ Item {
         readonly property bool shown: root[shownPropertyString]
         anchors.fill: parent
 
-        onShownChanged: if (shown) toggleDialogLoader.active = true;
-        active: shown
-        onActiveChanged: {
-            if (active) {
+        active: false
+
+        onShownChanged: {
+            if (shown) {
+                if (!toggleDialogLoader.active) {
+                    toggleDialogLoader.active = true;
+                } else if (item) {
+                    item.animate = !root.closeSidebarOnDialogDismiss;
+                    item.show = true;
+                    item.forceActiveFocus();
+                }
+            } else if (item) {
+                item.animate = !root.closeSidebarOnDialogDismiss;
+                item.show = false;
+                if (item && !item.visible) {
+                    toggleDialogLoader.active = false;
+                }
+            }
+        }
+        onLoaded: {
+            if (shown && item) {
+                item.animate = !root.closeSidebarOnDialogDismiss;
                 item.show = true;
                 item.forceActiveFocus();
             }
@@ -171,11 +191,17 @@ Item {
         Connections {
             target: toggleDialogLoader.item
             function onDismiss() {
-                toggleDialogLoader.item.show = false
+                const closeSidebar = root.closeSidebarOnDialogDismiss;
                 root[toggleDialogLoader.shownPropertyString] = false;
+                if (closeSidebar) {
+                    root.closeSidebarOnDialogDismiss = false;
+                    GlobalStates.sidebarRightOpen = false;
+                }
             }
             function onVisibleChanged() {
-                if (!toggleDialogLoader.item.visible && !root[toggleDialogLoader.shownPropertyString]) toggleDialogLoader.active = false;
+                if (toggleDialogLoader.item && !toggleDialogLoader.item.visible && !root[toggleDialogLoader.shownPropertyString]) {
+                    toggleDialogLoader.active = false;
+                }
             }
         }
     }
@@ -190,18 +216,23 @@ Item {
         Connections {
             target: quickPanelImplLoader.item
             function onOpenAudioOutputDialog() {
+                root.closeSidebarOnDialogDismiss = false;
                 root.showAudioOutputDialog = true;
             }
             function onOpenAudioInputDialog() {
+                root.closeSidebarOnDialogDismiss = false;
                 root.showAudioInputDialog = true;
             }
             function onOpenBluetoothDialog() {
+                root.closeSidebarOnDialogDismiss = false;
                 root.showBluetoothDialog = true;
             }
             function onOpenNightLightDialog() {
+                root.closeSidebarOnDialogDismiss = false;
                 root.showNightLightDialog = true;
             }
             function onOpenWifiDialog() {
+                root.closeSidebarOnDialogDismiss = false;
                 root.showWifiDialog = true;
             }
         }
