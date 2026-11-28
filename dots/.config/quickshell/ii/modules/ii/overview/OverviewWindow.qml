@@ -43,6 +43,7 @@ Item { // Window
     property var targetWindowHeight: windowData?.size[1] * scale * heightRatio
     property bool hovered: false
     property bool pressed: false
+    property bool selected: false
 
     property bool centerIcons: Config.options.overview.centerIcons
     property real iconGapRatio: 0.06
@@ -58,7 +59,7 @@ Item { // Window
     y: initY
     width: targetWindowWidth
     height: targetWindowHeight
-    opacity: windowData.monitor == widgetMonitorId ? 1 : 0.4
+    opacity: windowData.monitor == widgetMonitorId ? 0.8 : 0.4
 
     property real topLeftRadius
     property real topRightRadius
@@ -90,55 +91,82 @@ Item { // Window
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }
 
-    ScreencopyView {
-        id: windowPreview
-        anchors.fill: parent
-        captureSource: GlobalStates.overviewOpen ? root.toplevel : null
-        live: true
+    property bool previewActive: true
+    readonly property string layoutKey: `${windowData?.workspace?.id ?? -1}:${windowData?.at?.[0] ?? 0},${windowData?.at?.[1] ?? 0}:${windowData?.size?.[0] ?? 0}x${windowData?.size?.[1] ?? 0}`
+    onLayoutKeyChanged: {
+        if (GlobalStates.overviewOpen)
+            previewResetDelayTimer.restart();
+    }
 
-        // Color overlay for interactions
-        Rectangle {
-            anchors.fill: parent
-            topLeftRadius: root.topLeftRadius
-            topRightRadius: root.topRightRadius
-            bottomRightRadius: root.bottomRightRadius
-            bottomLeftRadius: root.bottomLeftRadius
-            color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) : 
-                hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) : 
-                ColorUtils.transparentize(Appearance.colors.colLayer2)
-            border.color : ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.88)
-            border.width : 1
+    // Wait for Hyprland's move/resize animation to settle, then destroy & recreate ScreencopyView
+    Timer {
+        id: previewResetDelayTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            root.previewActive = false;
+            previewRecreateTimer.restart();
         }
+    }
 
-        StyledImage {
-            id: windowIcon
-            property real baseSize: Math.min(root.targetWindowWidth, root.targetWindowHeight)
-            anchors {
-                top: root.centerIcons ? undefined : parent.top
-                left: root.centerIcons ? undefined : parent.left
-                centerIn: root.centerIcons ? parent : undefined
-                margins: baseSize * root.iconGapRatio
-            }
-            property var iconSize: {
-                // console.log("-=-=-", root.toplevel.title, "-=-=-")
-                // console.log("Target window size:", targetWindowWidth, targetWindowHeight)
-                // console.log("Icon ratio:", root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio)
-                // console.log("Scale:", root.monitorData.scale)
-                // console.log("Final:", Math.min(targetWindowWidth, targetWindowHeight) * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio) / root.monitorData.scale)
-                return baseSize * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio);
-            }
-            mipmap: true
-            Layout.alignment: Qt.AlignHCenter
-            source: root.iconPath
-            width: iconSize
-            height: iconSize
+    Timer {
+        id: previewRecreateTimer
+        interval: 40
+        repeat: false
+        onTriggered: {
+            root.previewActive = true;
+        }
+    }
 
-            Behavior on width {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-            }
-            Behavior on height {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-            }
+    Loader {
+        id: previewLoader
+        anchors.fill: parent
+        active: GlobalStates.overviewOpen && root.previewActive
+        sourceComponent: ScreencopyView {
+            anchors.fill: parent
+            captureSource: root.toplevel
+            live: true
+        }
+    }
+
+    // Color overlay for interactions
+    Rectangle {
+        anchors.fill: parent
+        topLeftRadius: root.topLeftRadius
+        topRightRadius: root.topRightRadius
+        bottomRightRadius: root.bottomRightRadius
+        bottomLeftRadius: root.bottomLeftRadius
+        color: pressed ? ColorUtils.transparentize(Appearance.colors.colLayer2Active, 0.5) :
+            selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82) :
+            hovered ? ColorUtils.transparentize(Appearance.colors.colLayer2Hover, 0.7) :
+            ColorUtils.transparentize(Appearance.colors.colLayer2)
+        border.color: selected ? Appearance.colors.colPrimaryContainer : ColorUtils.transparentize(Appearance.m3colors.m3outline, 0.88)
+        border.width: selected ? 3 : 1
+    }
+
+    StyledImage {
+        id: windowIcon
+        property real baseSize: Math.min(root.targetWindowWidth, root.targetWindowHeight)
+        anchors {
+            top: root.centerIcons ? undefined : parent.top
+            left: root.centerIcons ? undefined : parent.left
+            centerIn: root.centerIcons ? parent : undefined
+            margins: baseSize * root.iconGapRatio
+        }
+        property var iconSize: {
+            return baseSize * (root.compactMode ? root.iconToWindowRatioCompact : root.iconToWindowRatio);
+        }
+        mipmap: true
+        Layout.alignment: Qt.AlignHCenter
+        source: root.iconPath
+        width: iconSize
+        height: iconSize
+
+        Behavior on width {
+            animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+        }
+        Behavior on height {
+            animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
         }
     }
 }

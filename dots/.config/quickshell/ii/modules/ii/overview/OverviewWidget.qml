@@ -46,6 +46,227 @@ Item {
 
     property int draggingFromWorkspace: -1
     property int draggingTargetWorkspace: -1
+    property string selectedWindowAddress: ""
+
+    function initSelection() {
+        // Pick the actual active Hyprland window (focusHistoryID === 0) if it's in the current workspace group
+        const clients = HyprlandData.windowList ?? [];
+        const activeWin = clients.find(w => w && w.focusHistoryID === 0);
+        if (activeWin && activeWin.address) {
+            for (let i = 0; i < windowRepeater.count; i++) {
+                const w = windowRepeater.itemAt(i);
+                if (w && w.address === activeWin.address) {
+                    root.selectedWindowAddress = activeWin.address;
+                    return;
+                }
+            }
+        }
+        // Fallback: first window on active workspace, then any window in overview
+        const activeWs = root.effectiveActiveWorkspaceId;
+        let firstAny = "";
+        for (let i = 0; i < windowRepeater.count; i++) {
+            const w = windowRepeater.itemAt(i);
+            if (!w || !w.address) continue;
+            if (!firstAny) firstAny = w.address;
+            if (w.windowData?.workspace?.id === activeWs) {
+                root.selectedWindowAddress = w.address;
+                return;
+            }
+        }
+        root.selectedWindowAddress = firstAny;
+    }
+
+    function digitFromKeyEvent(event) {
+        // Wayland/XKB hardware scancodes 10..19 are physical keys 1..9, 0 regardless of Shift or keymap
+        const sc = event.nativeScanCode;
+        if (sc >= 10 && sc <= 18) return sc - 9;
+        if (sc === 19) return 10;
+
+        // Direct Qt key codes (unshifted or numpad)
+        if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) return event.key - Qt.Key_0;
+        if (event.key === Qt.Key_0) return 10;
+
+        // Fallback for shifted US/DE symbols if nativeScanCode is unavailable
+        const shiftedMap = {
+            "!": 1, "@": 2, "\"": 2, "#": 3, "§": 3, "$": 4,
+            "%": 5, "^": 6, "&": 7, "/": 7, "*": 8, "(": 9, ")": 10, "=": 10
+        };
+        if (event.text && shiftedMap[event.text] !== undefined)
+            return shiftedMap[event.text];
+        return 0;
+    }
+
+    function selectFirstWindowInWorkspace(wsId) {
+        for (let i = 0; i < windowRepeater.count; i++) {
+            const w = windowRepeater.itemAt(i);
+            if (w && w.windowData?.workspace?.id === wsId) {
+                root.selectedWindowAddress = w.address;
+                return;
+            }
+        }
+    }
+
+    function findNeighborWindow(addr, dx, dy, sameWorkspaceOnly) {
+        const items = [];
+        let current = null;
+        for (let i = 0; i < windowRepeater.count; i++) {
+            const w = windowRepeater.itemAt(i);
+            if (!w || !w.address) continue;
+            const entry = {
+                addr: w.address,
+                cx: w.x + w.width / 2,
+                cy: w.y + w.height / 2,
+                ws: w.windowData?.workspace?.id ?? -1
+            };
+            items.push(entry);
+            if (w.address === addr)
+                current = entry;
+        }
+        if (!current)
+            return null;
+
+        let best = null;
+        let bestScore = Infinity;
+        for (let i = 0; i < items.length; i++) {
+            const cand = items[i];
+            if (cand.addr === current.addr) continue;
+            if (sameWorkspaceOnly && cand.ws !== current.ws) continue;
+            const vx = cand.cx - current.cx;
+            const vy = cand.cy - current.cy;
+            const primary = dx !== 0 ? vx * dx : vy * dy;
+            if (primary <= 2) continue;
+            const perp = dx !== 0 ? Math.abs(vy) : Math.abs(vx);
+            const score = primary + perp * 2.5;
+            if (score < bestScore) {
+                bestScore = score;
+                best = cand;
+            }
+        }
+        return best;
+    }
+
+    function selectWindowInDirection(dx, dy) {
+        if (!root.selectedWindowAddress || !windowByAddress[root.selectedWindowAddress]) {
+            root.initSelection();
+            return;
+        }
+        const best = root.findNeighborWindow(root.selectedWindowAddress, dx, dy, false);
+        if (best) {
+            root.selectedWindowAddress = best.addr;
+        }
+    }
+
+    function focusSelectedWindow() {
+        const addr = root.selectedWindowAddress;
+        GlobalStates.overviewOpen = false;
+        if (addr && windowByAddress[addr]) {
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${addr}" })`);
+        }
+    }
+
+    Timer {
+        id: refreshWindowListTimer
+        interval: 60
+        repeat: false
+        onTriggered: HyprlandData.updateWindowList()
+    }
+
+    function moveSelectedWindowInDirection(dx, dy) {
+        const addr = root.selectedWindowAddress;
+        const win = addr ? windowByAddress[addr] : null;
+        if (!addr || !win)
+            return;
+
+        // First try swapping with a neighboring window on the same workspace by explicit address
+        const sameWsNeighbor = root.findNeighborWindow(addr, dx, dy, true);
+        if (sameWsNeighbor) {
+            Hyprland.dispatch(`hl.dsp.window.swap({ window = "address:${addr}", with = "address:${sameWsNeighbor.addr}" })`);
+            refreshWindowListTimer.restart();
+            return;
+        }
+
+        // At the workspace edge: move window into the adjacent workspace cell in the overview grid
+        const curWs = win.workspace?.id ?? -1;
+        if (curWs > 0) {
+            const newRow = root.getWsRow(curWs) + dy;
+            const newCol = root.getWsColumn(curWs) + dx;
+            if (newRow >= 0 && newRow < Config.options.overview.rows && newCol >= 0 && newCol < Config.options.overview.columns) {
+                const targetWs = root.workspaceGroup * root.workspacesShown + root.getWsInCell(newRow, newCol);
+                Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${targetWs}, follow = false, window = "address:${addr}" })`);
+                refreshWindowListTimer.restart();
+            }
+        }
+    }
+
+    function handleKeyPressed(event) {
+        if (event.key === Qt.Key_Escape) {
+            GlobalStates.overviewOpen = false;
+            event.accepted = true;
+            return;
+        }
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            root.focusSelectedWindow();
+            event.accepted = true;
+            return;
+        }
+        const shifted = !!(event.modifiers & Qt.ShiftModifier);
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_H) {
+            if (shifted) root.moveSelectedWindowInDirection(-1, 0);
+            else root.selectWindowInDirection(-1, 0);
+            event.accepted = true;
+            return;
+        }
+        if (event.key === Qt.Key_Right || event.key === Qt.Key_L) {
+            if (shifted) root.moveSelectedWindowInDirection(1, 0);
+            else root.selectWindowInDirection(1, 0);
+            event.accepted = true;
+            return;
+        }
+        if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
+            if (shifted) root.moveSelectedWindowInDirection(0, -1);
+            else root.selectWindowInDirection(0, -1);
+            event.accepted = true;
+            return;
+        }
+        if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
+            if (shifted) root.moveSelectedWindowInDirection(0, 1);
+            else root.selectWindowInDirection(0, 1);
+            event.accepted = true;
+            return;
+        }
+        if (!shifted && event.key === Qt.Key_C && root.selectedWindowAddress) {
+            Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${root.selectedWindowAddress}" })`);
+            refreshWindowListTimer.restart();
+            event.accepted = true;
+            return;
+        }
+        if (!shifted && event.key === Qt.Key_V && root.selectedWindowAddress) {
+            Hyprland.dispatch(`hl.dsp.window.float({ action = "toggle", window = "address:${root.selectedWindowAddress}" })`);
+            refreshWindowListTimer.restart();
+            event.accepted = true;
+            return;
+        }
+
+        const digit = root.digitFromKeyEvent(event);
+        if (digit > 0) {
+            const targetWs = root.workspaceGroup * root.workspacesShown + digit;
+            if (shifted) {
+                if (root.selectedWindowAddress) {
+                    Hyprland.dispatch(`hl.dsp.window.move({ workspace = ${targetWs}, follow = false, window = "address:${root.selectedWindowAddress}" })`);
+                    refreshWindowListTimer.restart();
+                }
+            } else {
+                Hyprland.dispatch(`hl.dsp.focus({ workspace = ${targetWs} })`);
+                root.selectFirstWindowInWorkspace(targetWs);
+            }
+            event.accepted = true;
+            return;
+        }
+    }
+
+    Component.onCompleted: {
+        Qt.callLater(() => root.initSelection());
+    }
 
     implicitWidth: overviewBackground.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: overviewBackground.implicitHeight + Appearance.sizes.elevationMargin * 2
@@ -70,12 +291,14 @@ Item {
 
     StyledRectangularShadow {
         target: overviewBackground
+        opacity: 0.5
     }
-    Rectangle { // Background
+    Rectangle { // Background & blank workspaces at 0.5 opacity
         id: overviewBackground
         property real padding: 10
         anchors.fill: parent
         anchors.margins: Appearance.sizes.elevationMargin
+        opacity: 0.5
 
         implicitWidth: workspaceColumnLayout.implicitWidth + padding * 2
         implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
@@ -130,7 +353,7 @@ Item {
                                     weight: Font.DemiBold
                                     family: Appearance.font.family.expressive
                                 }
-                                color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.8)
+                                color: Appearance.colors.colOnLayer1
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -165,14 +388,16 @@ Item {
                 }
             }
         }
+    }
 
-        Item { // Windows & focused workspace indicator
-            id: windowSpace
-            anchors.centerIn: parent
-            implicitWidth: workspaceColumnLayout.implicitWidth
-            implicitHeight: workspaceColumnLayout.implicitHeight
+    Item { // Windows & focused workspace indicator (sibling so previews stay at 0.8 opacity)
+        id: windowSpace
+        anchors.centerIn: overviewBackground
+        implicitWidth: workspaceColumnLayout.implicitWidth
+        implicitHeight: workspaceColumnLayout.implicitHeight
 
             Repeater { // Window repeater
+                id: windowRepeater
                 model: ScriptModel {
                     values: {
                         // console.log(JSON.stringify(ToplevelManager.toplevels.values.map(t => t), null, 2))
@@ -195,6 +420,7 @@ Item {
                     scale: root.scale
                     widgetMonitor: HyprlandData.monitors.find(m => m.id == root.monitor.id)
                     windowData: windowByAddress[address]
+                    selected: address === root.selectedWindowAddress
 
                     property bool atInitPosition: (initX == x && initY == y)
 
@@ -341,5 +567,4 @@ Item {
                 }
             }
         }
-    }
 }
