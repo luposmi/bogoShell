@@ -33,6 +33,7 @@ MouseArea { // Notification group area
         dragIndexDiff == 2 ? (parentDragDistance * 0.1) : 0
 
     function destroyWithAnimation(left = false) {
+        if (destroyAnimation.running) return;
         root.qmlParent.resetDrag()
         background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
         destroyAnimation.left = left;
@@ -41,13 +42,18 @@ MouseArea { // Notification group area
 
     hoverEnabled: true
     onContainsMouseChanged: {
-        if (!root.popup) return;
+        if (!root.popup || destroyAnimation.running) return;
         if (root.containsMouse) root.notifications.forEach(notif => {
             Notifications.cancelTimeout(notif.notificationId);
         });
         else root.notifications.forEach(notif => {
             Notifications.timeoutNotification(notif.notificationId);
         });
+    }
+
+    onDoubleClicked: (mouse) => {
+        if (mouse.button === Qt.LeftButton)
+            root.destroyWithAnimation();
     }
 
     SequentialAnimation { // Drag finish animation
@@ -92,6 +98,11 @@ MouseArea { // Notification group area
 
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) 
+                root.destroyWithAnimation();
+        }
+
+        onDoubleClicked: (mouse) => {
+            if (mouse.button === Qt.LeftButton)
                 root.destroyWithAnimation();
         }
 

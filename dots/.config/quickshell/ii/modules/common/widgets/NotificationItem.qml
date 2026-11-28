@@ -32,6 +32,7 @@ Item { // Notification item area
     implicitHeight: background.implicitHeight
 
     function destroyWithAnimation(left = false) {
+        if (destroyAnimation.running) return;
         root.qmlParent.resetDrag()
         background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
         destroyAnimation.left = left;
@@ -72,6 +73,12 @@ Item { // Notification item area
 
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) {
+                root.destroyWithAnimation();
+            }
+        }
+
+        onDoubleClicked: (mouse) => {
+            if (mouse.button === Qt.LeftButton) {
                 root.destroyWithAnimation();
             }
         }

@@ -25,6 +25,7 @@ Singleton {
             "text": action.text,
         })) ?? []
         property bool popup: false
+        property bool unread: false
         property bool isTransient: notification?.hints.transient ?? false
         property string appIcon: notification?.appIcon ?? ""
         property string appName: notification?.appName ?? ""
@@ -177,6 +178,7 @@ Singleton {
                         "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
                     });
                 }
+                newNotifObject.unread = true;
                 root.unread++;
             }
             root.notify(newNotifObject);
@@ -186,6 +188,9 @@ Singleton {
     }
 
     function markAllRead() {
+        root.list.forEach((notif) => {
+            notif.unread = false;
+        });
         root.unread = 0;
     }
 
@@ -194,6 +199,9 @@ Singleton {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
         if (index !== -1) {
+            if (root.list[index].unread) {
+                root.unread = Math.max(0, root.unread - 1);
+            }
             root.list.splice(index, 1);
             notifFileView.setText(stringifyList(root.list));
             triggerListChange()
@@ -206,6 +214,7 @@ Singleton {
 
     function discardAllNotifications() {
         root.list = []
+        root.unread = 0
         triggerListChange()
         notifFileView.setText(stringifyList(root.list));
         notifServer.trackedNotifications.values.forEach((notif) => {
@@ -217,7 +226,7 @@ Singleton {
     function cancelTimeout(id) {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         if (root.list[index] != null)
-            root.list[index].timer.stop();
+            root.list[index].timer?.stop();
     }
 
     function timeoutNotification(id) {
