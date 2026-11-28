@@ -14,9 +14,10 @@ MouseArea {
     id: root
     property bool borderless: Config.options.bar.borderless
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
+    readonly property bool isPlaying: activePlayer?.isPlaying ?? false
     readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle) || Translation.tr("No media")
 
-    Layout.fillHeight: true
+    Layout.fillHeight: false
     implicitHeight: mediaCircProg.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
 
@@ -24,18 +25,18 @@ MouseArea {
         running: activePlayer?.playbackState == MprisPlaybackState.Playing
         interval: Config.options.resources.updateInterval
         repeat: true
-        onTriggered: activePlayer.positionChanged()
+        onTriggered: activePlayer?.positionChanged()
     }
 
     acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     onPressed: (event) => {
         if (event.button === Qt.MiddleButton) {
-            activePlayer.togglePlaying();
+            activePlayer?.togglePlaying();
         } else if (event.button === Qt.BackButton) {
-            activePlayer.previous();
+            activePlayer?.previous();
         } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
-            activePlayer.next();
+            activePlayer?.next();
         } else if (event.button === Qt.LeftButton) {
             GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
         }
@@ -47,8 +48,8 @@ MouseArea {
         implicitSize: 20
 
         lineWidth: Appearance.rounding.unsharpen
-        value: activePlayer?.position / activePlayer?.length
-        colPrimary: Appearance.colors.colOnSecondaryContainer
+        value: root.isPlaying ? (activePlayer?.length > 0 ? activePlayer.position / activePlayer.length : 1) : 0
+        colPrimary: root.isPlaying ? Appearance.colors.colPrimary : Appearance.colors.colOnSecondaryContainer
         enableAnimation: false
 
         Item {
@@ -59,9 +60,9 @@ MouseArea {
             MaterialSymbol {
                 anchors.centerIn: parent
                 fill: 1
-                text: activePlayer?.isPlaying ? "pause" : "music_note"
+                text: root.isPlaying ? "pause" : (activePlayer ? "play_arrow" : "music_off")
                 iconSize: Appearance.font.pixelSize.normal
-                color: Appearance.m3colors.m3onSecondaryContainer
+                color: root.isPlaying ? Appearance.colors.colPrimary : Appearance.m3colors.m3onSecondaryContainer
             }
         }
     }

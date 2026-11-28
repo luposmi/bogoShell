@@ -31,7 +31,7 @@ Scope {
         }
 
         color: "transparent"
-        implicitWidth: Appearance.sizes.notificationPopupWidth
+        implicitWidth: Appearance.sizes.notificationPopupWidth + 16
 
         NotificationListView {
             id: listview
@@ -39,10 +39,10 @@ Scope {
                 top: parent.top
                 bottom: parent.bottom
                 right: parent.right
-                rightMargin: 4
-                topMargin: 4
+                rightMargin: 16
+                topMargin: 16
             }
-            implicitWidth: parent.width - Appearance.sizes.elevationMargin * 2
+            implicitWidth: Appearance.sizes.notificationPopupWidth - Appearance.sizes.elevationMargin * 2
             popup: true
         }
     }

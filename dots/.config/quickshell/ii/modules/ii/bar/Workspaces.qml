@@ -23,11 +23,11 @@ ButtonMouseArea {
     property bool vertical: Config.options.bar.vertical
     property bool superPressAndHeld: false // Relevant modifications at bottom of file
 
-    property real workspaceButtonWidth: 26
+    property real workspaceButtonWidth: vertical ? 30 : 26
     property real activeWorkspaceMargin: 2
     property real activeWorkspaceSize: workspaceButtonWidth - activeWorkspaceMargin * 2
-    property real workspaceIconSize: workspaceButtonWidth * 0.69
-    property real workspaceIconSizeShrinked: workspaceButtonWidth * 0.55
+    property real workspaceIconSize: NumberUtils.roundToEven(workspaceButtonWidth * 0.69)
+    property real workspaceIconSizeShrinked: NumberUtils.roundToEven(workspaceButtonWidth * 0.55)
     property real workspaceIconOpacityShrinked: 1
     property real workspaceIconMarginShrinked: -4
     property int workspaceIndexInGroup: (monitor?.activeWorkspace?.id - 1) % wsModel.shownCount
@@ -218,6 +218,9 @@ ButtonMouseArea {
                     id: wsApp
                     property var biggestWindow: wsModel.biggestWindow[index]
                     property var mainAppIconSource: Quickshell.iconPath(AppSearch.guessIcon(biggestWindow?.class), "image-missing")
+                    property bool useMonochrome: Config.options.bar.workspaces.monochromeIcons
+                    property real iconOpacity: !Config.options?.bar.workspaces.showAppIcons ? 0 : (wsApp.biggestWindow && !root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? 1 : wsApp.biggestWindow ? root.workspaceIconOpacityShrinked : 0
+                    property real iconScale: ((!root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? root.workspaceIconSize : root.workspaceIconSizeShrinked) / root.workspaceIconSize
 
                     AppIcon {
                         id: appIcon
@@ -225,18 +228,23 @@ ButtonMouseArea {
                         anchors {
                             bottom: parent.bottom
                             right: parent.right
-                            bottomMargin: (parent.implicitHeight - root.workspaceButtonWidth) / 2 + cornerMargin
-                            rightMargin: (parent.implicitWidth - root.workspaceButtonWidth) / 2 + cornerMargin
+                            bottomMargin: Math.round((parent.implicitHeight - root.workspaceButtonWidth) / 2 + cornerMargin)
+                            rightMargin: Math.round((parent.implicitWidth - root.workspaceButtonWidth) / 2 + cornerMargin)
                         }
 
                         animated: !wsApp.biggestWindow // Prevent the "image-missing" icon
-                        visible: false // Prevent dupe: the colorizer already copies the icon
+                        opacity: wsApp.useMonochrome ? 1 : wsApp.iconOpacity
+                        scale: wsApp.useMonochrome ? 1 : wsApp.iconScale
+                        visible: !wsApp.useMonochrome && opacity > 0
 
                         source: wsApp.mainAppIconSource
-                        implicitSize: NumberUtils.roundToEven(root.workspaceIconSize)
+                        implicitSize: root.workspaceIconSize
 
                         Behavior on opacity {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                        }
+                        Behavior on scale {
+                            animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
                         }
                         Behavior on cornerMargin {
                             animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
@@ -246,24 +254,25 @@ ButtonMouseArea {
                     Circle {
                         id: iconMask
                         visible: false
-                        layer.enabled: true
+                        layer.enabled: wsApp.useMonochrome
                         diameter: appIcon.implicitSize
                     }
 
-                    Loader { // Somehow putting this multieffect in a loader prevents it from not showing up
+                    Loader { // Only apply Colorizer when monochromeIcons is enabled
                         id: colorizer
+                        active: wsApp.useMonochrome
                         anchors.fill: appIcon
                         sourceComponent: Colorizer {
                             implicitWidth: appIcon.implicitWidth
                             implicitHeight: appIcon.implicitHeight
                             colorizationColor: Appearance.m3colors.darkmode ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnPrimary
-                            colorization: Config.options.bar.workspaces.monochromeIcons ? 0.8 : 0.5
+                            colorization: 0.8
                             brightness: 0
                             source: appIcon
 
-                            opacity: !Config.options?.bar.workspaces.showAppIcons ? 0 : (wsApp.biggestWindow && !root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? 1 : wsApp.biggestWindow ? root.workspaceIconOpacityShrinked : 0
+                            opacity: wsApp.iconOpacity
                             visible: opacity > 0
-                            scale: ((!root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? root.workspaceIconSize : root.workspaceIconSizeShrinked) / root.workspaceIconSize
+                            scale: wsApp.iconScale
 
                             Behavior on opacity {
                                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

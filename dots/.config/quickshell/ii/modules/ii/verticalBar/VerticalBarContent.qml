@@ -38,7 +38,7 @@ Item { // Bar content region
         id: barBackground
         anchors {
             fill: parent
-            margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
+            margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0
         }
         color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
@@ -46,162 +46,63 @@ Item { // Bar content region
         border.color: Appearance.colors.colLayer0Border
     }
 
-    FocusedScrollMouseArea { // Top section | scroll to change brightness
+    FocusedScrollMouseArea { // Top section | clock + battery, notifications + wlan | scroll to change brightness
         id: barTopSectionMouseArea
-        anchors.top: parent.top
+        anchors {
+            left: parent.left
+            right: parent.right
+            top: parent.top
+        }
         implicitHeight: topSectionColumnLayout.implicitHeight
         implicitWidth: Appearance.sizes.baseVerticalBarWidth
-        height: (root.height - middleSection.height) / 2
-        width: Appearance.sizes.verticalBarWidth
+        height: Math.max(topSectionColumnLayout.implicitHeight, (root.height - middleSection.height) / 2)
 
         onScrollDown: Brightness.decreaseBrightness()
         onScrollUp: Brightness.increaseBrightness()
         onMovedAway: GlobalStates.osdBrightnessOpen = false
         onPressed: event => {
             if (event.button === Qt.LeftButton)
-                GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
-        }
-
-        ColumnLayout { // Content
-            id: topSectionColumnLayout
-            anchors.fill: parent
-            spacing: 10
-
-            Bar.LeftSidebarButton { // Left sidebar button
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: (Appearance.sizes.baseVerticalBarWidth - implicitWidth) / 2 + Appearance.sizes.hyprlandGapsOut
-                colBackground: barTopSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
-            }
-
-            Item {
-                Layout.fillHeight: true
-            }
-            
-        }
-    }
-
-    Column { // Middle section
-        id: middleSection
-        anchors.centerIn: parent
-        spacing: 4
-
-        Bar.BarGroup {
-            vertical: true
-            padding: 8
-            Resources {
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-            }
-            
-            HorizontalBarSeparator {}
-
-            VerticalMedia {
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-            }
-        }
-
-        HorizontalBarSeparator {
-            visible: Config.options?.bar.borderless
-        }
-
-        Bar.BarGroup {
-            id: middleCenterGroup
-            vertical: true
-            padding: 6
-
-            Bar.Workspaces {
-                id: workspacesWidget
-                vertical: true
-                MouseArea {
-                    // Right-click to toggle overview
-                    anchors.fill: parent
-                    acceptedButtons: Qt.RightButton
-
-                    onPressed: event => {
-                        if (event.button === Qt.RightButton) {
-                            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
-                        }
-                    }
-                }
-            }
-        }
-
-        HorizontalBarSeparator {
-            visible: Config.options?.bar.borderless
-        }
-
-        Bar.BarGroup {
-            vertical: true
-            padding: 8
-            
-            VerticalClockWidget {
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-            }
-
-            HorizontalBarSeparator {
-                visible: Battery.available
-            }
-
-            BatteryIndicator {
-                visible: Battery.available
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-            }
-            
-        }
-    }
-
-    FocusedScrollMouseArea { // Bottom section | scroll to change volume
-        id: barBottomSectionMouseArea
-
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-        }
-        implicitWidth: Appearance.sizes.baseVerticalBarWidth
-        implicitHeight: bottomSectionColumnLayout.implicitHeight
-        
-        onScrollDown: Audio.decrementVolume();
-        onScrollUp: Audio.incrementVolume();
-        onMovedAway: GlobalStates.osdVolumeOpen = false;
-        onPressed: event => {
-            if (event.button === Qt.LeftButton) {
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
-            }
         }
 
         ColumnLayout {
-            id: bottomSectionColumnLayout
+            id: topSectionColumnLayout
             anchors.fill: parent
-            spacing: 4
+            spacing: 8
 
-            Item { 
-                Layout.fillWidth: true
-                Layout.fillHeight: true 
-            }
-
-            Bar.SysTray {
+            Bar.BarGroup {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 4
                 vertical: true
-                Layout.fillWidth: true
-                Layout.fillHeight: false
-                invertSide: Config?.options.bar.bottom
+                padding: 8
+
+                VerticalClockWidget {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                }
+
+                HorizontalBarSeparator {
+                    visible: Battery.available
+                }
+
+                BatteryIndicator {
+                    visible: Battery.available
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                }
             }
 
-            RippleButton { // Right sidebar button
+            RippleButton { // Notifications, WLAN, Bluetooth & status indicators
                 id: rightSidebarButton
 
-                Layout.alignment: Qt.AlignBottom | Qt.AlignHCenter
-                Layout.bottomMargin: Appearance.rounding.screenRounding
+                Layout.alignment: Qt.AlignTop | Qt.AlignHCenter
                 Layout.fillHeight: false
 
                 implicitHeight: indicatorsColumnLayout.implicitHeight + 4 * 2
                 implicitWidth: indicatorsColumnLayout.implicitWidth + 6 * 2
 
                 buttonRadius: Appearance.rounding.full
-                colBackground: barBottomSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackground: barTopSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer
@@ -226,7 +127,7 @@ Item { // Bar content region
 
                     Revealer {
                         vertical: true
-                        reveal: Audio.sink?.audio?.muted ?? false
+                        reveal: Audio.muted
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
                         Behavior on Layout.bottomMargin {
@@ -284,6 +185,103 @@ Item { // Bar content region
                         iconSize: Appearance.font.pixelSize.larger
                         color: rightSidebarButton.colText
                     }
+                }
+            }
+
+            Item {
+                Layout.fillHeight: true
+            }
+        }
+    }
+
+    Column { // Middle section: desktops only
+        id: middleSection
+        anchors.centerIn: parent
+        spacing: 4
+
+        Bar.BarGroup {
+            id: middleCenterGroup
+            vertical: true
+            padding: 6
+
+            Bar.Workspaces {
+                id: workspacesWidget
+                vertical: true
+                MouseArea {
+                    // Right-click to toggle overview
+                    anchors.fill: parent
+                    acceptedButtons: Qt.RightButton
+
+                    onPressed: event => {
+                        if (event.button === Qt.RightButton) {
+                            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    FocusedScrollMouseArea { // Bottom section | system usage | scroll to change volume
+        id: barBottomSectionMouseArea
+
+        anchors {
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+        }
+        implicitWidth: Appearance.sizes.baseVerticalBarWidth
+        implicitHeight: bottomSectionColumnLayout.implicitHeight
+        height: Math.max(bottomSectionColumnLayout.implicitHeight, (root.height - middleSection.height) / 2)
+
+        onScrollDown: Audio.decrementVolume()
+        onScrollUp: Audio.incrementVolume()
+        onMovedAway: GlobalStates.osdVolumeOpen = false
+
+        ColumnLayout {
+            id: bottomSectionColumnLayout
+            anchors.fill: parent
+            spacing: 8
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
+
+            Bar.SysTray {
+                vertical: true
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                invertSide: Config?.options.bar.bottom
+            }
+
+            Bar.BarGroup {
+                Layout.alignment: Qt.AlignHCenter
+                vertical: true
+                padding: 8
+
+                VerticalMedia {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                }
+
+                HorizontalBarSeparator {}
+
+                VerticalVolume {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                }
+            }
+
+            Bar.BarGroup {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.bottomMargin: 4
+                vertical: true
+                padding: 8
+
+                Resources {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
                 }
             }
         }

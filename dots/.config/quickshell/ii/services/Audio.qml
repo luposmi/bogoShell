@@ -3,10 +3,12 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 /**
- * A nice wrapper for default Pipewire audio sink and source.
+ * A nice wrapper for default Pipewire audio sink and source,
+ * with a PulseAudio (pactl) fallback when PipeWire has no default sink.
  */
 Singleton {
     id: root
@@ -17,7 +19,11 @@ Singleton {
     property PwNode source: Pipewire.defaultAudioSource
     readonly property real hardMaxValue: 2.00 // People keep joking about setting volume to 5172% so...
     property string audioTheme: Config.options.sounds.theme
-    property real value: sink?.audio.volume ?? 0
+    readonly property bool usePulseFallback: !(Pipewire.defaultAudioSink?.ready ?? false)
+    property real pactlVolume: 0
+    property bool pactlMuted: false
+    property real value: !usePulseFallback ? (sink?.audio?.volume ?? 0) : pactlVolume
+    property bool muted: !usePulseFallback ? (sink?.audio?.muted ?? false) : pactlMuted
     
     function friendlyDeviceName(node) {
         return (node.nickname || node.description || Translation.tr("Unknown"));
@@ -50,23 +56,76 @@ Singleton {
 
     // Controls
     function toggleMute() {
-        Audio.sink.audio.muted = !Audio.sink.audio.muted
+        if (!usePulseFallback && Audio.sink?.audio) {
+            Audio.sink.audio.muted = !Audio.sink.audio.muted
+        } else {
+            Quickshell.execDetached(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"])
+        }
     }
 
     function toggleMicMute() {
-        Audio.source.audio.muted = !Audio.source.audio.muted
+        if (!usePulseFallback && Audio.source?.audio) {
+            Audio.source.audio.muted = !Audio.source.audio.muted
+        } else {
+            Quickshell.execDetached(["pactl", "set-source-mute", "@DEFAULT_SOURCE@", "toggle"])
+        }
     }
 
     function incrementVolume() {
-        const currentVolume = Audio.value;
-        const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
-        Audio.sink.audio.volume = Math.min(1, Audio.sink.audio.volume + step);
+        if (!usePulseFallback && Audio.sink?.audio) {
+            const currentVolume = Audio.value;
+            const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
+            Audio.sink.audio.volume = Math.min(1, Audio.sink.audio.volume + step);
+        } else {
+            const nextPct = Math.min(100, Math.round(Audio.pactlVolume * 100) + 5);
+            Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@", `${nextPct}%`]);
+        }
     }
     
     function decrementVolume() {
-        const currentVolume = Audio.value;
-        const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
-        Audio.sink.audio.volume -= step;
+        if (!usePulseFallback && Audio.sink?.audio) {
+            const currentVolume = Audio.value;
+            const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
+            Audio.sink.audio.volume -= step;
+        } else {
+            const nextPct = Math.max(0, Math.round(Audio.pactlVolume * 100) - 5);
+            Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@", `${nextPct}%`]);
+        }
+    }
+
+    // PulseAudio fallback listeners
+    Process {
+        id: pactlReadProc
+        command: ["bash", "-c", "printf '%s;%s\\n' \"$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -oE '[0-9]+%' | head -n1 | tr -d '%')\" \"$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')\""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parts = text.trim().split(";");
+                const pct = parseInt(parts[0], 10);
+                if (!isNaN(pct)) root.pactlVolume = pct / 100.0;
+                if (parts[1]) root.pactlMuted = (parts[1].trim() === "yes");
+            }
+        }
+    }
+
+    Process {
+        id: pactlSubProc
+        running: root.usePulseFallback
+        command: ["pactl", "subscribe"]
+        stdout: SplitParser {
+            onRead: data => {
+                if (data.includes("sink") || data.includes("server")) {
+                    pactlReadProc.running = true;
+                }
+            }
+        }
+    }
+
+    onUsePulseFallbackChanged: {
+        if (usePulseFallback) pactlReadProc.running = true;
+    }
+
+    Component.onCompleted: {
+        if (usePulseFallback) pactlReadProc.running = true;
     }
 
     function setDefaultSink(node) {
