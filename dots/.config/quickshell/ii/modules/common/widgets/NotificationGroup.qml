@@ -18,6 +18,7 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
+    property bool hasActiveReply: root.notifications.some(n => n.notificationId === Notifications.replyingNotificationId)
     property real padding: 10
     implicitHeight: background.implicitHeight
 
@@ -42,13 +43,32 @@ MouseArea { // Notification group area
 
     hoverEnabled: true
     onContainsMouseChanged: {
-        if (!root.popup || destroyAnimation.running) return;
+        if (!root.popup || destroyAnimation.running || root.hasActiveReply) return;
         if (root.containsMouse) root.notifications.forEach(notif => {
             Notifications.cancelTimeout(notif.notificationId);
         });
         else root.notifications.forEach(notif => {
             Notifications.timeoutNotification(notif.notificationId);
         });
+    }
+
+    onHasActiveReplyChanged: {
+        if (!root.popup || destroyAnimation.running) return;
+        if (root.hasActiveReply) {
+            root.notifications.forEach(notif => {
+                Notifications.cancelTimeout(notif.notificationId);
+            });
+        } else if (!root.containsMouse) {
+            root.notifications.forEach(notif => {
+                Notifications.timeoutNotification(notif.notificationId);
+            });
+        }
+    }
+
+    onExpandedChanged: {
+        if (!expanded && root.hasActiveReply) {
+            Notifications.replyingNotificationId = -1;
+        }
     }
 
     onDoubleClicked: (mouse) => {

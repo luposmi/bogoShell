@@ -3,6 +3,7 @@ import qs.modules.common
 import qs.services
 import qs.modules.common.functions
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
@@ -214,6 +215,88 @@ Item { // Notification item area
                     }
                     
                     PointingHandLinkHover {}
+                }
+
+                RowLayout { // Inline reply input
+                    id: inlineReplyRow
+                    visible: notificationObject?.hasInlineReply ?? false
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    spacing: 6
+
+                    function sendReply() {
+                        const text = replyInput.text;
+                        if (Notifications.sendInlineReply(notificationObject.notificationId, text)) {
+                            replyInput.text = "";
+                            replyInput.focus = false;
+                        }
+                    }
+
+                    TextField {
+                        id: replyInput
+                        Layout.fillWidth: true
+                        implicitHeight: 34
+                        leftPadding: 10
+                        rightPadding: 10
+                        topPadding: 6
+                        bottomPadding: 6
+                        placeholderText: (notificationObject?.inlineReplyPlaceholder || "") !== "" ? notificationObject.inlineReplyPlaceholder : Translation.tr("Reply...")
+                        placeholderTextColor: Appearance.colors.colSubtext
+                        color: Appearance.colors.colOnLayer1
+                        selectedTextColor: Appearance.colors.colOnSecondaryContainer
+                        selectionColor: Appearance.colors.colSecondaryContainer
+                        renderType: Text.NativeRendering
+                        clip: true
+                        font {
+                            family: Appearance.font.family.main
+                            pixelSize: Appearance.font.pixelSize.small
+                            hintingPreference: Font.PreferFullHinting
+                            variableAxes: Appearance.font.variableAxes.main
+                        }
+                        background: Rectangle {
+                            color: Appearance.colors.colLayer1
+                            radius: Appearance.rounding.small
+                            border.width: replyInput.activeFocus ? 1.5 : 1
+                            border.color: replyInput.activeFocus ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer0Border
+                        }
+                        onActiveFocusChanged: {
+                            if (activeFocus) {
+                                Notifications.replyingNotificationId = notificationObject.notificationId;
+                            } else if (Notifications.replyingNotificationId === notificationObject?.notificationId) {
+                                Notifications.replyingNotificationId = -1;
+                            }
+                        }
+                        onAccepted: inlineReplyRow.sendReply()
+                        Keys.onEscapePressed: (event) => {
+                            replyInput.focus = false;
+                            event.accepted = true;
+                        }
+                        Component.onDestruction: {
+                            if (Notifications.replyingNotificationId === notificationObject?.notificationId) {
+                                Notifications.replyingNotificationId = -1;
+                            }
+                        }
+                    }
+
+                    NotificationActionButton {
+                        Layout.fillWidth: false
+                        implicitWidth: 38
+                        leftPadding: 0
+                        rightPadding: 0
+                        urgency: notificationObject.urgency
+                        enabled: replyInput.text.replace(/^\s+|\s+$/g, "").length > 0
+                        opacity: enabled ? 1 : 0.45
+                        onClicked: inlineReplyRow.sendReply()
+
+                        contentItem: MaterialSymbol {
+                            iconSize: Appearance.font.pixelSize.larger
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            color: (notificationObject.urgency == NotificationUrgency.Critical) ?
+                                Appearance.m3colors.m3onSurfaceVariant : Appearance.m3colors.m3onSurface
+                            text: "send"
+                        }
+                    }
                 }
 
                 Item {

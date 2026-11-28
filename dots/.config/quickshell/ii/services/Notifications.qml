@@ -20,10 +20,12 @@ Singleton {
         id: wrapper
         required property int notificationId // Could just be `id` but it conflicts with the default prop in QtObject
         property Notification notification
-        property list<var> actions: notification?.actions.map((action) => ({
+        property list<var> actions: notification?.actions.filter((action) => action.identifier !== "inline-reply").map((action) => ({
             "identifier": action.identifier,
             "text": action.text,
         })) ?? []
+        property bool hasInlineReply: notification?.hasInlineReply ?? false
+        property string inlineReplyPlaceholder: notification?.inlineReplyPlaceholder || notification?.actions.find((action) => action.identifier === "inline-reply")?.text || ""
         property bool popup: false
         property bool unread: false
         property bool isTransient: notification?.hints.transient ?? false
@@ -79,6 +81,8 @@ Singleton {
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
     property var popupList: list.filter((notif) => notif.popup);
+    property int replyingNotificationId: -1
+    readonly property bool hasPopupInlineReply: popupList.some((notif) => notif.hasInlineReply)
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
     property var latestTimeForApp: ({})
     Component {
@@ -157,6 +161,7 @@ Singleton {
         bodyMarkupSupported: true
         bodySupported: true
         imageSupported: true
+        inlineReplySupported: true
         keepOnReload: false
         persistenceSupported: true
 
@@ -202,6 +207,9 @@ Singleton {
             if (root.list[index].unread) {
                 root.unread = Math.max(0, root.unread - 1);
             }
+            if (root.replyingNotificationId === id) {
+                root.replyingNotificationId = -1;
+            }
             root.list.splice(index, 1);
             notifFileView.setText(stringifyList(root.list));
             triggerListChange()
@@ -215,12 +223,34 @@ Singleton {
     function discardAllNotifications() {
         root.list = []
         root.unread = 0
+        root.replyingNotificationId = -1
         triggerListChange()
         notifFileView.setText(stringifyList(root.list));
         notifServer.trackedNotifications.values.forEach((notif) => {
             notif.dismiss()
         })
         root.discardAll();
+    }
+
+    function sendInlineReply(id, replyText) {
+        const trimmed = (replyText ?? "").replace(/^\s+|\s+$/g, "");
+        if (trimmed.length === 0) return false;
+        const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
+        if (notifServerIndex !== -1) {
+            const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
+            if (notifServerNotif.hasInlineReply) {
+                console.log("[Notifications] Sending inline reply for ID: " + id);
+                if (root.replyingNotificationId === id) {
+                    root.replyingNotificationId = -1;
+                }
+                notifServerNotif.sendInlineReply(replyText);
+                root.discardNotification(id);
+                return true;
+            }
+        } else {
+            console.log("[Notifications] Notification not found in server for inline reply: " + id);
+        }
+        return false;
     }
 
     function cancelTimeout(id) {

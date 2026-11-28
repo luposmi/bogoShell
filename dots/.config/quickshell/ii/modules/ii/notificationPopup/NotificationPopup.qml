@@ -18,6 +18,7 @@ Scope {
 
         WlrLayershell.namespace: "quickshell:notificationPopup"
         WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: (Notifications.hasPopupInlineReply || Notifications.replyingNotificationId !== -1) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         exclusiveZone: 0
 
         anchors {
