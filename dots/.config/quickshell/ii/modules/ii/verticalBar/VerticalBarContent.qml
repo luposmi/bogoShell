@@ -16,6 +16,10 @@ Item { // Bar content region
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
 
+    function refreshUpdates() {
+        updateReminder.refresh();
+    }
+
     component HorizontalBarSeparator: Rectangle {
         Layout.leftMargin: 8
         Layout.rightMargin: 8
@@ -56,8 +60,8 @@ Item { // Bar content region
         implicitHeight: topSectionColumnLayout.implicitHeight
         implicitWidth: Appearance.sizes.baseVerticalBarWidth
         height: Math.max(topSectionColumnLayout.implicitHeight, (root.height - middleSection.height) / 2)
-
         hoverEnabled: true
+
         onPressed: event => {
             if (event.button === Qt.LeftButton)
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
@@ -88,6 +92,12 @@ Item { // Bar content region
                     Layout.fillWidth: true
                     Layout.fillHeight: false
                 }
+            }
+
+            VerticalUpdateReminder {
+                id: updateReminder
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillHeight: false
             }
 
             RippleButton { // Notifications, WLAN, Bluetooth & status indicators
@@ -247,6 +257,7 @@ Item { // Bar content region
 
             Bar.BarGroup {
                 Layout.alignment: Qt.AlignHCenter
+                Layout.bottomMargin: resourcesGroup.visible ? 0 : 4
                 vertical: true
                 padding: 8
 
@@ -255,7 +266,6 @@ Item { // Bar content region
                     Layout.fillHeight: false
                 }
 
-                Layout.bottomMargin: resourcesGroup.visible ? 0 : 4
                 VerticalVolume {
                     Layout.fillWidth: true
                     Layout.fillHeight: false
@@ -263,6 +273,8 @@ Item { // Bar content region
             }
 
             Bar.BarGroup {
+                id: resourcesGroup
+                visible: ResourceUsage.memoryUsedPercentage > 0.75 || ResourceUsage.swapUsedPercentage > 0.75 || ResourceUsage.cpuUsage > 0.75
                 Layout.alignment: Qt.AlignHCenter
                 Layout.bottomMargin: 4
                 vertical: true
@@ -273,8 +285,6 @@ Item { // Bar content region
                     Layout.fillHeight: false
                 }
             }
-                id: resourcesGroup
-                visible: ResourceUsage.memoryUsedPercentage > 0.75 || ResourceUsage.swapUsedPercentage > 0.75 || ResourceUsage.cpuUsage > 0.75
         }
     }
 }

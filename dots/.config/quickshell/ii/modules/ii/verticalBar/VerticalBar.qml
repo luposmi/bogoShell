@@ -14,6 +14,7 @@ import qs.modules.common.functions
 Scope {
     id: bar
     property bool showBarBackground: Config.options.bar.showBackground
+    signal updatesRefreshRequested()
 
     Variants {
         // For each monitor
@@ -33,7 +34,6 @@ Scope {
                 screen: barLoader.modelData
 
                 property var brightnessMonitor: Brightness.getMonitorForScreen(barLoader.modelData)
-                
                 readonly property HyprlandMonitor hyprMonitor: Hyprland.monitorFor(barLoader.modelData)
                 readonly property var monitorData: HyprlandData.monitors.find(m => m.name === barLoader.modelData?.name)
                 readonly property string activeAddress: {
@@ -87,6 +87,7 @@ Scope {
                     void activeAddress;
                     return cornerBorderState(false);
                 }
+                
                 Timer {
                     id: showBarTimer
                     interval: (Config?.options.bar.autoHide.showWhenPressingSuper.delay ?? 100)
@@ -151,7 +152,6 @@ Scope {
 
                     VerticalBarContent {
                         id: barContent
-                        
 
                         Connections {
                             target: bar
@@ -159,6 +159,7 @@ Scope {
                                 barContent.refreshUpdates();
                             }
                         }
+                        
                         implicitWidth: Appearance.sizes.verticalBarWidth
                         anchors {
                             top: parent.top
@@ -233,11 +234,11 @@ Scope {
 
                                 implicitSize: Appearance.rounding.screenRounding
                                 color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
-
                                 borderWidth: (showBarBackground && barRoot.topCornerBorderState !== "none") ? 2 : 0
                                 borderColor: barRoot.topCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
                                     : Appearance.m3colors.m3surfaceContainerHighest
+
                                 corner: RoundCorner.CornerEnum.TopLeft
                                 states: State {
                                     name: "bottom"
@@ -256,11 +257,11 @@ Scope {
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
                                 color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
-
                                 borderWidth: (showBarBackground && barRoot.bottomCornerBorderState !== "none") ? 2 : 0
                                 borderColor: barRoot.bottomCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
                                     : Appearance.m3colors.m3surfaceContainerHighest
+
                                 corner: RoundCorner.CornerEnum.BottomLeft
                                 states: State {
                                     name: "bottom"
@@ -277,7 +278,6 @@ Scope {
         }
     }
 
-    IpcHandler {
     Timer {
         id: refreshCornersTimer
         interval: 60
@@ -285,6 +285,7 @@ Scope {
         onTriggered: HyprlandData.updateWindowList()
     }
 
+    IpcHandler {
         target: "bar"
 
         function toggle(): void {
@@ -298,12 +299,16 @@ Scope {
         function open(): void {
             GlobalStates.barOpen = true
         }
-    }
 
         function refreshCorners(): void {
             HyprlandData.updateWindowList()
             refreshCornersTimer.restart()
         }
+
+        function refreshUpdates(): void {
+            bar.updatesRefreshRequested()
+        }
+    }
 
     GlobalShortcut {
         name: "barToggle"
