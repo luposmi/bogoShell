@@ -34,6 +34,59 @@ Scope {
 
                 property var brightnessMonitor: Brightness.getMonitorForScreen(barLoader.modelData)
                 
+                readonly property HyprlandMonitor hyprMonitor: Hyprland.monitorFor(barLoader.modelData)
+                readonly property var monitorData: HyprlandData.monitors.find(m => m.name === barLoader.modelData?.name)
+                readonly property string activeAddress: {
+                    const raw = ToplevelManager.activeToplevel?.HyprlandToplevel?.address ?? Hyprland.activeToplevel?.address ?? "";
+                    if (!raw) return "";
+                    const s = String(raw).toLowerCase();
+                    return s.startsWith("0x") ? s : `0x${s}`;
+                }
+
+                function cornerBorderState(isTop) {
+                    const wsId = hyprMonitor?.activeWorkspace?.id;
+                    if (!wsId) return "none";
+                    const tiled = (HyprlandData.windowList ?? []).filter(w => w && w.mapped && !w.hidden && !w.floating && w.workspace?.id === wsId);
+                    if (tiled.length <= 1) return "none";
+                    if (tiled.some(w => (w.fullscreen ?? 0) > 0)) return "none";
+
+                    const monX = monitorData?.x ?? 0;
+                    const monY = monitorData?.y ?? 0;
+                    const monW = monitorData?.width ?? (barLoader.modelData?.width ?? 0);
+                    const monH = monitorData?.height ?? (barLoader.modelData?.height ?? 0);
+                    const res = monitorData?.reserved ?? [0, 0, 0, 0];
+                    const isRightBar = Config.options.bar.bottom;
+                    const edgeX = isRightBar ? (monX + monW - res[2]) : (monX + res[0]);
+                    const edgeY = isTop ? (monY + res[1]) : (monY + monH - res[3]);
+
+                    const win = tiled.find(w => {
+                        const touchesX = isRightBar
+                            ? Math.abs((w.at[0] + w.size[0]) - edgeX) <= 6
+                            : Math.abs(w.at[0] - edgeX) <= 6;
+                        const touchesY = isTop
+                            ? Math.abs(w.at[1] - edgeY) <= 6
+                            : Math.abs((w.at[1] + w.size[1]) - edgeY) <= 6;
+                        return touchesX && touchesY;
+                    });
+                    if (!win) return "none";
+                    const isActive = activeAddress ? ((win.address ?? "").toLowerCase() === activeAddress) : (win.focusHistoryID === 0);
+                    return isActive ? "active" : "inactive";
+                }
+
+                readonly property string topCornerBorderState: {
+                    void HyprlandData.windowList;
+                    void HyprlandData.monitors;
+                    void hyprMonitor?.activeWorkspace?.id;
+                    void activeAddress;
+                    return cornerBorderState(true);
+                }
+                readonly property string bottomCornerBorderState: {
+                    void HyprlandData.windowList;
+                    void HyprlandData.monitors;
+                    void hyprMonitor?.activeWorkspace?.id;
+                    void activeAddress;
+                    return cornerBorderState(false);
+                }
                 Timer {
                     id: showBarTimer
                     interval: (Config?.options.bar.autoHide.showWhenPressingSuper.delay ?? 100)
@@ -99,6 +152,13 @@ Scope {
                     VerticalBarContent {
                         id: barContent
                         
+
+                        Connections {
+                            target: bar
+                            function onUpdatesRefreshRequested() {
+                                barContent.refreshUpdates();
+                            }
+                        }
                         implicitWidth: Appearance.sizes.verticalBarWidth
                         anchors {
                             top: parent.top
@@ -174,6 +234,10 @@ Scope {
                                 implicitSize: Appearance.rounding.screenRounding
                                 color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
 
+                                borderWidth: (showBarBackground && barRoot.topCornerBorderState !== "none") ? 2 : 0
+                                borderColor: barRoot.topCornerBorderState === "active"
+                                    ? Appearance.m3colors.m3outline
+                                    : Appearance.m3colors.m3surfaceContainerHighest
                                 corner: RoundCorner.CornerEnum.TopLeft
                                 states: State {
                                     name: "bottom"
@@ -193,6 +257,10 @@ Scope {
                                 implicitSize: Appearance.rounding.screenRounding
                                 color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
 
+                                borderWidth: (showBarBackground && barRoot.bottomCornerBorderState !== "none") ? 2 : 0
+                                borderColor: barRoot.bottomCornerBorderState === "active"
+                                    ? Appearance.m3colors.m3outline
+                                    : Appearance.m3colors.m3surfaceContainerHighest
                                 corner: RoundCorner.CornerEnum.BottomLeft
                                 states: State {
                                     name: "bottom"
@@ -210,6 +278,13 @@ Scope {
     }
 
     IpcHandler {
+    Timer {
+        id: refreshCornersTimer
+        interval: 60
+        repeat: false
+        onTriggered: HyprlandData.updateWindowList()
+    }
+
         target: "bar"
 
         function toggle(): void {
@@ -224,6 +299,11 @@ Scope {
             GlobalStates.barOpen = true
         }
     }
+
+        function refreshCorners(): void {
+            HyprlandData.updateWindowList()
+            refreshCornersTimer.restart()
+        }
 
     GlobalShortcut {
         name: "barToggle"

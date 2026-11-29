@@ -21,6 +21,7 @@ Singleton {
     property var activeWorkspace: null
     property var monitors: []
     property var layers: ({})
+    property bool pendingWindowListUpdate: false
 
     // Convenient stuff
 
@@ -47,7 +48,11 @@ Singleton {
     // Internals
 
     function updateWindowList() {
-        getClients.running = true;
+        if (getClients.running) {
+            root.pendingWindowListUpdate = true;
+        } else {
+            getClients.running = true;
+        }
     }
 
     function updateLayers() {
@@ -107,6 +112,12 @@ Singleton {
                 }
                 root.windowByAddress = tempWinByAddress;
                 root.addresses = root.windowList.map(win => win.address);
+            }
+        }
+        onExited: {
+            if (root.pendingWindowListUpdate) {
+                root.pendingWindowListUpdate = false;
+                getClients.running = true;
             }
         }
     }

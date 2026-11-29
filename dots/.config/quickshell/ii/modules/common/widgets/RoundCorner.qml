@@ -13,6 +13,8 @@ Item {
 
     property int implicitSize: 25
     property color color: "#000000"
+    property real borderWidth: 0
+    property color borderColor: "transparent"
 
     implicitWidth: implicitSize
     implicitHeight: implicitSize
@@ -73,6 +75,29 @@ Item {
             PathLine {
                 x: shapePath.startX
                 y: shapePath.startY
+            }
+        }
+
+        ShapePath {
+            id: borderArcPath
+            fillColor: "transparent"
+            strokeWidth: root.borderWidth > 0 ? root.borderWidth : -1
+            strokeColor: root.borderWidth > 0 ? root.borderColor : "transparent"
+            capStyle: ShapePath.FlatCap
+
+            PathAngleArc {
+                moveToStart: true
+                centerX: root.implicitSize - shapePath.startX
+                centerY: root.implicitSize - shapePath.startY
+                radiusX: root.implicitSize - root.borderWidth / 2
+                radiusY: root.implicitSize - root.borderWidth / 2
+                startAngle: switch (root.corner) {
+                    case RoundCorner.CornerEnum.TopLeft: return 180;
+                    case RoundCorner.CornerEnum.TopRight: return -90;
+                    case RoundCorner.CornerEnum.BottomLeft: return 90;
+                    case RoundCorner.CornerEnum.BottomRight: return 0;
+                }
+                sweepAngle: 90
             }
         }
     }
