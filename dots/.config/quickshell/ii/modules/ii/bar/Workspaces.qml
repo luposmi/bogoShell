@@ -24,9 +24,9 @@ ButtonMouseArea {
     property bool superPressAndHeld: false // Relevant modifications at bottom of file
 
     property real workspaceButtonWidth: vertical ? 30 : 26
-    property real activeWorkspaceMargin: 2
+    property real activeWorkspaceMargin: vertical ? 0 : 2
     property real activeWorkspaceSize: workspaceButtonWidth - activeWorkspaceMargin * 2
-    property real workspaceIconSize: NumberUtils.roundToEven(workspaceButtonWidth * 0.69)
+    property real workspaceIconSize: vertical ? 24 : NumberUtils.roundToEven(workspaceButtonWidth * 0.69)
     property real workspaceIconSizeShrinked: NumberUtils.roundToEven(workspaceButtonWidth * 0.55)
     property real workspaceIconOpacityShrinked: 1
     property real workspaceIconMarginShrinked: -4
@@ -149,6 +149,7 @@ ButtonMouseArea {
         MaskMultiEffect {
             id: occupiedIndicatorsMultiEffect
             z: 1
+            visible: !root.vertical
             anchors.centerIn: parent
             implicitWidth: occupiedIndicators.implicitWidth
             implicitHeight: occupiedIndicators.implicitHeight
@@ -161,6 +162,7 @@ ButtonMouseArea {
             id: activeIndicator
             anchors.fill: parent
             z: 2
+            visible: !root.vertical
 
             index: root.workspaceIndexInGroup
         }
@@ -177,7 +179,7 @@ ButtonMouseArea {
                 radius: root.activeWorkspaceSize / 2
                 hover: root.containsMouse
                 press: root.containsPress
-                drag: true // There are too many layers so we need to force this to be a lil more opaque
+                drag: true // Subtle translucent indicator on active workspace
                 contentColor: Appearance.colors.colPrimary
             }
         }
@@ -195,6 +197,7 @@ ButtonMouseArea {
         }
         Colorizer {
             z: 5
+            visible: !root.vertical
             anchors.fill: numbersGrid
             colorizationColor: Appearance.colors.colOnPrimary
             sourceColor: Appearance.colors.colOnSecondaryContainer
@@ -228,8 +231,8 @@ ButtonMouseArea {
                         anchors {
                             bottom: parent.bottom
                             right: parent.right
-                            bottomMargin: Math.round((parent.implicitHeight - root.workspaceButtonWidth) / 2 + cornerMargin)
-                            rightMargin: Math.round((parent.implicitWidth - root.workspaceButtonWidth) / 2 + cornerMargin)
+                            bottomMargin: Math.round((parent.height - root.workspaceButtonWidth) / 2 + cornerMargin)
+                            rightMargin: Math.round((parent.width - root.workspaceButtonWidth) / 2 + cornerMargin)
                         }
 
                         animated: !wsApp.biggestWindow // Prevent the "image-missing" icon

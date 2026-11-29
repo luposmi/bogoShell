@@ -22,6 +22,15 @@ MouseArea {
         }
     }
 
+    onWheel: event => {
+        if (event.angleDelta.y > 0) {
+            Audio.incrementVolume();
+        } else if (event.angleDelta.y < 0) {
+            Audio.decrementVolume();
+        }
+        event.accepted = true;
+    }
+
     Column {
         id: column
         anchors.centerIn: parent

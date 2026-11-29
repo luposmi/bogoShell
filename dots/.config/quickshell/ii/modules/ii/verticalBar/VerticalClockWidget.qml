@@ -32,8 +32,7 @@ Item {
                         if (modelData.match(/am|pm/i))
                             return Appearance.font.pixelSize.smaller;
                         else
-                            // Smaller "am"/"pm" text
-                            return Appearance.font.pixelSize.large;
+                            return 20;
                     }
                     color: Appearance.colors.colOnLayer1
                     text: modelData.padStart(2, "0")
@@ -42,7 +41,7 @@ Item {
         }
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: Appearance.font.pixelSize.smallest
+            font.pixelSize: 11
             color: Appearance.colors.colOnLayer1
             text: DateTime.shortDate
         }

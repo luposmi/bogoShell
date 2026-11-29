@@ -17,8 +17,8 @@ Item { // Bar content region
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
 
     component HorizontalBarSeparator: Rectangle {
-        Layout.leftMargin: Appearance.sizes.baseBarHeight / 3
-        Layout.rightMargin: Appearance.sizes.baseBarHeight / 3
+        Layout.leftMargin: 8
+        Layout.rightMargin: 8
         Layout.fillWidth: true
         implicitHeight: 1
         color: Appearance.colors.colOutlineVariant
@@ -46,7 +46,7 @@ Item { // Bar content region
         border.color: Appearance.colors.colLayer0Border
     }
 
-    FocusedScrollMouseArea { // Top section | clock + battery, notifications + wlan | scroll to change brightness
+    MouseArea { // Top section | clock + battery, notifications + wlan
         id: barTopSectionMouseArea
         anchors {
             left: parent.left
@@ -57,9 +57,7 @@ Item { // Bar content region
         implicitWidth: Appearance.sizes.baseVerticalBarWidth
         height: Math.max(topSectionColumnLayout.implicitHeight, (root.height - middleSection.height) / 2)
 
-        onScrollDown: Brightness.decreaseBrightness()
-        onScrollUp: Brightness.increaseBrightness()
-        onMovedAway: GlobalStates.osdBrightnessOpen = false
+        hoverEnabled: true
         onPressed: event => {
             if (event.button === Qt.LeftButton)
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
@@ -102,7 +100,7 @@ Item { // Bar content region
                 implicitWidth: indicatorsColumnLayout.implicitWidth + 6 * 2
 
                 buttonRadius: Appearance.rounding.full
-                colBackground: barTopSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackground: barTopSectionMouseArea.containsMouse ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer
@@ -199,30 +197,25 @@ Item { // Bar content region
         anchors.centerIn: parent
         spacing: 4
 
-        Bar.BarGroup {
-            id: middleCenterGroup
+        Bar.Workspaces {
+            id: workspacesWidget
             vertical: true
-            padding: 6
+            width: Appearance.sizes.verticalBarWidth
+            MouseArea {
+                // Right-click to toggle overview
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
 
-            Bar.Workspaces {
-                id: workspacesWidget
-                vertical: true
-                MouseArea {
-                    // Right-click to toggle overview
-                    anchors.fill: parent
-                    acceptedButtons: Qt.RightButton
-
-                    onPressed: event => {
-                        if (event.button === Qt.RightButton) {
-                            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
-                        }
+                onPressed: event => {
+                    if (event.button === Qt.RightButton) {
+                        GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
                     }
                 }
             }
         }
     }
 
-    FocusedScrollMouseArea { // Bottom section | system usage | scroll to change volume
+    Item { // Bottom section | brightness, media/volume, conditional system usage
         id: barBottomSectionMouseArea
 
         anchors {
@@ -234,10 +227,6 @@ Item { // Bar content region
         implicitHeight: bottomSectionColumnLayout.implicitHeight
         height: Math.max(bottomSectionColumnLayout.implicitHeight, (root.height - middleSection.height) / 2)
 
-        onScrollDown: Audio.decrementVolume()
-        onScrollUp: Audio.incrementVolume()
-        onMovedAway: GlobalStates.osdVolumeOpen = false
-
         ColumnLayout {
             id: bottomSectionColumnLayout
             anchors.fill: parent
@@ -248,11 +237,12 @@ Item { // Bar content region
                 Layout.fillHeight: true
             }
 
-            Bar.SysTray {
-                vertical: true
+            VerticalBrightness {
+                visible: root.brightnessMonitor?.ready ?? false
+                brightnessMonitor: root.brightnessMonitor
+                Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
                 Layout.fillHeight: false
-                invertSide: Config?.options.bar.bottom
             }
 
             Bar.BarGroup {
@@ -265,8 +255,7 @@ Item { // Bar content region
                     Layout.fillHeight: false
                 }
 
-                HorizontalBarSeparator {}
-
+                Layout.bottomMargin: resourcesGroup.visible ? 0 : 4
                 VerticalVolume {
                     Layout.fillWidth: true
                     Layout.fillHeight: false
@@ -284,6 +273,8 @@ Item { // Bar content region
                     Layout.fillHeight: false
                 }
             }
+                id: resourcesGroup
+                visible: ResourceUsage.memoryUsedPercentage > 0.75 || ResourceUsage.swapUsedPercentage > 0.75 || ResourceUsage.cpuUsage > 0.75
         }
     }
 }
