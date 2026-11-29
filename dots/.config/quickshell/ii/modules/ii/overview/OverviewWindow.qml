@@ -92,10 +92,19 @@ Item { // Window
     }
 
     property bool previewActive: true
-    readonly property string layoutKey: `${windowData?.workspace?.id ?? -1}:${windowData?.at?.[0] ?? 0},${windowData?.at?.[1] ?? 0}:${windowData?.size?.[0] ?? 0}x${windowData?.size?.[1] ?? 0}`
+    property string lastLayoutKey: ""
+    readonly property string layoutKey: windowData ? `${windowData.workspace?.id ?? -1}:${windowData.at?.[0] ?? 0},${windowData.at?.[1] ?? 0}:${windowData.size?.[0] ?? 0}x${windowData.size?.[1] ?? 0}` : ""
     onLayoutKeyChanged: {
-        if (GlobalStates.overviewOpen)
-            previewResetDelayTimer.restart();
+        if (!layoutKey) return;
+        if (lastLayoutKey === "") {
+            lastLayoutKey = layoutKey;
+            return;
+        }
+        if (layoutKey !== lastLayoutKey) {
+            lastLayoutKey = layoutKey;
+            if (GlobalStates.overviewOpen)
+                previewResetDelayTimer.restart();
+        }
     }
 
     // Wait for Hyprland's move/resize animation to settle, then destroy & recreate ScreencopyView
