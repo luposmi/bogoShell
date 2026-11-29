@@ -71,7 +71,7 @@ Singleton {
     Process {
         id: ddcProc
 
-        command: ["ddcutil", "detect", "--brief"]
+        command: ["sh", "-c", "command -v ddcutil >/dev/null 2>&1 && ddcutil detect --brief || true"]
         stdout: SplitParser {
             splitMarker: "\n\n"
             onRead: data => {
@@ -102,10 +102,11 @@ Singleton {
         property real brightnessMultiplier: 1.0
         property real multipliedBrightness: Math.max(0, Math.min(1, brightness * (Config.options.light.antiFlashbang.enable ? brightnessMultiplier : 1)))
         property bool ready: false
-        property bool animateChanges: !monitor.isDdc
+        property bool syncingFromHardware: false
+        property bool animateChanges: !monitor.isDdc && !monitor.syncingFromHardware
 
         onBrightnessChanged: {
-            if (!monitor.ready) return;
+            if (!monitor.ready || monitor.syncingFromHardware) return;
             root.brightnessChanged();
         }
 
@@ -118,16 +119,16 @@ Singleton {
             }
         }
         onMultipliedBrightnessChanged: {
-            if (monitor.animationEnabled) syncBrightness();
+            if (!monitor.ready || monitor.syncingFromHardware) return;
+            if (monitor.animateChanges) syncBrightness();
             else setTimer.restart();
         }
 
         function initialize() {
-            monitor.ready = false;
             const match = root.ddcMonitors.find(m => m.name === screen.name && !root.monitors.slice(0, root.monitors.indexOf(this)).some(mon => mon.busNum === m.busNum));
             isDdc = !!match;
             busNum = match?.busNum ?? "";
-            initProc.command = isDdc ? ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : ["sh", "-c", `echo "a b c $(brightnessctl g) $(brightnessctl m)"`];
+            initProc.command = isDdc ? ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : ["sh", "-c", `echo "a b c $(brightnessctl --class backlight g) $(brightnessctl --class backlight m)"`];
             initProc.running = true;
         }
 
@@ -135,9 +136,19 @@ Singleton {
             stdout: SplitParser {
                 onRead: data => {
                     const [, , , current, max] = data.split(" ");
-                    monitor.rawMaxBrightness = parseInt(max);
-                    monitor.brightness = parseInt(current) / monitor.rawMaxBrightness;
-                    monitor.ready = true;
+                    const maxVal = parseInt(max);
+                    const curVal = parseInt(current);
+                    if (!isNaN(maxVal) && maxVal > 0 && !isNaN(curVal)) {
+                        const wasReady = monitor.ready;
+                        monitor.syncingFromHardware = true;
+                        monitor.rawMaxBrightness = maxVal;
+                        monitor.brightness = curVal / maxVal;
+                        monitor.ready = true;
+                        monitor.syncingFromHardware = false;
+                        if (wasReady) {
+                            root.brightnessChanged();
+                        }
+                    }
                 }
             }
             onExited: (exitCode, exitStatus) => {
@@ -248,12 +259,16 @@ Singleton {
     IpcHandler {
         target: "brightness"
 
-        function increment() {
-            onPressed: root.increaseBrightness()
+        function increment(): void {
+            root.increaseBrightness();
         }
 
-        function decrement() {
-            onPressed: root.decreaseBrightness()
+        function decrement(): void {
+            root.decreaseBrightness();
+        }
+
+        function refresh(): void {
+            root.initializeMonitor(0);
         }
     }
 
