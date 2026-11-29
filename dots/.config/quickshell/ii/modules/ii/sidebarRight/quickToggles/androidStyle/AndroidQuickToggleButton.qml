@@ -28,6 +28,8 @@ GroupButton {
     property string tooltipText: toggleModel?.tooltipText ?? ""
     property string buttonIcon: toggleModel?.icon ?? "close"
     property bool available: toggleModel?.available ?? true
+    property bool useIconFillProgress: false
+    property real iconFillValue: 0
     toggled: toggleModel?.toggled ?? false
     property var mainAction: toggleModel?.mainAction ?? null
     altAction: toggleModel?.hasMenu ? (() => root.openMenu()) : (toggleModel?.altAction ?? null)
@@ -103,7 +105,10 @@ GroupButton {
                 anchors.fill: parent
                 implicitWidth: height
                 radius: root.radius - root.verticalPadding
+                readonly property bool showFillProgress: root.useIconFillProgress && root.altAction && root.expandedSize && root.toggled
                 color: {
+                    if (showFillProgress)
+                        return "transparent";
                     const baseColor = root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colLayer3
                     const transparentizeAmount = (root.altAction && root.expandedSize) ? 0 : 1
                     return ColorUtils.transparentize(baseColor, transparentizeAmount)
@@ -116,8 +121,44 @@ GroupButton {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
 
+                Loader {
+                    id: iconFillProgressLoader
+                    anchors.fill: parent
+                    active: iconBackground.showFillProgress
+                    sourceComponent: ClippedProgressBar {
+                        id: iconFillProgress
+                        vertical: true
+                        valueBarWidth: iconBackground.width
+                        valueBarHeight: iconBackground.height
+                        radius: iconBackground.radius
+                        value: Math.max(0, Math.min(1, root.iconFillValue))
+                        highlightColor: Appearance.colors.colPrimary
+                        trackColor: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65)
+
+                        Behavior on value {
+                            NumberAnimation {
+                                duration: 120
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        textMask: Item {
+                            width: iconFillProgress.width
+                            height: iconFillProgress.height
+
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                fill: 1
+                                iconSize: root.expandedSize ? 22 : 24
+                                text: root.buttonIcon
+                            }
+                        }
+                    }
+                }
+
                 MaterialSymbol {
                     anchors.centerIn: parent
+                    visible: !iconBackground.showFillProgress
                     fill: root.toggled ? 1 : 0
                     iconSize: root.expandedSize ? 22 : 24
                     color: root.colIcon
