@@ -41,6 +41,15 @@ MouseArea { // Notification group area
         destroyAnimation.running = true;
     }
 
+    function destroyImmediately() {
+        if (destroyAnimation.running) return;
+        root.qmlParent?.resetDrag();
+        const ids = root.notifications.map((notif) => notif.notificationId);
+        Qt.callLater(() => {
+            Notifications.discardNotificationsImmediately(ids);
+        });
+    }
+
     hoverEnabled: true
     onContainsMouseChanged: {
         if (!root.popup || destroyAnimation.running || root.hasActiveReply) return;
@@ -73,7 +82,7 @@ MouseArea { // Notification group area
 
     onDoubleClicked: (mouse) => {
         if (mouse.button === Qt.LeftButton)
-            root.destroyWithAnimation();
+            root.destroyImmediately();
     }
 
     SequentialAnimation { // Drag finish animation
@@ -123,7 +132,7 @@ MouseArea { // Notification group area
 
         onDoubleClicked: (mouse) => {
             if (mouse.button === Qt.LeftButton)
-                root.destroyWithAnimation();
+                root.destroyImmediately();
         }
 
         onDraggingChanged: () => {
@@ -262,6 +271,7 @@ MouseArea { // Notification group area
                     implicitHeight: contentHeight
                     Layout.fillWidth: true
                     spacing: expanded ? 5 : 3
+                    animateRemove: !Notifications.suppressRemoveAnimation
                     // clip: true
                     interactive: false
                     Behavior on spacing {

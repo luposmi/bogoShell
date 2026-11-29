@@ -40,6 +40,15 @@ Item { // Notification item area
         destroyAnimation.running = true;
     }
 
+    function destroyImmediately() {
+        if (destroyAnimation.running) return;
+        root.qmlParent?.resetDrag();
+        const id = notificationObject.notificationId;
+        Qt.callLater(() => {
+            Notifications.discardNotificationsImmediately([id]);
+        });
+    }
+
     TextMetrics {
         id: summaryTextMetrics
         font.pixelSize: root.fontSize
@@ -80,7 +89,7 @@ Item { // Notification item area
 
         onDoubleClicked: (mouse) => {
             if (mouse.button === Qt.LeftButton) {
-                root.destroyWithAnimation();
+                root.destroyImmediately();
             }
         }
 

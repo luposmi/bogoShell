@@ -82,7 +82,14 @@ Singleton {
     property list<Notif> list: []
     property var popupList: list.filter((notif) => notif.popup);
     property int replyingNotificationId: -1
+    property bool suppressRemoveAnimation: false
     readonly property bool hasPopupInlineReply: popupList.some((notif) => notif.hasInlineReply)
+
+    Timer {
+        id: suppressRemoveAnimTimer
+        interval: 50
+        onTriggered: root.suppressRemoveAnimation = false
+    }
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
     property var latestTimeForApp: ({})
     Component {
@@ -218,6 +225,14 @@ Singleton {
             notifServer.trackedNotifications.values[notifServerIndex].dismiss()
         }
         root.discard(id); // Emit signal
+    }
+
+    function discardNotificationsImmediately(ids) {
+        root.suppressRemoveAnimation = true;
+        suppressRemoveAnimTimer.restart();
+        ids.forEach((id) => {
+            root.discardNotification(id);
+        });
     }
 
     function discardAllNotifications() {

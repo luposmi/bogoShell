@@ -14,6 +14,7 @@ ListView {
     property real dragDistance: 0
     property bool popin: true
     property bool animateAppearance: true
+    property bool animateRemove: true
     property bool animateMovement: false
     // Accumulated scroll destination so wheel deltas stack while animating
     property real scrollTargetY: 0
@@ -126,7 +127,8 @@ ListView {
     }
 
     remove: Transition {
-        animations: animateAppearance ? [
+        enabled: root.animateAppearance && root.animateRemove
+        animations: (root.animateAppearance && root.animateRemove) ? [
             Appearance?.animation.elementMove.numberAnimation.createObject(this, {
                 property: "x",
                 to: root.width + root.removeOvershoot,
