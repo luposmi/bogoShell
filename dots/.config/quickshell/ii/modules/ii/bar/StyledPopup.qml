@@ -17,6 +17,7 @@ LazyLoader {
 
     component: PanelWindow {
         id: popupWindow
+        screen: root.hoverTarget?.QsWindow?.window?.screen ?? null
         color: "transparent"
 
         anchors.left: !Config.options.bar.vertical || (Config.options.bar.vertical && !Config.options.bar.bottom)
@@ -35,18 +36,26 @@ LazyLoader {
         exclusiveZone: 0
         margins {
             left: {
-                if (!Config.options.bar.vertical) return root.QsWindow?.mapFromItem(
-                    root.hoverTarget, 
-                    (root.hoverTarget.width - popupBackground.implicitWidth) / 2, 0
-                ).x;
+                if (!Config.options.bar.vertical) {
+                    const rawX = root.QsWindow?.mapFromItem(
+                        root.hoverTarget,
+                        (root.hoverTarget.width - popupWindow.implicitWidth) / 2, 0
+                    )?.x ?? 0;
+                    const screenW = popupWindow.screen?.width ?? 0;
+                    if (screenW <= 0) return Math.max(0, rawX);
+                    return Math.max(0, Math.min(rawX, Math.max(0, screenW - popupWindow.implicitWidth)));
+                }
                 return Appearance.sizes.verticalBarWidth
             }
             top: {
                 if (!Config.options.bar.vertical) return Appearance.sizes.barHeight;
-                return root.QsWindow?.mapFromItem(
-                    root.hoverTarget, 
-                    (root.hoverTarget.height - popupBackground.implicitHeight) / 2, 0
-                ).y;
+                const rawY = root.QsWindow?.mapFromItem(
+                    root.hoverTarget,
+                    0, (root.hoverTarget.height - popupWindow.implicitHeight) / 2
+                )?.y ?? 0;
+                const screenH = popupWindow.screen?.height ?? 0;
+                if (screenH <= 0) return Math.max(0, rawY);
+                return Math.max(0, Math.min(rawY, Math.max(0, screenH - popupWindow.implicitHeight)));
             }
             right: Appearance.sizes.verticalBarWidth
             bottom: Appearance.sizes.barHeight
