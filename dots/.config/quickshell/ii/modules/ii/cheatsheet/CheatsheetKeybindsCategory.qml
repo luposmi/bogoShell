@@ -71,6 +71,14 @@ Column {
         "Slash": "/",
         "Hash": "#",
         "Return": "Enter",
+        "XF86AudioPlay": "Play",
+        "XF86AudioPrev": "Prev",
+        "XF86AudioNext": "Next",
+        "XF86AudioMute": "Mute",
+        "XF86AudioRaiseVolume": "Vol+",
+        "XF86AudioLowerVolume": "Vol-",
+        "XF86MonBrightnessUp": "Bright+",
+        "XF86MonBrightnessDown": "Bright-",
         // "Shift": "",
       },
       !!Config.options.cheatsheet.superKey ? {
@@ -117,7 +125,7 @@ Column {
 
     function containsNonFirstRepetitive(bind) {
         const key = bind.key;
-        if (key.includes("mouse") || key.includes("page")) return false;
+        if (key.includes("mouse") || key.includes("page") || key.startsWith("XF86")) return false;
         // Contains non-1 number
         if (/\d/.test(key) && !key.includes("1")) return true;
         // Contains non-left direction
@@ -133,7 +141,7 @@ Column {
     function transformKey(key) {
         const replaced = root.keySubstitutions[key] || key;
         const denumbered = replaced.replace("1", "<Number>");
-        const dedirectioned = denumbered.replace("Left", "<Direction>");
+        const dedirectioned = denumbered.replace(/left/i, "<Direction>");
         return dedirectioned;
     }
 
