@@ -1,0 +1,236 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Singleton {
+    id: root
+
+    property var tasks: []
+    property var pendingStates: ({})
+    property string loadError: ""
+    property string mutationError: ""
+    property string syncError: ""
+    readonly property string error: mutationError || loadError || syncError
+    readonly property bool loading: currentJob !== null && currentJob.kind === "refresh"
+    readonly property bool syncing: currentJob !== null && currentJob.kind === "sync"
+    property date now: new Date()
+    readonly property var categories: categorize(tasks, now)
+    readonly property var activeTasks: categories.active
+    readonly property var todayTasks: categories.today
+    readonly property var generalTasks: categories.general
+
+    // Exports and sync share the mutation queue, so this service never runs two
+    // TaskChampion commands at once. Coalesce refreshes, but never lose mutations.
+    property var jobs: []
+    property var currentJob: null
+    property string output: ""
+    property string diagnostic: ""
+    property bool syncNeeded: false
+
+    function parseTaskDate(value) {
+        if (!value)
+            return new Date(NaN);
+        const iso = String(value).replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z");
+        return new Date(iso);
+    }
+
+    function dueMs(task) {
+        const ms = parseTaskDate(task.due).getTime();
+        return isNaN(ms) ? Infinity : ms;
+    }
+
+    function compareTasks(a, b) {
+        const urgency = (Number(b.urgency) || 0) - (Number(a.urgency) || 0);
+        if (urgency !== 0)
+            return urgency;
+        const aDue = dueMs(a);
+        const bDue = dueMs(b);
+        if (aDue !== bDue)
+            return aDue < bDue ? -1 : 1;
+        return (Number(a.id) || 0) - (Number(b.id) || 0);
+    }
+
+    function categorize(source, date) {
+        const start = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+        const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime() - 1;
+        const horizon = date.getTime() + 7 * 24 * 60 * 60 * 1000;
+        const seen = new Set();
+        const active = [];
+        const today = [];
+        const overdue = [];
+        const remaining = [];
+        const rank = task => {
+            if (task.start)
+                return 0;
+            const due = dueMs(task);
+            return due >= start && due <= end ? 1 : 2;
+        };
+        // Honor category precedence even if a caller supplies duplicate UUIDs
+        // with different metadata (the normal CLI export is already unique).
+        source.slice().sort((a, b) => rank(a) - rank(b)).forEach(task => {
+            if (!task.uuid || seen.has(task.uuid) || (task.status && task.status !== "pending"))
+                return;
+            seen.add(task.uuid);
+            const due = dueMs(task);
+            const entry = Object.assign({}, task, { isOverdue: due < start });
+            if (task.start)
+                active.push(entry);
+            else if (due >= start && due <= end)
+                today.push(entry);
+            else if (due < start)
+                overdue.push(entry);
+            else
+                remaining.push(entry);
+        });
+        active.sort(compareTasks);
+        today.sort(compareTasks);
+        overdue.sort(compareTasks);
+        remaining.sort(compareTasks);
+        const candidates = remaining.filter((task, index) => index < 5 || (dueMs(task) > end && dueMs(task) <= horizon));
+        candidates.sort(compareTasks);
+        return {
+            active: active,
+            today: today,
+            general: overdue.concat(candidates.slice(0, Math.max(0, 10 - overdue.length))).slice(0, 10)
+        };
+    }
+
+    function refresh() {
+        root.now = new Date();
+        if (!root.jobs.some(job => job.kind === "refresh"))
+            root.jobs = root.jobs.concat([{ kind: "refresh" }]);
+        runNext();
+    }
+
+    function setPending(uuid, state) {
+        const next = Object.assign({}, root.pendingStates);
+        if (state)
+            next[uuid] = state;
+        else
+            delete next[uuid];
+        root.pendingStates = next;
+    }
+
+    function enqueueMutation(uuid, action, state) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid) || root.pendingStates[uuid])
+            return;
+        root.mutationError = "";
+        setPending(uuid, state);
+        syncDebounce.stop();
+        // A sync that has not started yet must wait for the new mutations.
+        root.jobs = root.jobs.filter(job => job.kind !== "sync").concat([{ kind: "mutation", uuid: uuid, action: action }]);
+        runNext();
+    }
+
+    function completeTask(uuid) { enqueueMutation(uuid, "done", "finishing"); }
+    function startTask(uuid) { enqueueMutation(uuid, "start", "starting"); }
+    function stopTask(uuid) { enqueueMutation(uuid, "stop", "stopping"); }
+    function toggleStartTask(task) {
+        if (task)
+            task.start ? stopTask(task.uuid) : startTask(task.uuid);
+    }
+
+    function runNext() {
+        if (root.currentJob !== null || root.jobs.length === 0)
+            return;
+        root.currentJob = root.jobs[0];
+        root.jobs = root.jobs.slice(1);
+        root.output = "";
+        root.diagnostic = "";
+        const job = root.currentJob;
+        if (job.kind === "mutation")
+            taskProcess.command = ["task", "rc.confirmation=off", "rc.verbose=nothing", job.uuid, job.action];
+        else if (job.kind === "sync")
+            taskProcess.command = ["task", "rc.verbose=nothing", "sync"];
+        else
+            taskProcess.command = ["task", "rc.verbose=nothing", "status:pending", "export"];
+        taskProcess.running = true;
+        startWatchdog.restart();
+    }
+
+    function finishJob(exitCode) {
+        const job = root.currentJob;
+        if (!job)
+            return;
+        startWatchdog.stop();
+        const failure = root.diagnostic.trim() || root.output.trim() || "Taskwarrior exited with code " + exitCode;
+        if (job.kind === "refresh") {
+            if (exitCode === 0) {
+                try {
+                    const exported = JSON.parse(root.output);
+                    if (!Array.isArray(exported))
+                        throw new Error("Expected a task array");
+                    root.tasks = exported;
+                    root.loadError = "";
+                } catch (e) {
+                    root.loadError = "Cannot read Taskwarrior tasks: " + e.message;
+                }
+            } else {
+                root.loadError = failure;
+            }
+        } else if (job.kind === "mutation") {
+            setPending(job.uuid, "");
+            if (exitCode !== 0)
+                root.mutationError = failure;
+            else {
+                root.syncNeeded = true;
+            }
+            if (root.syncNeeded)
+                syncDebounce.restart();
+            // Put the post-mutation export before the next mutation.
+            root.jobs = [{ kind: "refresh" }].concat(root.jobs.filter(next => next.kind !== "refresh"));
+        } else {
+            root.syncNeeded = false;
+            root.syncError = exitCode === 0 ? "" : "Sync failed: " + failure;
+            root.jobs = [{ kind: "refresh" }].concat(root.jobs.filter(next => next.kind !== "refresh"));
+        }
+        root.currentJob = null;
+        Qt.callLater(root.runNext);
+    }
+
+    Component.onCompleted: refresh()
+
+    Timer {
+        interval: 60000
+        running: true
+        repeat: true
+        onTriggered: root.refresh()
+    }
+
+    Timer {
+        id: syncDebounce
+        interval: 1500
+        onTriggered: {
+            if (root.jobs.some(job => job.kind === "mutation") || (root.currentJob && root.currentJob.kind === "mutation")) {
+                restart();
+                return;
+            }
+            if (!root.jobs.some(job => job.kind === "sync"))
+                root.jobs = root.jobs.concat([{ kind: "sync" }]);
+            root.runNext();
+        }
+    }
+
+    // Process has no public error signal in this Quickshell version. A missing
+    // executable emits no exited signal; release the queue if it never starts.
+    Timer {
+        id: startWatchdog
+        interval: 1000
+        onTriggered: {
+            if (root.currentJob && !taskProcess.running) {
+                root.diagnostic = "Could not start task. Check that Taskwarrior is installed.";
+                root.finishJob(-1);
+            }
+        }
+    }
+
+    Process {
+        id: taskProcess
+        stdout: StdioCollector { onStreamFinished: root.output = text }
+        stderr: StdioCollector { onStreamFinished: root.diagnostic = text }
+        onExited: (exitCode, exitStatus) => root.finishJob(exitStatus === 0 ? exitCode : -1)
+    }
+}

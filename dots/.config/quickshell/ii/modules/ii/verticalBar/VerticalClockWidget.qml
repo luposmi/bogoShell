@@ -1,8 +1,10 @@
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.modules.ii.bar as Bar
 
 Item {
@@ -51,9 +53,20 @@ Item {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: !Config.options.bar.tooltips.clickToShow
+        acceptedButtons: Qt.LeftButton
+        cursorShape: Qt.PointingHandCursor
+        onPressed: event => {
+            event.accepted = true;
+        }
+        onClicked: event => {
+            event.accepted = true;
+            GlobalStates.clockPopupScreen = root.QsWindow.window?.screen || null;
+            GlobalStates.clockPopupOpen = !GlobalStates.clockPopupOpen;
+        }
 
         Bar.ClockWidgetPopup {
             hoverTarget: mouseArea
+            active: !GlobalStates.clockPopupOpen && mouseArea.containsMouse
         }
     }
 }
