@@ -128,30 +128,48 @@ Rectangle {
             opacity: root.selected || rowMouse.containsMouse || actionsHover.hovered ? 1 : 0
             enabled: opacity > 0 && !root.pendingState
             HoverHandler { id: actionsHover }
-            RippleButton {
+            Rectangle {
                 implicitWidth: 22
                 implicitHeight: 22
-                focusPolicy: Qt.NoFocus
-                onClicked: { root.selectedByPointer(); root.toggleStartRequested(); }
-                ToolTip.visible: hovered
+                radius: Appearance.rounding.small
+                color: startMouse.pressed ? Appearance.colors.colLayer1Active
+                    : startMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                ToolTip.visible: startMouse.containsMouse
                 ToolTip.text: root.task.start ? Translation.tr("Stop task") : Translation.tr("Start task")
-                contentItem: MaterialSymbol {
+                MaterialSymbol {
+                    anchors.centerIn: parent
                     text: root.task.start ? "stop" : "play_arrow"
                     iconSize: 18
                     color: Appearance.colors.colPrimary
                 }
+                MouseArea {
+                    id: startMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { root.selectedByPointer(); root.toggleStartRequested(); }
+                }
             }
-            RippleButton {
+            Rectangle {
                 implicitWidth: 22
                 implicitHeight: 22
-                focusPolicy: Qt.NoFocus
-                onClicked: { root.selectedByPointer(); root.completeRequested(); }
-                ToolTip.visible: hovered
+                radius: Appearance.rounding.small
+                color: doneMouse.pressed ? Appearance.colors.colLayer1Active
+                    : doneMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                ToolTip.visible: doneMouse.containsMouse
                 ToolTip.text: Translation.tr("Complete task")
-                contentItem: MaterialSymbol {
+                MaterialSymbol {
+                    anchors.centerIn: parent
                     text: "check_circle"
                     iconSize: 18
                     color: Appearance.colors.colPrimary
+                }
+                MouseArea {
+                    id: doneMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { root.selectedByPointer(); root.completeRequested(); }
                 }
             }
         }

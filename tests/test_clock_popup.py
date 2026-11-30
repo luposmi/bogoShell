@@ -36,7 +36,7 @@ def main():
              **({"tags": ["long-tag-for-checking"]} if letter == "b" else {})}
             for index, letter in enumerate("abcd", start=1)
         ]
-        (work / "state.json").write_text(json.dumps({"tasks": tasks}))
+        (work / "state.json").write_text(json.dumps({"tasks": tasks, "extra_projects": ["home", "server.ha", "uni"]}))
         environment = {**os.environ, "TEST_TASK_DIR": str(work),
                        "PATH": str(work / "bin") + os.pathsep + os.environ["PATH"]}
         for key, name in (("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache"),

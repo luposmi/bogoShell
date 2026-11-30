@@ -15,8 +15,11 @@ Singleton {
     property string syncError: ""
     readonly property string error: mutationError || loadError || syncError
     readonly property bool loading: currentJob !== null && currentJob.kind === "refresh"
+    readonly property bool adding: currentJob !== null && currentJob.kind === "add"
     readonly property bool syncing: currentJob !== null && currentJob.kind === "sync"
     property date now: new Date()
+    property var extraProjects: []
+    readonly property var projects: collectProjects(tasks, extraProjects)
     readonly property var categories: categorize(tasks, now)
     readonly property var activeTasks: categories.active
     readonly property var todayTasks: categories.today
@@ -28,6 +31,7 @@ Singleton {
     property var currentJob: null
     property string output: ""
     property string diagnostic: ""
+    property string lastExportOutput: ""
     property bool syncNeeded: false
 
     function parseTaskDate(value) {
@@ -35,6 +39,22 @@ Singleton {
             return new Date(NaN);
         const iso = String(value).replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z");
         return new Date(iso);
+    }
+
+    function collectProjects(sourceTasks, extra) {
+        const seen = new Set();
+        const result = [];
+        const addName = name => {
+            const clean = String(name || "").trim();
+            if (!clean || seen.has(clean))
+                return;
+            seen.add(clean);
+            result.push(clean);
+        };
+        (sourceTasks || []).forEach(task => addName(task && task.project));
+        (extra || []).forEach(addName);
+        result.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+        return result;
     }
 
     function dueMs(task) {
@@ -56,7 +76,6 @@ Singleton {
     function categorize(source, date) {
         const start = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
         const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime() - 1;
-        const horizon = date.getTime() + 7 * 24 * 60 * 60 * 1000;
         const seen = new Set();
         const active = [];
         const today = [];
@@ -89,17 +108,20 @@ Singleton {
         today.sort(compareTasks);
         overdue.sort(compareTasks);
         remaining.sort(compareTasks);
-        const candidates = remaining.filter((task, index) => index < 5 || (dueMs(task) > end && dueMs(task) <= horizon));
-        candidates.sort(compareTasks);
         return {
             active: active,
             today: today,
-            general: overdue.concat(candidates.slice(0, Math.max(0, 10 - overdue.length))).slice(0, 10)
+            general: overdue.concat(remaining)
         };
     }
 
     function refresh() {
-        root.now = new Date();
+        const current = new Date();
+        if (current.getFullYear() !== root.now.getFullYear()
+            || current.getMonth() !== root.now.getMonth()
+            || current.getDate() !== root.now.getDate()) {
+            root.now = current;
+        }
         if (!root.jobs.some(job => job.kind === "refresh"))
             root.jobs = root.jobs.concat([{ kind: "refresh" }]);
         runNext();
@@ -133,6 +155,34 @@ Singleton {
             task.start ? stopTask(task.uuid) : startTask(task.uuid);
     }
 
+    function refreshProjects() {
+        if ((root.currentJob && root.currentJob.kind === "projects") || root.jobs.some(job => job.kind === "projects"))
+            return;
+        root.jobs = root.jobs.concat([{ kind: "projects" }]);
+        runNext();
+    }
+
+    function addTask(description, priority, project, due) {
+        const cleanDesc = String(description || "").trim();
+        if (!cleanDesc)
+            return;
+        const args = ["task", "rc.confirmation=off", "rc.verbose=nothing", "add"];
+        const prio = String(priority || "").trim().toUpperCase();
+        if (prio === "L" || prio === "M" || prio === "H")
+            args.push("priority:" + prio);
+        const cleanProject = String(project || "").trim();
+        if (cleanProject)
+            args.push("project:" + cleanProject);
+        const cleanDue = String(due || "").trim();
+        if (cleanDue)
+            args.push("due:" + cleanDue);
+        args.push("--", cleanDesc);
+        root.mutationError = "";
+        syncDebounce.stop();
+        root.jobs = root.jobs.filter(job => job.kind !== "sync").concat([{ kind: "add", args: args }]);
+        runNext();
+    }
+
     function runNext() {
         if (root.currentJob !== null || root.jobs.length === 0)
             return;
@@ -143,6 +193,10 @@ Singleton {
         const job = root.currentJob;
         if (job.kind === "mutation")
             taskProcess.command = ["task", "rc.confirmation=off", "rc.verbose=nothing", job.uuid, job.action];
+        else if (job.kind === "add")
+            taskProcess.command = job.args;
+        else if (job.kind === "projects")
+            taskProcess.command = ["task", "rc.verbose=nothing", "rc.list.all.projects=yes", "_projects"];
         else if (job.kind === "sync")
             taskProcess.command = ["task", "rc.verbose=nothing", "sync"];
         else
@@ -160,10 +214,13 @@ Singleton {
         if (job.kind === "refresh") {
             if (exitCode === 0) {
                 try {
-                    const exported = JSON.parse(root.output);
-                    if (!Array.isArray(exported))
-                        throw new Error("Expected a task array");
-                    root.tasks = exported;
+                    if (root.output !== root.lastExportOutput) {
+                        const exported = JSON.parse(root.output);
+                        if (!Array.isArray(exported))
+                            throw new Error("Expected a task array");
+                        root.lastExportOutput = root.output;
+                        root.tasks = exported;
+                    }
                     root.loadError = "";
                 } catch (e) {
                     root.loadError = "Cannot read Taskwarrior tasks: " + e.message;
@@ -171,13 +228,19 @@ Singleton {
             } else {
                 root.loadError = failure;
             }
-        } else if (job.kind === "mutation") {
-            setPending(job.uuid, "");
+        } else if (job.kind === "projects") {
+            if (exitCode === 0) {
+                const parsed = root.output.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
+                if (parsed.join("\n") !== (root.extraProjects || []).join("\n"))
+                    root.extraProjects = parsed;
+            }
+        } else if (job.kind === "mutation" || job.kind === "add") {
+            if (job.kind === "mutation")
+                setPending(job.uuid, "");
             if (exitCode !== 0)
                 root.mutationError = failure;
-            else {
+            else
                 root.syncNeeded = true;
-            }
             if (root.syncNeeded)
                 syncDebounce.restart();
             // Put the post-mutation export before the next mutation.
@@ -204,7 +267,8 @@ Singleton {
         id: syncDebounce
         interval: 1500
         onTriggered: {
-            if (root.jobs.some(job => job.kind === "mutation") || (root.currentJob && root.currentJob.kind === "mutation")) {
+            if (root.jobs.some(job => job.kind === "mutation" || job.kind === "add")
+                || (root.currentJob && (root.currentJob.kind === "mutation" || root.currentJob.kind === "add"))) {
                 restart();
                 return;
             }

@@ -38,6 +38,35 @@ try:
         if state.get("synced"):
             state.pop("synced")
             state["malformed_next"] = True
+    elif args[-1] == "_projects":
+        if "rc.list.all.projects=yes" in args:
+            projects = sorted({t["project"] for t in state["tasks"] if t.get("project")} | set(state.get("extra_projects", [])))
+        else:
+            projects = sorted({t["project"] for t in state["tasks"] if t.get("project") and t.get("status") != "completed"})
+        print("\n".join(projects))
+    elif "add" in args:
+        idx = args.index("add")
+        rest = args[idx + 1:]
+        sep = rest.index("--") if "--" in rest else len(rest)
+        mods = rest[:sep]
+        desc = " ".join(rest[sep + 1:])
+        task = {"uuid": f"eeeeeeee-eeee-eeee-eeee-{len(state['tasks']) + 1:012d}",
+                "id": len(state["tasks"]) + 1, "description": desc, "status": "pending", "urgency": 10.0}
+        for m in mods:
+            if m.startswith("priority:"):
+                task["priority"] = m.split(":", 1)[1]
+            elif m.startswith("project:"):
+                task["project"] = m.split(":", 1)[1]
+            elif m.startswith("due:"):
+                import datetime
+                raw_due = m.split(":", 1)[1]
+                local_tz = datetime.datetime.now().astimezone().tzinfo
+                if raw_due == "eod":
+                    dt_local = datetime.datetime.now(local_tz).replace(hour=23, minute=59, second=59, microsecond=0)
+                else:
+                    dt_local = datetime.datetime.fromisoformat(raw_due).replace(tzinfo=local_tz)
+                task["due"] = dt_local.astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        state["tasks"].append(task)
     elif args[-1] == "sync":
         state["tasks"].append({"uuid": "remote", "description": "Remote task", "urgency": 1})
         state["synced"] = True

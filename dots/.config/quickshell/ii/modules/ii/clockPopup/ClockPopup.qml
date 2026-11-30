@@ -16,6 +16,7 @@ Scope {
 
     // The bar supplies its screen on click; keyboard/IPC opens use the focused one.
     property var popupScreen: null
+    property bool initialized: false
     // Measure the complete displayed categories, independent of search, so
     // typing a filter never resizes the window or shifts its columns.
     readonly property var layoutTasks: Taskwarrior.activeTasks.concat(Taskwarrior.todayTasks, Taskwarrior.generalTasks)
@@ -85,26 +86,29 @@ Scope {
         target: GlobalStates
         function onClockPopupOpenChanged() {
             if (GlobalStates.clockPopupOpen) {
+                root.initialized = true;
                 root.popupScreen = GlobalStates.clockPopupScreen
                     || Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name) || null;
                 Taskwarrior.refresh();
+                Taskwarrior.refreshProjects();
             }
         }
     }
 
     LazyLoader {
-        active: GlobalStates.clockPopupOpen
+        active: root.initialized || GlobalStates.clockPopupOpen
         component: PanelWindow {
             id: panelWindow
+            visible: GlobalStates.clockPopupOpen
             screen: root.popupScreen
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
             color: "transparent"
             implicitWidth: root.popupWidth
             implicitHeight: Math.min(680, (screen?.height || 1200) - 24)
-            WlrLayershell.namespace: "quickshell:popup"
+            WlrLayershell.namespace: "quickshell:clockPopup"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             anchors {
                 top: true
                 left: !Config.options.bar.bottom
@@ -116,10 +120,23 @@ Scope {
                 right: Appearance.sizes.verticalBarWidth + 4
             }
 
-            Component.onCompleted: {
-                GlobalFocusGrab.addDismissable(panelWindow);
-                Qt.callLater(() => controller.forceActiveFocus());
+            function syncVisibilityState() {
+                if (visible) {
+                    GlobalFocusGrab.addDismissable(panelWindow);
+                    controller.cancelAddMode();
+                    controller.searchQuery = "";
+                    controller.selectedUuid = "";
+                    controller.selectedPosition = 0;
+                    controller.reconcileSelection();
+                    Qt.callLater(() => controller.forceActiveFocus());
+                } else {
+                    controller.cancelAddMode();
+                    GlobalFocusGrab.removeDismissable(panelWindow);
+                }
             }
+
+            Component.onCompleted: syncVisibilityState()
+            onVisibleChanged: syncVisibilityState()
             Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
             Connections {
                 target: GlobalFocusGrab
@@ -139,12 +156,106 @@ Scope {
                 property string searchQuery: ""
                 property string selectedUuid: ""
                 property int selectedPosition: 0
+                property bool addMode: false
+                property string addStep: "priority"
+                property int addDueDayOffset: 0
+                property string addPriority: ""
+                property string addProjectTyped: ""
+                property string addProjectMatch: ""
+                property int addProjectIndex: 0
+                property string addDescription: ""
                 readonly property var rows: buildRows()
                 readonly property var taskRows: rows.filter(row => row.type === "task")
                 readonly property bool showTags: root.showTaskTags
+                readonly property var addProjectMatches: matchingProjects(addProjectTyped)
                 onTaskRowsChanged: Qt.callLater(reconcileSelection)
 
                 function normalize(value) { return String(value || "").replace(/\s+/g, "").toLowerCase(); }
+
+                function matchingProjects(prefix) {
+                    const lower = String(prefix || "").toLowerCase();
+                    const all = Taskwarrior.projects || [];
+                    if (!lower)
+                        return all;
+                    return all.filter(name => name.toLowerCase().indexOf(lower) === 0);
+                }
+
+                function addDueDate() {
+                    const base = Taskwarrior.now;
+                    return new Date(base.getFullYear(), base.getMonth(), base.getDate() + addDueDayOffset);
+                }
+
+                function addDueLabel() {
+                    if (addDueDayOffset === 0)
+                        return Translation.tr("Today");
+                    if (addDueDayOffset === 1)
+                        return Translation.tr("Tomorrow");
+                    return Qt.formatDate(addDueDate(), "ddd, d MMM");
+                }
+
+                function addDueArg() {
+                    if (addDueDayOffset === 0)
+                        return "eod";
+                    const target = addDueDate();
+                    const pad = n => (n < 10 ? "0" : "") + n;
+                    return target.getFullYear() + "-" + pad(target.getMonth() + 1) + "-" + pad(target.getDate()) + "T23:59:59";
+                }
+
+                function enterAddMode() {
+                    addMode = true;
+                    addStep = "priority";
+                    addDueDayOffset = 0;
+                    addPriority = "";
+                    addProjectTyped = "";
+                    addProjectMatch = "";
+                    addProjectIndex = 0;
+                    addDescription = "";
+                    searchQuery = "";
+                    Taskwarrior.refreshProjects();
+                }
+
+                function cancelAddMode() {
+                    addMode = false;
+                    addStep = "priority";
+                    addDueDayOffset = 0;
+                    addPriority = "";
+                    addProjectTyped = "";
+                    addProjectMatch = "";
+                    addProjectIndex = 0;
+                    addDescription = "";
+                }
+
+                function updateProjectMatch(typed) {
+                    const matches = matchingProjects(typed);
+                    addProjectTyped = typed;
+                    addProjectIndex = 0;
+                    addProjectMatch = typed.length > 0 && matches.length > 0 ? matches[0] : "";
+                }
+
+                function cycleProjectMatch(delta) {
+                    const matches = matchingProjects(addProjectTyped);
+                    if (matches.length === 0)
+                        return;
+                    if (!addProjectMatch) {
+                        addProjectIndex = delta > 0 ? 0 : matches.length - 1;
+                    } else {
+                        const currentIdx = matches.indexOf(addProjectMatch);
+                        const base = currentIdx >= 0 ? currentIdx : addProjectIndex;
+                        addProjectIndex = (base + delta + matches.length) % matches.length;
+                    }
+                    addProjectMatch = matches[addProjectIndex];
+                }
+
+                function submitAddTask(keepAdding) {
+                    const desc = addDescription.trim();
+                    if (!desc)
+                        return;
+                    Taskwarrior.addTask(desc, addPriority, addProjectMatch, addDueArg());
+                    if (keepAdding)
+                        addDescription = "";
+                    else
+                        cancelAddMode();
+                }
 
                 function buildRows() {
                     const result = [];
@@ -205,6 +316,70 @@ Scope {
                 Keys.onPressed: event => {
                     const ctrl = Boolean(event.modifiers & Qt.ControlModifier);
                     const shift = Boolean(event.modifiers & Qt.ShiftModifier);
+                    const altOrMeta = Boolean(event.modifiers & (Qt.AltModifier | Qt.MetaModifier));
+                    if (addMode) {
+                        if (event.key === Qt.Key_Escape) {
+                            cancelAddMode();
+                        } else if (addStep === "priority") {
+                            if (!ctrl && !altOrMeta) {
+                                if (event.key === Qt.Key_N) {
+                                    addDueDayOffset = (addDueDayOffset + (shift ? 4 : 1)) % 5;
+                                } else if (event.key === Qt.Key_L) {
+                                    addPriority = "L";
+                                    addStep = "project";
+                                } else if (event.key === Qt.Key_M) {
+                                    addPriority = "M";
+                                    addStep = "project";
+                                } else if (event.key === Qt.Key_H) {
+                                    addPriority = "H";
+                                    addStep = "project";
+                                }
+                            }
+                        } else if (addStep === "project") {
+                            if (event.key === Qt.Key_Backspace) {
+                                if (addProjectTyped.length > 0) {
+                                    updateProjectMatch(ctrl ? "" : addProjectTyped.slice(0, -1));
+                                } else if (addProjectMatch) {
+                                    addProjectMatch = "";
+                                    addProjectIndex = 0;
+                                } else {
+                                    addPriority = "";
+                                    addStep = "priority";
+                                }
+                            } else if (ctrl && event.key === Qt.Key_U) {
+                                updateProjectMatch("");
+                            } else if (event.key === Qt.Key_Space) {
+                                addStep = "description";
+                            } else if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !shift) || (ctrl && event.key === Qt.Key_N)) {
+                                cycleProjectMatch(1);
+                            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (shift && event.key === Qt.Key_Tab) || (ctrl && event.key === Qt.Key_P)) {
+                                cycleProjectMatch(-1);
+                            } else if (!ctrl && !altOrMeta && event.text && !/[\x00-\x1f\x7f\s]/.test(event.text)) {
+                                const candidate = addProjectTyped + event.text;
+                                const matches = matchingProjects(candidate);
+                                if (matches.length > 0) {
+                                    addProjectTyped = candidate;
+                                    addProjectIndex = 0;
+                                    addProjectMatch = matches[0];
+                                }
+                            }
+                        } else if (addStep === "description") {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                submitAddTask(shift);
+                            } else if (ctrl && event.key === Qt.Key_U) {
+                                addDescription = "";
+                            } else if (event.key === Qt.Key_Backspace) {
+                                if (addDescription.length > 0)
+                                    addDescription = ctrl ? "" : addDescription.slice(0, -1);
+                                else
+                                    addStep = "project";
+                            } else if (!ctrl && !altOrMeta && event.text && !/[\x00-\x1f\x7f]/.test(event.text)) {
+                                addDescription += event.text;
+                            }
+                        }
+                        event.accepted = true;
+                        return;
+                    }
                     if (event.key === Qt.Key_Escape) {
                         if (searchQuery)
                             searchQuery = "";
@@ -224,7 +399,9 @@ Scope {
                         actOnSelected(true);
                     } else if (shift && event.key === Qt.Key_S) {
                         actOnSelected(false);
-                    } else if (!ctrl && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) && event.text && !/[\x00-\x1f\x7f]/.test(event.text)) {
+                    } else if (shift && event.key === Qt.Key_T) {
+                        enterAddMode();
+                    } else if (!ctrl && !altOrMeta && event.text && !/[\x00-\x1f\x7f]/.test(event.text)) {
                         searchQuery += normalize(event.text);
                     } else {
                         return;
@@ -269,19 +446,157 @@ Scope {
                             color: Appearance.colors.colSubtext
                             NumberAnimation on rotation { from: 0; to: 360; duration: 1400; loops: Animation.Infinite; running: Taskwarrior.syncing }
                         }
-                        RippleButton {
+                        Rectangle {
                             implicitWidth: 30
                             implicitHeight: 30
-                            focusPolicy: Qt.NoFocus
-                            enabled: !Taskwarrior.loading
-                            onClicked: { Taskwarrior.refresh(); controller.forceActiveFocus(); }
-                            contentItem: MaterialSymbol { text: "refresh"; iconSize: 20; color: Appearance.colors.colPrimary }
+                            radius: Appearance.rounding.small
+                            opacity: !Taskwarrior.loading ? 1 : 0.4
+                            color: refreshMouse.pressed ? Appearance.colors.colLayer1Active
+                                : refreshMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "refresh"
+                                iconSize: 20
+                                color: Appearance.colors.colPrimary
+                            }
+                            MouseArea {
+                                id: refreshMouse
+                                anchors.fill: parent
+                                enabled: !Taskwarrior.loading
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { Taskwarrior.refresh(); controller.forceActiveFocus(); }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        id: addTaskBar
+                        Layout.fillWidth: true
+                        visible: controller.addMode
+                        implicitHeight: addTaskRow.implicitHeight + 12
+                        radius: Appearance.rounding.small
+                        color: Appearance.colors.colLayer1
+                        border.width: 1
+                        border.color: Appearance.colors.colPrimary
+
+                        RowLayout {
+                            id: addTaskRow
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 8; rightMargin: 8 }
+                            spacing: 6
+
+                            MaterialSymbol {
+                                text: "add_task"
+                                iconSize: 18
+                                color: Appearance.colors.colPrimary
+                            }
+
+                            Rectangle {
+                                radius: Appearance.rounding.verysmall
+                                color: Appearance.colors.colLayer2
+                                border.width: controller.addStep === "priority" && controller.addDueDayOffset > 0 ? 1 : 0
+                                border.color: Appearance.colors.colPrimary
+                                implicitWidth: todayBadge.implicitWidth + 10
+                                implicitHeight: todayBadge.implicitHeight + 4
+                                StyledText {
+                                    id: todayBadge
+                                    anchors.centerIn: parent
+                                    text: controller.addDueLabel()
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: controller.addDueDayOffset > 0 ? Font.Bold : Font.Normal
+                                    color: controller.addDueDayOffset > 0 ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                                }
+                            }
+
+                            Rectangle {
+                                radius: Appearance.rounding.verysmall
+                                color: controller.addStep === "priority" ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
+                                implicitWidth: prioBadge.implicitWidth + 10
+                                implicitHeight: prioBadge.implicitHeight + 4
+                                StyledText {
+                                    id: prioBadge
+                                    anchors.centerIn: parent
+                                    text: controller.addStep === "priority"
+                                        ? Translation.tr("Prio: L / M / H")
+                                        : controller.addPriority
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.Bold
+                                    color: controller.addStep === "priority"
+                                        ? Appearance.colors.colOnPrimaryContainer
+                                        : Appearance.colors.colPrimary
+                                }
+                            }
+
+                            Rectangle {
+                                visible: controller.addStep === "project" || (controller.addStep === "description" && Boolean(controller.addProjectMatch))
+                                radius: Appearance.rounding.verysmall
+                                color: Appearance.colors.colLayer2
+                                border.width: controller.addStep === "project" ? 1 : 0
+                                border.color: Appearance.colors.colPrimary
+                                implicitWidth: projectRow.implicitWidth + 10
+                                implicitHeight: projectRow.implicitHeight + 4
+
+                                Row {
+                                    id: projectRow
+                                    anchors.centerIn: parent
+                                    spacing: 0
+
+                                    StyledText {
+                                        visible: controller.addStep === "project" && !controller.addProjectMatch
+                                        text: Translation.tr("Project…")
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                    StyledText {
+                                        visible: Boolean(controller.addProjectMatch)
+                                        text: controller.addStep === "project" && controller.addProjectTyped.length > 0
+                                            ? controller.addProjectMatch.slice(0, controller.addProjectTyped.length)
+                                            : controller.addProjectMatch
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: Font.Bold
+                                        color: controller.addStep === "project" ? Appearance.colors.colOnLayer0 : Appearance.colors.colPrimary
+                                    }
+                                    StyledText {
+                                        visible: controller.addStep === "project" && Boolean(controller.addProjectMatch)
+                                            && controller.addProjectTyped.length > 0
+                                            && controller.addProjectMatch.length > controller.addProjectTyped.length
+                                        text: controller.addProjectMatch.slice(controller.addProjectTyped.length)
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                }
+                            }
+
+                            StyledText {
+                                visible: controller.addStep === "project" && controller.addProjectMatches.length > 1
+                                text: "(" + controller.addProjectMatches.length + ")"
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colSubtext
+                            }
+
+                            StyledText {
+                                visible: controller.addStep === "description"
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: controller.addDescription ? (controller.addDescription + "▏") : Translation.tr("Task name…")
+                                textFormat: Text.PlainText
+                                elide: Text.ElideLeft
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                color: controller.addDescription ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+                            }
+
+                            Item {
+                                visible: controller.addStep !== "description"
+                                Layout.fillWidth: true
+                            }
                         }
                     }
 
                     StyledText {
                         Layout.fillWidth: true
-                        visible: Boolean(controller.searchQuery)
+                        visible: !controller.addMode && Boolean(controller.searchQuery)
                         text: Translation.tr("Filter:") + " " + controller.searchQuery
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
@@ -328,6 +643,7 @@ Scope {
                         focus: false
                         keyNavigationEnabled: false
                         animateAppearance: false
+                        animateRemove: false
                         spacing: 2
                         model: controller.rows
                         delegate: Loader {
@@ -387,8 +703,21 @@ Scope {
                     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Appearance.colors.colOutlineVariant }
                     StyledText {
                         Layout.fillWidth: true
-                        text: "Enter " + Translation.tr("Done") + " · Shift+S " + Translation.tr("Start/Stop")
-                            + " · " + Translation.tr("Type to filter") + " · Esc " + Translation.tr("Close")
+                        text: {
+                            if (controller.addMode) {
+                                if (controller.addStep === "priority")
+                                    return "L / M / H " + Translation.tr("Priority") + " · N " + Translation.tr("Next day") + " · Esc " + Translation.tr("Cancel");
+                                if (controller.addStep === "project")
+                                    return Translation.tr("Type project") + " · Tab " + Translation.tr("Next")
+                                        + " · Space " + Translation.tr("Task name") + " · Esc " + Translation.tr("Cancel");
+                                return Translation.tr("Type task name") + " · Enter " + Translation.tr("Add")
+                                    + " · Shift+Enter " + Translation.tr("Add another")
+                                    + " · Backspace " + Translation.tr("Back") + " · Esc " + Translation.tr("Cancel");
+                            }
+                            return "Enter " + Translation.tr("Done") + " · Shift+S " + Translation.tr("Start/Stop")
+                                + " · Shift+T " + Translation.tr("New")
+                                + " · " + Translation.tr("Type to filter") + " · Esc " + Translation.tr("Close");
+                        }
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtext
                         wrapMode: Text.Wrap

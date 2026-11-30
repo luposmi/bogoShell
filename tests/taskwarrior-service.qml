@@ -46,19 +46,19 @@ ShellRoot {
         const result = Taskwarrior.categorize(source, now);
         check(result.active.length === 1 && result.active[0].uuid === "active", "active precedence and duplicate UUIDs");
         check(result.today.map(t => t.uuid).join(",") === "today-start,today-end", "local day boundaries and due tie-break");
-        check(result.general.map(t => t.uuid).join(",") === "overdue,urgent0,urgent1,urgent2,urgent3,urgent4,week-edge", "overdue pinning, top five and inclusive seven-day union");
+        check(result.general.map(t => t.uuid).join(",") === "overdue,urgent0,urgent1,urgent2,urgent3,urgent4,urgent5,urgent6,urgent7,week-edge,outside-week,invalid-date", "overdue pinning and all remaining tasks sorted by urgency");
         check(result.general[0].isOverdue, "overdue metadata");
         check(Taskwarrior.compareTasks({ id: 2 }, { id: 1 }) > 0, "missing urgency/due uses ID tie-break");
         check(Taskwarrior.compareTasks({ due: stamp(now) }, {}) < 0, "missing due sorts last");
         const many = [];
         for (let i = 0; i < 12; ++i)
             many.push({ uuid: "late" + i, due: stamp(start), urgency: i });
-        const capped = Taskwarrior.categorize(many, end);
-        check(capped.general.length === 10 && capped.general[0].uuid === "late11", "overdue tasks respect ten-task cap");
-        const union = [];
+        const allOverdue = Taskwarrior.categorize(many, end);
+        check(allOverdue.general.length === 12 && allOverdue.general[0].uuid === "late11", "overdue tasks are not capped");
+        const manyRemaining = [];
         for (let i = 0; i < 14; ++i)
-            union.push({ uuid: "soon" + i, due: stamp(end), urgency: i });
-        check(Taskwarrior.categorize(union, now).general.length === 10, "union is deduplicated and capped");
+            manyRemaining.push({ uuid: "soon" + i, due: stamp(end), urgency: i });
+        check(Taskwarrior.categorize(manyRemaining, now).general.length === 14, "all remaining general tasks are included without cap");
     }
 
     Component.onCompleted: testCategories()
