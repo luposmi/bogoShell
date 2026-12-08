@@ -23,7 +23,7 @@ Rectangle {
         }
     }
 
-    color: root.show ? Appearance.colors.colScrim : ColorUtils.transparentize(Appearance.colors.colScrim)
+    color: root.show ? ColorUtils.transparentize(Appearance.m3colors.m3scrim, 0.85) : ColorUtils.transparentize(Appearance.m3colors.m3scrim)
     Behavior on color {
         enabled: root.animate
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -48,7 +48,9 @@ Rectangle {
         id: dialogBackground
         anchors.horizontalCenter: parent.horizontalCenter
         radius: Appearance.rounding.large
-        color: Appearance.m3colors.m3surfaceContainerHigh // Use opaque version of layer3
+        color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.05)
+        border.width: 1
+        border.color: Appearance.colors.colOutlineVariant
         
         property real targetY: root.height / 2 - root.backgroundHeight / 2
         y: root.show ? targetY : (targetY - root.backgroundAnimationMovementDistance)

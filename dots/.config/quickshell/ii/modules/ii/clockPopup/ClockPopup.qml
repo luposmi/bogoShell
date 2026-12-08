@@ -8,6 +8,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 
@@ -21,7 +22,7 @@ Scope {
     // typing a filter never resizes the window or shifts its columns.
     readonly property var layoutTasks: Taskwarrior.activeTasks.concat(Taskwarrior.todayTasks, Taskwarrior.generalTasks)
     readonly property bool showTaskTags: layoutTasks.some(task => (task.tags || []).length > 0)
-    readonly property int availablePopupWidth: Math.max(1, (popupScreen?.width || 1920) - Appearance.sizes.verticalBarWidth - 24)
+    readonly property int availablePopupWidth: Math.max(1, (popupScreen?.width || 1920) - Appearance.sizes.verticalBarWidth - 40)
     readonly property var measuredColumns: {
         const widths = {
             description: Math.ceil(descriptionFontMetrics.advanceWidth(Translation.tr("Task"))) + 8,
@@ -105,7 +106,7 @@ Scope {
             exclusiveZone: 0
             color: "transparent"
             implicitWidth: root.popupWidth
-            implicitHeight: Math.min(680, (screen?.height || 1200) - 24)
+            implicitHeight: Math.min(680, (screen?.height || 1200) - 40)
             WlrLayershell.namespace: "quickshell:clockPopup"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -115,9 +116,9 @@ Scope {
                 right: Config.options.bar.bottom
             }
             margins {
-                top: 4
-                left: Appearance.sizes.verticalBarWidth + 4
-                right: Appearance.sizes.verticalBarWidth + 4
+                top: 20
+                left: Appearance.sizes.verticalBarWidth + 20
+                right: Appearance.sizes.verticalBarWidth + 20
             }
 
             function syncVisibilityState() {
@@ -148,9 +149,10 @@ Scope {
                 objectName: "clockTaskController"
                 anchors.fill: parent
                 radius: Appearance.rounding.normal
-                color: Appearance.colors.colLayer0Base
+                color: Appearance.colors.colMenuBackground
                 border.width: 1
-                border.color: Appearance.colors.colPrimaryContainer
+                border.color: Appearance.colors.colMenuBorder
+                clip: true
                 focus: true
 
                 property string searchQuery: ""
@@ -413,59 +415,73 @@ Scope {
                     anchors { fill: parent; margins: 8 }
                     spacing: 6
 
-                    RowLayout {
+                    Rectangle {
                         Layout.fillWidth: true
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            StyledText {
+                        Layout.leftMargin: -7
+                        Layout.rightMargin: -7
+                        Layout.topMargin: -7
+                        implicitHeight: headerRow.implicitHeight + 14
+                        topLeftRadius: Math.max(0, controller.radius - 1)
+                        topRightRadius: Math.max(0, controller.radius - 1)
+                        bottomLeftRadius: 0
+                        bottomRightRadius: 0
+                        color: Appearance.colors.colMenuChromeOverlay
+
+                        RowLayout {
+                            id: headerRow
+                            anchors { fill: parent; margins: 8 }
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: Qt.formatDate(DateTime.clock.date, "dddd, MMMM d")
-                                font.pixelSize: Appearance.font.pixelSize.large
-                                font.weight: Font.Bold
-                                color: Appearance.colors.colOnLayer0
-                                elide: Text.ElideRight
+                                spacing: 2
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: Qt.formatDate(DateTime.clock.date, "dddd, MMMM d")
+                                    font.pixelSize: Appearance.font.pixelSize.large
+                                    font.weight: Font.Bold
+                                    color: Appearance.colors.colOnLayer0
+                                    elide: Text.ElideRight
+                                }
+                                StyledText {
+                                    text: Translation.tr("Active") + " " + Taskwarrior.activeTasks.length
+                                        + " · " + Translation.tr("Today") + " " + Taskwarrior.todayTasks.length
+                                        + " · " + Translation.tr("General") + " " + Taskwarrior.generalTasks.length
+                                    color: Appearance.colors.colSubtext
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                }
                             }
                             StyledText {
-                                text: Translation.tr("Active") + " " + Taskwarrior.activeTasks.length
-                                    + " · " + Translation.tr("Today") + " " + Taskwarrior.todayTasks.length
-                                    + " · " + Translation.tr("General") + " " + Taskwarrior.generalTasks.length
-                                color: Appearance.colors.colSubtext
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                            }
-                        }
-                        StyledText {
-                            text: DateTime.time
-                            color: Appearance.colors.colPrimary
-                            font.pixelSize: Appearance.font.pixelSize.large
-                        }
-                        MaterialSymbol {
-                            visible: Taskwarrior.syncing
-                            text: "sync"
-                            iconSize: 18
-                            color: Appearance.colors.colSubtext
-                            NumberAnimation on rotation { from: 0; to: 360; duration: 1400; loops: Animation.Infinite; running: Taskwarrior.syncing }
-                        }
-                        Rectangle {
-                            implicitWidth: 30
-                            implicitHeight: 30
-                            radius: Appearance.rounding.small
-                            opacity: !Taskwarrior.loading ? 1 : 0.4
-                            color: refreshMouse.pressed ? Appearance.colors.colLayer1Active
-                                : refreshMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: "refresh"
-                                iconSize: 20
+                                text: DateTime.time
                                 color: Appearance.colors.colPrimary
+                                font.pixelSize: Appearance.font.pixelSize.large
                             }
-                            MouseArea {
-                                id: refreshMouse
-                                anchors.fill: parent
-                                enabled: !Taskwarrior.loading
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: { Taskwarrior.refresh(); controller.forceActiveFocus(); }
+                            MaterialSymbol {
+                                visible: Taskwarrior.syncing
+                                text: "sync"
+                                iconSize: 18
+                                color: Appearance.colors.colSubtext
+                                NumberAnimation on rotation { from: 0; to: 360; duration: 1400; loops: Animation.Infinite; running: Taskwarrior.syncing }
+                            }
+                            Rectangle {
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                radius: Appearance.rounding.small
+                                opacity: !Taskwarrior.loading ? 1 : 0.4
+                                color: refreshMouse.pressed ? Appearance.colors.colLayer1Active
+                                    : refreshMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "refresh"
+                                    iconSize: 20
+                                    color: Appearance.colors.colPrimary
+                                }
+                                MouseArea {
+                                    id: refreshMouse
+                                    anchors.fill: parent
+                                    enabled: !Taskwarrior.loading
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: { Taskwarrior.refresh(); controller.forceActiveFocus(); }
+                                }
                             }
                         }
                     }
@@ -700,27 +716,46 @@ Scope {
                         }
                     }
 
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Appearance.colors.colOutlineVariant }
-                    StyledText {
+                    Rectangle {
                         Layout.fillWidth: true
-                        text: {
-                            if (controller.addMode) {
-                                if (controller.addStep === "priority")
-                                    return "L / M / H " + Translation.tr("Priority") + " · N " + Translation.tr("Next day") + " · Esc " + Translation.tr("Cancel");
-                                if (controller.addStep === "project")
-                                    return Translation.tr("Type project") + " · Tab " + Translation.tr("Next")
-                                        + " · Space " + Translation.tr("Task name") + " · Esc " + Translation.tr("Cancel");
-                                return Translation.tr("Type task name") + " · Enter " + Translation.tr("Add")
-                                    + " · Shift+Enter " + Translation.tr("Add another")
-                                    + " · Backspace " + Translation.tr("Back") + " · Esc " + Translation.tr("Cancel");
-                            }
-                            return "Enter " + Translation.tr("Done") + " · Shift+S " + Translation.tr("Start/Stop")
-                                + " · Shift+T " + Translation.tr("New")
-                                + " · " + Translation.tr("Type to filter") + " · Esc " + Translation.tr("Close");
+                        Layout.leftMargin: -7
+                        Layout.rightMargin: -7
+                        Layout.bottomMargin: -7
+                        implicitHeight: footerHint.implicitHeight + 14
+                        topLeftRadius: 0
+                        topRightRadius: 0
+                        bottomLeftRadius: Math.max(0, controller.radius - 1)
+                        bottomRightRadius: Math.max(0, controller.radius - 1)
+                        color: Appearance.colors.colMenuChromeOverlay
+
+                        Rectangle {
+                            anchors { top: parent.top; left: parent.left; right: parent.right }
+                            height: 1
+                            color: Appearance.colors.colOutlineVariant
                         }
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
-                        wrapMode: Text.Wrap
+
+                        StyledText {
+                            id: footerHint
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 8; rightMargin: 8 }
+                            text: {
+                                if (controller.addMode) {
+                                    if (controller.addStep === "priority")
+                                        return "L / M / H " + Translation.tr("Priority") + " · N " + Translation.tr("Next day") + " · Esc " + Translation.tr("Cancel");
+                                    if (controller.addStep === "project")
+                                        return Translation.tr("Type project") + " · Tab " + Translation.tr("Next")
+                                            + " · Space " + Translation.tr("Task name") + " · Esc " + Translation.tr("Cancel");
+                                    return Translation.tr("Type task name") + " · Enter " + Translation.tr("Add")
+                                        + " · Shift+Enter " + Translation.tr("Add another")
+                                        + " · Backspace " + Translation.tr("Back") + " · Esc " + Translation.tr("Cancel");
+                                }
+                                return "Enter " + Translation.tr("Done") + " · Shift+S " + Translation.tr("Start/Stop")
+                                    + " · Shift+T " + Translation.tr("New")
+                                    + " · " + Translation.tr("Type to filter") + " · Esc " + Translation.tr("Close");
+                            }
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
             }

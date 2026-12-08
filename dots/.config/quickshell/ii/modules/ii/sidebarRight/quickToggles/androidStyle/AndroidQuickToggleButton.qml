@@ -61,10 +61,12 @@ GroupButton {
     horizontalPadding: padding
     verticalPadding: padding
 
-    colBackground: Appearance.colors.colLayer2
-    colBackgroundToggled: (altAction && expandedSize) ? Appearance.colors.colLayer2 : Appearance.colors.colPrimary
-    colBackgroundToggledHover: (altAction && expandedSize) ? Appearance.colors.colLayer2Hover : Appearance.colors.colPrimaryHover
-    colBackgroundToggledActive: (altAction && expandedSize) ? Appearance.colors.colLayer2Active : Appearance.colors.colPrimaryActive
+    colBackground: Appearance.colors.colMenuChromeOverlay
+    colBackgroundHover: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25)
+    colBackgroundActive: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20)
+    colBackgroundToggled: (altAction && expandedSize) ? Appearance.colors.colMenuChromeOverlay : Appearance.colors.colPrimary
+    colBackgroundToggledHover: (altAction && expandedSize) ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25) : Appearance.colors.colPrimaryHover
+    colBackgroundToggledActive: (altAction && expandedSize) ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20) : Appearance.colors.colPrimaryActive
     buttonRadius: toggled ? Appearance.rounding.large : height / 2
     buttonRadiusPressed: Appearance.rounding.normal
     property color colText: (toggled && !(altAction && expandedSize) && enabled) ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)

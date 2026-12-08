@@ -42,8 +42,8 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             color: "transparent"
 
-            implicitWidth: root.popupWidth + Appearance.sizes.elevationMargin * 2
-            implicitHeight: root.popupHeight + Appearance.sizes.elevationMargin * 2
+            implicitWidth: root.popupWidth
+            implicitHeight: root.popupHeight
 
             mask: Region {
                 item: card
@@ -101,30 +101,32 @@ Scope {
                 return false;
             }
 
-            StyledRectangularShadow {
-                target: card
-            }
-
             Rectangle {
                 id: card
-                anchors.centerIn: parent
-                width: root.popupWidth
-                height: root.popupHeight
+                anchors.fill: parent
                 radius: Appearance.rounding.normal
-                color: Appearance.colors.colLayer0Base
-                border.width: 2
-                border.color: Appearance.colors.colPrimaryContainer
+                color: Appearance.colors.colMenuBackground
+                border.width: 1
+                border.color: Appearance.colors.colMenuBorder
                 clip: true
 
-                // Fixed-height Rofi-style input bar at the top
-                Item {
+                // Fixed-height Rofi-style input bar at the top (darker chrome like HyprFM top bar)
+                Rectangle {
                     id: searchHeader
                     anchors {
                         top: parent.top
                         left: parent.left
                         right: parent.right
+                        topMargin: 1
+                        leftMargin: 1
+                        rightMargin: 1
                     }
                     height: 46
+                    topLeftRadius: Math.max(0, card.radius - 1)
+                    topRightRadius: Math.max(0, card.radius - 1)
+                    bottomLeftRadius: 0
+                    bottomRightRadius: 0
+                    color: Appearance.colors.colMenuChromeOverlay
 
                     RowLayout {
                         anchors {

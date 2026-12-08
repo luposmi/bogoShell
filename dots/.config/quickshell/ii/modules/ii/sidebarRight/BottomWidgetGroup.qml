@@ -140,19 +140,28 @@ Rectangle {
         // implicitHeight: tabStack.implicitHeight
         spacing: 20
 
-        // Navigation rail
-        Item {
+        // Navigation rail (darker left chrome like HyprFM sidebar)
+        Rectangle {
             Layout.fillHeight: true
             Layout.fillWidth: false
-            Layout.leftMargin: 10
-            Layout.topMargin: 10
-            implicitWidth: tabBar.implicitWidth
+            implicitWidth: tabBar.implicitWidth + 16
+            topLeftRadius: root.radius
+            bottomLeftRadius: root.radius
+            topRightRadius: 0
+            bottomRightRadius: 0
+            color: Appearance.colors.colMenuChromeOverlay
+
+            Rectangle {
+                anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+                width: 1
+                color: Appearance.colors.colOutlineVariant
+            }
+
             // Navigation rail buttons
             NavigationRailTabArray {
                 id: tabBar
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: 5
+                anchors.horizontalCenter: parent.horizontalCenter
                 currentIndex: root.selectedTab
                 expanded: false
                 Repeater {

@@ -155,14 +155,12 @@ Scope {
                     implicitWidth: placeholderBackground.implicitWidth + Appearance.sizes.elevationMargin
                     implicitHeight: placeholderBackground.implicitHeight + Appearance.sizes.elevationMargin
 
-                    StyledRectangularShadow {
-                        target: placeholderBackground
-                    }
-
                     Rectangle {
                         id: placeholderBackground
                         anchors.centerIn: parent
-                        color: Appearance.colors.colLayer0
+                        color: Appearance.colors.colMenuBackground
+                        border.width: 1
+                        border.color: Appearance.colors.colMenuBorder
                         radius: root.popupRounding
                         property real padding: 20
                         implicitWidth: placeholderLayout.implicitWidth + padding * 2

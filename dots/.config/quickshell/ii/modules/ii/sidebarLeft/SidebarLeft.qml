@@ -129,10 +129,6 @@ Scope { // Scope
             }
 
             // Content
-            StyledRectangularShadow {
-                target: sidebarLeftBackground
-                radius: sidebarLeftBackground.radius
-            }
             Rectangle {
                 id: sidebarLeftBackground
                 anchors.top: parent.top
@@ -141,9 +137,9 @@ Scope { // Scope
                 anchors.leftMargin: Appearance.sizes.hyprlandGapsOut
                 width: panelWindow.sidebarWidth - Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin
                 height: parent.height - Appearance.sizes.hyprlandGapsOut * 2
-                color: Appearance.colors.colLayer0
+                color: Appearance.colors.colMenuBackground
                 border.width: 1
-                border.color: Appearance.colors.colLayer0Border
+                border.color: Appearance.colors.colMenuBorder
                 radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
                 Behavior on width {

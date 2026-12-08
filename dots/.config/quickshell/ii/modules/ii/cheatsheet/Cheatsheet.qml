@@ -68,15 +68,12 @@ Scope { // Scope
             }
 
             // Background
-            StyledRectangularShadow {
-                target: cheatsheetBackground
-            }
             Rectangle {
                 id: cheatsheetBackground
                 anchors.centerIn: parent
-                color: Appearance.colors.colLayer0
+                color: Appearance.colors.colMenuBackground
                 border.width: 1
-                border.color: Appearance.colors.colLayer0Border
+                border.color: Appearance.colors.colMenuBorder
                 radius: Appearance.rounding.windowRounding
                 property real padding: 20
                 implicitWidth: cheatsheetColumnLayout.implicitWidth + padding * 2

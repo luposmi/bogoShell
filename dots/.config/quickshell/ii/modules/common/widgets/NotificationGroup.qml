@@ -153,15 +153,13 @@ MouseArea { // Notification group area
         }
     }
 
-    StyledRectangularShadow {
-        target: background
-        visible: popup
-    }
     Rectangle { // Background of the notification
         id: background
         anchors.left: parent.left
         width: parent.width
-        color: popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
+        color: popup ? Appearance.colors.colMenuChrome : Appearance.colors.colMenuChromeOverlay
+        border.width: popup ? 1 : 0
+        border.color: Appearance.colors.colMenuBorder
         radius: Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
 

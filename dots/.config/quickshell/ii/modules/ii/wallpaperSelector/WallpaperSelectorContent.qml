@@ -111,9 +111,6 @@ MouseArea {
     implicitHeight: mainLayout.implicitHeight
     implicitWidth: mainLayout.implicitWidth
 
-    StyledRectangularShadow {
-        target: wallpaperGridBackground
-    }
     Rectangle {
         id: wallpaperGridBackground
         anchors {
@@ -122,8 +119,8 @@ MouseArea {
         }
         focus: true
         border.width: 1
-        border.color: Appearance.colors.colLayer0Border
-        color: Appearance.colors.colLayer0
+        border.color: Appearance.colors.colMenuBorder
+        color: Appearance.colors.colMenuBackground
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
         property int calculatedRows: Math.ceil(grid.count / grid.columns)
@@ -141,7 +138,7 @@ MouseArea {
                 Layout.margins: 4
                 implicitWidth: quickDirColumnLayout.implicitWidth
                 implicitHeight: quickDirColumnLayout.implicitHeight
-                color: Appearance.colors.colLayer1
+                color: Appearance.colors.colMenuChromeOverlay
                 radius: wallpaperGridBackground.radius - Layout.margins
 
                 ColumnLayout {

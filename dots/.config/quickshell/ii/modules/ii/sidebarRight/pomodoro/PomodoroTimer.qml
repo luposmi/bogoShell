@@ -52,7 +52,7 @@ Item {
 
             Rectangle {
                 radius: Appearance.rounding.full
-                color: Appearance.colors.colLayer2
+                color: Appearance.colors.colMenuChromeOverlay
                 
                 anchors {
                     right: parent.right
