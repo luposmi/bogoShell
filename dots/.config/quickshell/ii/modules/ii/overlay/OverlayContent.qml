@@ -5,6 +5,7 @@ import Quickshell.Widgets
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
 
@@ -31,7 +32,7 @@ Item {
     Rectangle {
         id: bg
         anchors.fill: parent
-        color: Appearance.colors.colScrim
+        color: ColorUtils.transparentize(Appearance.m3colors.m3scrim, 0.86)
         visible: Config.options.overlay.darkenScreen && opacity > 0
         opacity: (GlobalStates.overlayOpen && root.scale !== initScale) ? 1 : 0
         Behavior on opacity {

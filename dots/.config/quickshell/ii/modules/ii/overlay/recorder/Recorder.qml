@@ -67,7 +67,7 @@ StyledOverlayWidget {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 Layout.fillWidth: false
                 buttonRadius: height / 2
-                colBackground: Appearance.colors.colLayer3
+                colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundHover: Appearance.colors.colLayer3Hover
                 colRipple: Appearance.colors.colLayer3Active
                 onClicked: {
@@ -99,7 +99,7 @@ StyledOverlayWidget {
         implicitWidth: 66
         buttonRadius: height / 2
 
-        colBackground: Appearance.colors.colLayer3
+        colBackground: Appearance.colors.colMenuChromeOverlay
         colBackgroundHover: Appearance.colors.colLayer3Hover
         colRipple: Appearance.colors.colLayer3Active
 

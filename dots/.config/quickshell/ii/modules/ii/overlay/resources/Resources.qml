@@ -111,7 +111,7 @@ StyledOverlayWidget {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: Appearance.rounding.small
-            color: Appearance.colors.colSecondaryContainer
+            color: Appearance.colors.colMenuChromeOverlay
             layer.enabled: true
             layer.effect: OpacityMask {
                 maskSource: Rectangle {

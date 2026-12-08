@@ -17,9 +17,9 @@ Rectangle {
     opacity: GlobalStates.overlayOpen ? 1 : 0
     implicitWidth: contentRow.implicitWidth + (padding * 2)
     implicitHeight: contentRow.implicitHeight + (padding * 2)
-    color: Appearance.m3colors.m3surfaceContainer
+    color: Appearance.colors.colMenuBackground
     radius: Appearance.rounding.large
-    border.color: Appearance.colors.colOutlineVariant
+    border.color: Appearance.colors.colMenuBorder
     border.width: 1
 
     Behavior on opacity {
@@ -129,6 +129,9 @@ Rectangle {
         }
         implicitWidth: implicitHeight
 
+        colBackground: Appearance.colors.colMenuChromeOverlay
+        colBackgroundHover: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25)
+        colRipple: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20)
         colBackgroundToggled: Appearance.colors.colSecondaryContainer
         colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
         colRippleToggled: Appearance.colors.colSecondaryContainerActive

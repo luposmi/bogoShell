@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Qt5Compat.GraphicalEffects
 import qs
 import qs.modules.common
 import qs.modules.common.functions
@@ -199,19 +198,10 @@ AbstractOverlayWidget {
             fill: parent
             margins: root.resizeMargin
         }
-        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
+        color: (root.fancyBorders && GlobalStates.overlayOpen) ? Appearance.colors.colMenuBackground : "transparent"
         radius: root.radius
-        border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, GlobalStates.overlayOpen ? 0 : 1)
+        border.color: ColorUtils.transparentize(Appearance.colors.colMenuBorder, GlobalStates.overlayOpen ? 0 : 1)
         border.width: 1
-
-        layer.enabled: GlobalStates.overlayOpen
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: border.width
-                height: border.height
-                radius: root.radius
-            }
-        }
 
         ColumnLayout {
             id: contentColumn
@@ -224,11 +214,26 @@ AbstractOverlayWidget {
                 id: titleBar
                 opacity: GlobalStates.overlayOpen ? 1 : 0
                 Layout.fillWidth: true
+                Layout.topMargin: 1
+                Layout.leftMargin: 1
+                Layout.rightMargin: 1
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2
-                color: root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base
-                // border.color: Appearance.colors.colOutlineVariant
-                // border.width: 1
+                topLeftRadius: Math.max(0, root.radius - 1)
+                topRightRadius: Math.max(0, root.radius - 1)
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
+                color: Appearance.colors.colMenuChromeOverlay
+
+                Rectangle {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
+                    }
+                    height: 1
+                    color: Appearance.colors.colOutlineVariant
+                }
                 
                 RowLayout {
                     id: titleBarRow
@@ -296,7 +301,7 @@ AbstractOverlayWidget {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: root.fancyBorders ? root.padding : 0
-                Layout.topMargin: -border.border.width // Border of a rectangle is drawn inside its bounds, so we do this to make the gap not too big
+                Layout.topMargin: root.fancyBorders ? 2 : 0
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 implicitWidth: Math.max(root.persistentStateEntry.width, root.minimumWidth)
                 implicitHeight: Math.max(root.persistentStateEntry.height, root.minimumHeight)
