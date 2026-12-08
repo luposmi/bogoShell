@@ -19,7 +19,7 @@ Item {
             leftMargin: root.vertical ? 2 : 0
             rightMargin: root.vertical ? 2 : 0
         }
-        color: Config.options?.bar.borderless ? "transparent" : Appearance.colors.colLayer1
+        color: "transparent"
         radius: Appearance.rounding.small
     }
 

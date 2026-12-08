@@ -44,10 +44,24 @@ Item { // Bar content region
             fill: parent
             margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0
         }
-        color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
+        color: Config.options.bar.showBackground ? Appearance.colors.colBarBackground : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
+
+        Rectangle {
+            visible: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 0
+            anchors {
+                top: parent.top
+                bottom: parent.bottom
+                topMargin: Appearance.rounding.screenRounding
+                bottomMargin: Appearance.rounding.screenRounding
+                right: !Config.options.bar.bottom ? parent.right : undefined
+                left: Config.options.bar.bottom ? parent.left : undefined
+            }
+            width: 1
+            color: Appearance.colors.colOutlineVariant
+        }
     }
 
     MouseArea { // Top section | clock + battery, notifications + wlan
@@ -74,9 +88,9 @@ Item { // Bar content region
 
             Bar.BarGroup {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 4
+                Layout.topMargin: 0
                 vertical: true
-                padding: 8
+                padding: 4
 
                 VerticalClockWidget {
                     Layout.fillWidth: true

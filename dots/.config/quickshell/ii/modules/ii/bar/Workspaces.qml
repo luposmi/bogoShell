@@ -181,6 +181,8 @@ ButtonMouseArea {
                 press: root.containsPress
                 drag: true // Subtle translucent indicator on active workspace
                 contentColor: Appearance.colors.colPrimary
+                border.width: root.vertical ? 1 : 0
+                border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
             }
         }
 

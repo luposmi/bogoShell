@@ -36,7 +36,8 @@ Item {
                         else
                             return 20;
                     }
-                    color: Appearance.colors.colOnLayer1
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colOnLayer0
                     text: modelData.padStart(2, "0")
                 }
             }
@@ -44,7 +45,8 @@ Item {
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
             font.pixelSize: 11
-            color: Appearance.colors.colOnLayer1
+            color: Appearance.colors.colOnLayer0
+            opacity: 0.8
             text: DateTime.shortDate
         }
     }

@@ -233,11 +233,13 @@ Scope {
                                 }
 
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
-                                borderWidth: (showBarBackground && barRoot.topCornerBorderState !== "none") ? 2 : 0
+                                color: showBarBackground ? Appearance.colors.colBarBackground : "transparent"
+                                borderWidth: !showBarBackground ? 0 : (barRoot.topCornerBorderState !== "none" ? 2 : 1)
                                 borderColor: barRoot.topCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
-                                    : Appearance.m3colors.m3surfaceContainerHighest
+                                    : barRoot.topCornerBorderState === "inactive"
+                                        ? Appearance.m3colors.m3surfaceContainerHighest
+                                        : Appearance.colors.colOutlineVariant
 
                                 corner: RoundCorner.CornerEnum.TopLeft
                                 states: State {
@@ -256,11 +258,13 @@ Scope {
                                     right: Config.options.bar.bottom ? parent.right : undefined
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
-                                borderWidth: (showBarBackground && barRoot.bottomCornerBorderState !== "none") ? 2 : 0
+                                color: showBarBackground ? Appearance.colors.colBarBackground : "transparent"
+                                borderWidth: !showBarBackground ? 0 : (barRoot.bottomCornerBorderState !== "none" ? 2 : 1)
                                 borderColor: barRoot.bottomCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
-                                    : Appearance.m3colors.m3surfaceContainerHighest
+                                    : barRoot.bottomCornerBorderState === "inactive"
+                                        ? Appearance.m3colors.m3surfaceContainerHighest
+                                        : Appearance.colors.colOutlineVariant
 
                                 corner: RoundCorner.CornerEnum.BottomLeft
                                 states: State {
