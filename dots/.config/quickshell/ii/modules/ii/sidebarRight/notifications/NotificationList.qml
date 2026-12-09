@@ -8,6 +8,25 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    property bool showShortcutHints: false
+    property bool selectionActive: false
+    signal focusRequested()
+
+    function resetSelection() {
+        listview.resetSelection();
+    }
+
+    function moveSelection(delta) {
+        return listview.moveSelection(delta);
+    }
+
+    function toggleSelectedExpanded() {
+        return listview.toggleSelectedExpanded();
+    }
+
+    function deleteSelected() {
+        return listview.deleteSelected();
+    }
 
     NotificationListView { // Scrollable window
         id: listview
@@ -28,6 +47,8 @@ Item {
         }
 
         popup: false
+        selectionActive: root.selectionActive
+        onItemInteracted: root.focusRequested()
     }
 
     // Placeholder when list is empty
@@ -50,6 +71,8 @@ Item {
         NotificationStatusButton {
             Layout.fillWidth: false
             buttonIcon: "notifications_paused"
+            shortcutKey: "n"
+            showShortcutHints: root.showShortcutHints
             toggled: Notifications.silent
             onClicked: () => {
                 Notifications.silent = !Notifications.silent;
@@ -63,6 +86,8 @@ Item {
         NotificationStatusButton {
             Layout.fillWidth: false
             buttonIcon: "delete_sweep"
+            shortcutKey: "d"
+            showShortcutHints: root.showShortcutHints
             onClicked: () => {
                 Notifications.discardAllNotifications()
             }

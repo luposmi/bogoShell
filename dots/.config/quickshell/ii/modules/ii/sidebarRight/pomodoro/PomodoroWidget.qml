@@ -7,38 +7,78 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    property var tabButtonList: [
-        {"name": Translation.tr("Pomodoro"), "icon": "search_activity"},
-        {"name": Translation.tr("Stopwatch"), "icon": "timer"}
-    ]
 
-    // These are keybinds for stopwatch and pomodoro
-    Keys.onPressed: (event) => {
-        if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.NoModifier) { // Switch tabs
-            if (event.key === Qt.Key_PageDown) {
-                tabBar.incrementCurrentIndex();
-            } else if (event.key === Qt.Key_PageUp) {
-                tabBar.decrementCurrentIndex();
+    function exitFocusMode() {
+        timerTab.clearInput();
+    }
+
+    function handleKey(event) {
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return false;
+
+        if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
+            const digit = String(event.key - Qt.Key_0);
+            if (tabBar.currentIndex !== 0) {
+                tabBar.setCurrentIndex(0);
+                swipeView.setCurrentIndex(0);
             }
-            event.accepted = true
-        } else if (event.key === Qt.Key_Space || event.key === Qt.Key_S) { // Pause/resume with Space or S
-            if (tabBar.currentIndex === 0) {
-                TimerService.togglePomodoro()
-            } else {
-                TimerService.toggleStopwatch()
-            }
-            event.accepted = true
-        } else if (event.key === Qt.Key_R) { // Reset with R
-            if (tabBar.currentIndex === 0) {
-                TimerService.resetPomodoro()
-            } else {
-                TimerService.stopwatchReset()
-            }
-            event.accepted = true
-        } else if (event.key === Qt.Key_L) { // Record lap with L
-            TimerService.stopwatchRecordLap()
-            event.accepted = true
+            timerTab.appendDigit(digit);
+            return true;
         }
+
+        if (event.key === Qt.Key_Backspace) {
+            if (tabBar.currentIndex === 0 && timerTab.hasInput) {
+                timerTab.backspaceDigit();
+                return true;
+            }
+            return true;
+        }
+
+        if (event.key === Qt.Key_Space || ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && tabBar.currentIndex === 0 && timerTab.hasInput)) {
+            if (tabBar.currentIndex === 0) {
+                if (timerTab.hasInput)
+                    timerTab.commitInputAndStart();
+                else
+                    TimerService.togglePomodoro();
+            } else {
+                TimerService.toggleStopwatch();
+            }
+            return true;
+        }
+
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_PageUp) {
+            tabBar.setCurrentIndex(0);
+            swipeView.setCurrentIndex(0);
+            return true;
+        }
+
+        if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_PageDown) {
+            timerTab.clearInput();
+            tabBar.setCurrentIndex(1);
+            swipeView.setCurrentIndex(1);
+            return true;
+        }
+
+        if (event.key === Qt.Key_E || event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+            const nextIndex = (tabBar.currentIndex + 1) % 2;
+            if (nextIndex !== 0)
+                timerTab.clearInput();
+            tabBar.setCurrentIndex(nextIndex);
+            swipeView.setCurrentIndex(nextIndex);
+            return true;
+        }
+
+        if (event.key === Qt.Key_R) {
+            if (tabBar.currentIndex === 0) {
+                timerTab.clearInput();
+                TimerService.resetPomodoro();
+            } else {
+                TimerService.stopwatchReset();
+            }
+            return true;
+        }
+
+        return false;
     }
 
     ColumnLayout {
@@ -49,12 +89,18 @@ Item {
             id: tabBar
             currentIndex: swipeView.currentIndex
 
-            Repeater {
-                model: root.tabButtonList
-                delegate: SecondaryTabButton {
-                    buttonText: modelData.name
-                    buttonIcon: modelData.icon
-                }
+            SecondaryTabButton {
+                focusPolicy: Qt.NoFocus
+                buttonIcon: "search_activity"
+                buttonText: (TimerService.isCustomTimer || timerTab.hasInput)
+                    ? Translation.tr("Timer")
+                    : Translation.tr("Pomodoro")
+            }
+
+            SecondaryTabButton {
+                focusPolicy: Qt.NoFocus
+                buttonIcon: "timer"
+                buttonText: Translation.tr("Stopwatch")
             }
         }
 
@@ -67,8 +113,9 @@ Item {
             clip: true
             currentIndex: tabBar.currentIndex
 
-            // Tabs
-            PomodoroTimer {}
+            PomodoroTimer {
+                id: timerTab
+            }
             Stopwatch {}
         }
     }

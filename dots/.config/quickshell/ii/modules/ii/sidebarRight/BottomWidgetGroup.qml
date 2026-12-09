@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import qs.modules.ii.sidebarRight.calendar
@@ -12,6 +13,8 @@ Rectangle {
     id: root
     radius: Appearance.rounding.normal
     color: Appearance.colors.colLayer1
+    border.width: (root.focused && !root.dayViewOpen) ? 1.5 : 0
+    border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
     clip: true
     implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 350
     property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
@@ -19,9 +22,13 @@ Rectangle {
     property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
     property bool dayViewOpen: false
     property bool weekViewOpen: false
+    property bool showShortcutHints: false
+    property bool focused: false
+    property bool suppressTabSwitchAnim: false
     readonly property int weekViewColumns: dayViewLoader.item?.visibleDayCount ?? 5
     property date selectedDay: new Date()
     signal dayViewBackRequested()
+    signal focusRequested()
 
     function openDayView(date) {
         if (date)
@@ -46,22 +53,72 @@ Rectangle {
         root.weekViewOpen = false;
         root.dayViewOpen = false;
     }
+
+    function selectTabByType(tabType) {
+        for (let i = 0; i < root.tabs.length; i++) {
+            if (root.tabs[i].type === tabType) {
+                const alreadyVisible = !root.dayViewOpen && !root.collapsed && root.selectedTab === i;
+                if (alreadyVisible)
+                    return true;
+                if (root.dayViewOpen)
+                    root.closeDayView();
+                if (root.collapsed)
+                    root.setCollapsed(false);
+                root.suppressTabSwitchAnim = true;
+                root.selectedTab = i;
+                Persistent.states.sidebar.bottomGroup.tab = i;
+                root.suppressTabSwitchAnim = false;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function handleKey(event) {
+        if (root.dayViewOpen || root.collapsed)
+            return false;
+        if (tabStack.item && typeof tabStack.item.handleKey === "function")
+            return tabStack.item.handleKey(event);
+        return false;
+    }
+
+    function exitFocusMode() {
+        if (tabStack.item && typeof tabStack.item.exitFocusMode === "function")
+            tabStack.item.exitFocusMode();
+    }
+
+    function shiftDayFromKey(delta) {
+        if (root.dayViewOpen && dayViewLoader.item && typeof dayViewLoader.item.shiftDay === "function") {
+            dayViewLoader.item.shiftDay(delta);
+            return true;
+        }
+        return false;
+    }
+
+    function dismissActiveTabSubView() {
+        if (tabStack.item && typeof tabStack.item.dismissSubView === "function")
+            return tabStack.item.dismissSubView();
+        return false;
+    }
     property var tabs: [
         {
             "type": "calendar",
             "name": Translation.tr("Calendar"),
+            "shortcutKey": "c",
             "icon": "calendar_month",
             "widget": "calendar/CalendarWidget.qml"
         },
         {
             "type": "todo",
             "name": Translation.tr("To Do"),
+            "shortcutKey": "t",
             "icon": "done_outline",
             "widget": "todo/TodoWidget.qml"
         },
         {
             "type": "timer",
             "name": Translation.tr("Timer"),
+            "shortcutKey": "e",
             "icon": "schedule",
             "widget": "pomodoro/PomodoroWidget.qml"
         },
@@ -99,11 +156,11 @@ Rectangle {
 
     Keys.onPressed: event => {
         if (root.dayViewOpen) {
-            if (event.key === Qt.Key_Left && dayViewLoader.item) {
+            if ((event.key === Qt.Key_Left || event.key === Qt.Key_H) && dayViewLoader.item) {
                 dayViewLoader.item.shiftDay(-1);
                 event.accepted = true;
                 return;
-            } else if (event.key === Qt.Key_Right && dayViewLoader.item) {
+            } else if ((event.key === Qt.Key_Right || event.key === Qt.Key_L) && dayViewLoader.item) {
                 dayViewLoader.item.shiftDay(1);
                 event.accepted = true;
                 return;
@@ -151,10 +208,9 @@ Rectangle {
         }
 
         StyledText {
-            property int remainingTasks: Todo.list.filter(task => !task.done).length
+            property int remainingTasks: Taskwarrior.activeTasks.length + Taskwarrior.todayTasks.length
             Layout.margins: 10
             Layout.leftMargin: 0
-            // text: `${DateTime.collapsedCalendarFormat}   •   ${remainingTasks} task${remainingTasks > 1 ? "s" : ""}`
             text: Translation.tr("%1   •   %2 tasks").arg(DateTime.collapsedCalendarFormat).arg(remainingTasks)
             font.pixelSize: Appearance.font.pixelSize.large
             color: Appearance.colors.colOnLayer1
@@ -178,7 +234,7 @@ Rectangle {
 
         anchors.fill: parent
         // implicitHeight: tabStack.implicitHeight
-        spacing: 20
+        spacing: 10
 
         // Navigation rail (darker left chrome like HyprFM sidebar)
         Rectangle {
@@ -209,13 +265,17 @@ Rectangle {
                     NavigationRailButton {
                         required property int index
                         required property var modelData
+                        focusPolicy: Qt.NoFocus
                         showToggledHighlight: false
                         toggled: root.selectedTab == index
                         buttonText: modelData.name
+                        shortcutKey: modelData.shortcutKey ?? ""
+                        showShortcutHints: root.showShortcutHints
                         buttonIcon: modelData.icon
                         onPressed: {
                             root.selectedTab = index;
                             Persistent.states.sidebar.bottomGroup.tab = index;
+                            root.focusRequested();
                         }
                     }
                 }
@@ -241,12 +301,20 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.rightMargin: 10
             // implicitHeight: tabStack.implicitHeight
 
             Loader {
                 id: tabStack
                 anchors.fill: parent
                 anchors.bottomMargin: -anchors.topMargin
+
+                Binding {
+                    target: tabStack.item
+                    property: "sectionFocused"
+                    value: root.focused && !root.dayViewOpen
+                    when: tabStack.item !== null && tabStack.item.sectionFocused !== undefined
+                }
 
                 Component.onCompleted: {
                     tabStack.source = root.tabs[root.selectedTab].widget;
@@ -276,12 +344,26 @@ Rectangle {
 
                 Behavior on source {
                     id: tabSwitchBehavior
+                    enabled: !root.suppressTabSwitchAnim
                     animation: TabSwitchAnim {
                         id: upAnim
                         down: true
                     }
                 }
             }
+        }
+    }
+
+    // Pass-through press detector so clicking inside the bottom widget selects it
+    // for keyboard input without intercepting child buttons or scrollable lists.
+    MouseArea {
+        anchors.fill: parent
+        z: 100
+        enabled: !root.dayViewOpen && !root.collapsed
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onPressed: mouse => {
+            root.focusRequested();
+            mouse.accepted = false;
         }
     }
 

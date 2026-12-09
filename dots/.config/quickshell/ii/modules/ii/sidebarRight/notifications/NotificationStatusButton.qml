@@ -8,6 +8,8 @@ GroupButton {
     id: button
     property string buttonIcon: ""
     property string buttonText: ""
+    property string shortcutKey: ""
+    property bool showShortcutHints: false
 
     baseHeight: 36
     baseWidth: content.implicitWidth + 46
@@ -44,4 +46,20 @@ GroupButton {
         }
     }
 
+    StyledText {
+        visible: button.showShortcutHints && button.shortcutKey.length > 0
+        anchors {
+            right: parent.right
+            bottom: parent.bottom
+            rightMargin: 9
+            bottomMargin: 3
+        }
+        font.pixelSize: 10
+        font.weight: Font.DemiBold
+        color: button.colText
+        opacity: 0.72
+        text: "<u>" + StringUtils.escapeHtml(button.shortcutKey.toUpperCase()) + "</u>"
+        textFormat: Text.StyledText
+        z: 5
+    }
 }

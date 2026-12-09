@@ -19,10 +19,15 @@ Singleton {
     property int longBreakTime: Config.options.time.pomodoro.longBreak
     property int cyclesBeforeLongBreak: Config.options.time.pomodoro.cyclesBeforeLongBreak
 
+    property bool isCustomTimer: false
+    property int customDuration: 0
+    property double customEndTimeMs: 0
+    property double customRemainingMs: 0
+
     property bool pomodoroRunning: Persistent.states.timer.pomodoro.running
     property bool pomodoroBreak: Persistent.states.timer.pomodoro.isBreak
     property bool pomodoroLongBreak: Persistent.states.timer.pomodoro.isBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak);
-    property int pomodoroLapDuration: pomodoroLongBreak ? longBreakTime : pomodoroBreak ? breakTime : focusTime // This is a binding that's to be kept
+    property int pomodoroLapDuration: isCustomTimer ? Math.max(1, customDuration) : (pomodoroLongBreak ? longBreakTime : pomodoroBreak ? breakTime : focusTime) // This is a binding that's to be kept
     property int pomodoroSecondsLeft: pomodoroLapDuration // Reasonable init value, to be changed
     property int pomodoroCycle: Persistent.states.timer.pomodoro.cycle
 
@@ -45,8 +50,36 @@ Singleton {
         return Math.floor(Date.now() / 10);
     }
 
-    // Pomodoro
+    // Pomodoro & custom countdown timer
+    function startCustomTimer(totalSeconds) {
+        const secs = Math.max(1, Math.floor(totalSeconds));
+        root.isCustomTimer = true;
+        root.customDuration = secs;
+        root.customRemainingMs = secs * 1000;
+        root.customEndTimeMs = Date.now() + root.customRemainingMs;
+        root.pomodoroSecondsLeft = secs;
+        Persistent.states.timer.pomodoro.isBreak = false;
+        Persistent.states.timer.pomodoro.running = true;
+    }
+
     function refreshPomodoro() {
+        if (root.isCustomTimer) {
+            const remMs = root.customEndTimeMs - Date.now();
+            if (remMs <= 0) {
+                root.customRemainingMs = 0;
+                root.pomodoroSecondsLeft = 0;
+                Persistent.states.timer.pomodoro.running = false;
+                Quickshell.execDetached(["notify-send", Translation.tr("Timer"), Translation.tr("Timer finished"), "-a", "Shell"]);
+                if (Config.options.sounds.pomodoro) {
+                    Audio.playSystemSound("alarm-clock-elapsed");
+                }
+                return;
+            }
+            root.customRemainingMs = remMs;
+            root.pomodoroSecondsLeft = Math.ceil(remMs / 1000);
+            return;
+        }
+
         // Work <-> break ?
         if (getCurrentTimeInSeconds() >= Persistent.states.timer.pomodoro.start + pomodoroLapDuration) {
             // Reset counts
@@ -78,13 +111,27 @@ Singleton {
 
     Timer {
         id: pomodoroTimer
-        interval: 200
+        interval: 100
         running: root.pomodoroRunning
         repeat: true
         onTriggered: refreshPomodoro()
     }
 
     function togglePomodoro() {
+        if (root.isCustomTimer) {
+            if (root.pomodoroRunning) {
+                root.customRemainingMs = Math.max(0, root.customEndTimeMs - Date.now());
+                root.pomodoroSecondsLeft = Math.ceil(root.customRemainingMs / 1000);
+                Persistent.states.timer.pomodoro.running = false;
+            } else {
+                if (root.customRemainingMs <= 0)
+                    root.customRemainingMs = root.customDuration * 1000;
+                root.customEndTimeMs = Date.now() + root.customRemainingMs;
+                root.pomodoroSecondsLeft = Math.ceil(root.customRemainingMs / 1000);
+                Persistent.states.timer.pomodoro.running = true;
+            }
+            return;
+        }
         Persistent.states.timer.pomodoro.running = !pomodoroRunning;
         if (Persistent.states.timer.pomodoro.running) {
             // Start/Resume
@@ -93,6 +140,10 @@ Singleton {
     }
 
     function resetPomodoro() {
+        root.isCustomTimer = false;
+        root.customDuration = 0;
+        root.customRemainingMs = 0;
+        root.customEndTimeMs = 0;
         Persistent.states.timer.pomodoro.running = false;
         Persistent.states.timer.pomodoro.isBreak = false;
         Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();

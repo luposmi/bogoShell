@@ -12,6 +12,8 @@ TabButton {
     property string buttonIcon
     property real buttonIconRotation: 0
     property string buttonText
+    property string shortcutKey: ""
+    property bool showShortcutHints: false
     property bool expanded: false
     property bool showToggledHighlight: true
     readonly property real visualWidth: root.expanded ? root.baseSize + 20 + itemText.implicitWidth : root.baseSize
@@ -141,7 +143,18 @@ TabButton {
                     easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
                 }
             }
-            text: buttonText
+            text: {
+                const label = String(buttonText || "");
+                if (!root.showShortcutHints || !root.shortcutKey || root.shortcutKey.length === 0)
+                    return label;
+                const idx = label.toLowerCase().indexOf(root.shortcutKey.toLowerCase());
+                if (idx === -1)
+                    return StringUtils.escapeHtml(label);
+                return StringUtils.escapeHtml(label.slice(0, idx))
+                    + "<u>" + StringUtils.escapeHtml(label.slice(idx, idx + 1)) + "</u>"
+                    + StringUtils.escapeHtml(label.slice(idx + 1));
+            }
+            textFormat: (root.showShortcutHints && root.shortcutKey.length > 0) ? Text.StyledText : Text.PlainText
             font.pixelSize: 14
             color: Appearance.colors.colOnLayer1
         }

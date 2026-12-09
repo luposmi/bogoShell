@@ -160,6 +160,7 @@ Item {
             spacing: 4
 
             RippleButton {
+                focusPolicy: Qt.NoFocus
                 Layout.preferredHeight: 35
                 Layout.preferredWidth: 90
                 font.pixelSize: Appearance.font.pixelSize.larger
@@ -180,6 +181,7 @@ Item {
             }
 
             RippleButton {
+                focusPolicy: Qt.NoFocus
                 implicitHeight: 35
                 implicitWidth: 90
                 font.pixelSize: Appearance.font.pixelSize.larger

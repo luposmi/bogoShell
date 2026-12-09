@@ -22,6 +22,24 @@ Item {
         void Calendar.revision;
     }
 
+    function handleKey(event) {
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return false;
+        if (event.key === Qt.Key_PageDown || event.key === Qt.Key_Right || event.key === Qt.Key_L) {
+            monthShift++;
+            return true;
+        }
+        if (event.key === Qt.Key_PageUp || event.key === Qt.Key_Left || event.key === Qt.Key_H) {
+            monthShift--;
+            return true;
+        }
+        if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            root.daySelected(new Date());
+            return true;
+        }
+        return false;
+    }
+
     Keys.onPressed: (event) => {
         if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)
             && event.modifiers === Qt.NoModifier) {

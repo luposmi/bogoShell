@@ -2,18 +2,53 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import qs.modules.ii.sidebarRight.notifications
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
 Rectangle {
     id: root
+    property bool showShortcutHints: false
+    property bool focused: false
+    signal focusRequested()
+
     radius: Appearance.rounding.normal
     color: Appearance.colors.colLayer1
 
+    function resetSelection() {
+        notificationList.resetSelection();
+    }
+
+    function moveSelection(delta) {
+        return notificationList.moveSelection(delta);
+    }
+
+    function toggleSelectedExpanded() {
+        return notificationList.toggleSelectedExpanded();
+    }
+
+    function deleteSelected() {
+        return notificationList.deleteSelected();
+    }
+
     NotificationList {
+        id: notificationList
         anchors.fill: parent
         anchors.margins: 5
+        showShortcutHints: root.showShortcutHints
+        selectionActive: root.focused
+        onFocusRequested: root.focusRequested()
+    }
+
+    // Pass-through press detector so clicking anywhere in the notifications area
+    // returns keyboard focus from the bottom panel without blocking child controls.
+    MouseArea {
+        anchors.fill: parent
+        z: 100
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        onPressed: mouse => {
+            root.focusRequested();
+            mouse.accepted = false;
+        }
     }
 }

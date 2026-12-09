@@ -18,6 +18,8 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
+    property bool selected: false
+    signal pointerSelected()
     property bool hasActiveReply: root.notifications.some(n => n.notificationId === Notifications.replyingNotificationId)
     property real padding: 10
     implicitHeight: background.implicitHeight
@@ -120,8 +122,9 @@ MouseArea { // Notification group area
         automaticallyReset: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
-        onPressed: {
-            if (mouse.button === Qt.RightButton) 
+        onPressed: (mouse) => {
+            root.pointerSelected();
+            if (mouse.button === Qt.RightButton)
                 root.toggleExpanded();
         }
 
@@ -157,9 +160,13 @@ MouseArea { // Notification group area
         id: background
         anchors.left: parent.left
         width: parent.width
-        color: popup ? Appearance.colors.colMenuChrome : Appearance.colors.colMenuChromeOverlay
-        border.width: popup ? 1 : 0
-        border.color: Appearance.colors.colMenuBorder
+        color: popup ? Appearance.colors.colMenuChrome
+            : root.selected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colMenuChromeOverlay, 0.14)
+            : Appearance.colors.colMenuChromeOverlay
+        border.width: popup ? 1 : (root.selected ? 1 : 0)
+        border.color: popup ? Appearance.colors.colMenuBorder
+            : root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.40)
+            : Appearance.colors.colMenuBorder
         radius: Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
 

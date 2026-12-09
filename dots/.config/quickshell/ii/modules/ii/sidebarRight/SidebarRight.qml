@@ -103,7 +103,7 @@ Scope {
         implicitWidth: root.maxSidebarWidth
         WlrLayershell.namespace: root.instantOpen ? "quickshell:sidebarRightInstant" : "quickshell:sidebarRight"
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen
-            ? (root.exclusiveKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
+            ? WlrKeyboardFocus.Exclusive
             : WlrKeyboardFocus.None
         color: "transparent"
 
@@ -181,6 +181,10 @@ Scope {
                         return;
                     }
                     panelWindow.hide();
+                    event.accepted = true;
+                    return;
+                }
+                if (sidebarContentLoader.item && sidebarContentLoader.item.handleShortcutKey(event)) {
                     event.accepted = true;
                 }
             }

@@ -8,9 +8,67 @@ import Quickshell
 StyledListView { // Scrollable window
     id: root
     property bool popup: false
+    property bool selectionActive: false
+    property int selectedIndex: 0
+    signal itemInteracted(int index)
     animateRemove: !Notifications.suppressRemoveAnimation
 
     spacing: 3
+
+    function clampSelection() {
+        const len = root.popup ? Notifications.popupAppNameList.length : Notifications.appNameList.length;
+        if (len <= 0) {
+            root.selectedIndex = 0;
+        } else if (root.selectedIndex >= len) {
+            root.selectedIndex = len - 1;
+        } else if (root.selectedIndex < 0) {
+            root.selectedIndex = 0;
+        }
+    }
+
+    function resetSelection() {
+        root.selectedIndex = 0;
+        if (root.count > 0)
+            root.positionViewAtBeginning();
+    }
+
+    function moveSelection(delta) {
+        const len = Notifications.appNameList.length;
+        if (len <= 0)
+            return false;
+        root.selectedIndex = Math.max(0, Math.min(len - 1, root.selectedIndex + delta));
+        root.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+        return true;
+    }
+
+    function toggleSelectedExpanded() {
+        const len = Notifications.appNameList.length;
+        if (len <= 0 || root.selectedIndex < 0 || root.selectedIndex >= len)
+            return false;
+        root.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+        const item = root.itemAtIndex(root.selectedIndex);
+        if (item && typeof item.toggleExpanded === "function") {
+            item.toggleExpanded();
+            return true;
+        }
+        return false;
+    }
+
+    function deleteSelected() {
+        const len = Notifications.appNameList.length;
+        if (len <= 0 || root.selectedIndex < 0 || root.selectedIndex >= len)
+            return false;
+        const appName = Notifications.appNameList[root.selectedIndex];
+        const group = Notifications.groupsByAppName[appName];
+        if (!group || !group.notifications || group.notifications.length === 0)
+            return false;
+        const ids = group.notifications.map(n => n.notificationId);
+        Notifications.discardNotificationsImmediately(ids);
+        root.clampSelection();
+        return true;
+    }
+
+    onCountChanged: root.clampSelection()
 
     model: ScriptModel {
         values: root.popup ? Notifications.popupAppNameList : Notifications.appNameList
@@ -19,9 +77,16 @@ StyledListView { // Scrollable window
         required property int index
         required property var modelData
         popup: root.popup
-        width: ListView.view.width // https://doc.qt.io/qt-6/qml-qtquick-listview.html
-        notificationGroup: popup ? 
+        selected: !root.popup && root.selectionActive && index === root.selectedIndex
+        width: ListView.view ? ListView.view.width : 0 // https://doc.qt.io/qt-6/qml-qtquick-listview.html
+        notificationGroup: popup ?
             Notifications.popupGroupsByAppName[modelData] :
             Notifications.groupsByAppName[modelData]
+        onPointerSelected: {
+            if (!root.popup) {
+                root.selectedIndex = index;
+                root.itemInteracted(index);
+            }
+        }
     }
 }
