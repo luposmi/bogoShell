@@ -34,6 +34,30 @@ Singleton {
     property real backgroundTransparency: Config?.options.appearance.transparency.enable ? Config?.options.appearance.transparency.automatic ? autoBackgroundTransparency : Config?.options.appearance.transparency.backgroundTransparency : 0
     property real contentTransparency: Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
 
+    function resolveColor(colorSpec, fallback) {
+        const defaultColor = fallback !== undefined ? fallback : colors.colPrimary;
+        if (!colorSpec)
+            return defaultColor;
+        const raw = String(colorSpec).replace(/^\s+|\s+$/g, "");
+        if (raw.length === 0)
+            return defaultColor;
+        if (raw.charAt(0) === "#")
+            return Qt.color(raw);
+        switch (raw.toLowerCase()) {
+            case "green": return colors.colPaletteGreen;
+            case "blue": return colors.colPaletteBlue;
+            case "yellow": return colors.colPaletteYellow;
+            case "orange": return colors.colPaletteOrange;
+            case "red":
+            case "error": return colors.colPaletteRed;
+            case "purple":
+            case "tertiary": return colors.colPalettePurple;
+            case "primary": return colors.colPrimary;
+            case "secondary": return colors.colSecondary;
+            default: return defaultColor;
+        }
+    }
+
     m3colors: QtObject {
         property bool darkmode: true
         property bool transparent: false
@@ -201,6 +225,14 @@ Singleton {
         property color colErrorContainerHover: ColorUtils.mix(m3colors.m3errorContainer, m3colors.m3onErrorContainer, 0.90)
         property color colErrorContainerActive: ColorUtils.mix(m3colors.m3errorContainer, m3colors.m3onErrorContainer, 0.70)
         property color colOnErrorContainer: m3colors.m3onErrorContainer
+        // Theme-harmonized named palette colors (for calendars and other semantic widgets)
+        readonly property real _paletteLightness: m3colors.darkmode ? 0.64 : 0.42
+        property color colPaletteGreen: ColorUtils.mix(Qt.hsla(146 / 360, 0.48, _paletteLightness, 1), m3colors.m3primary, 0.88)
+        property color colPaletteBlue: ColorUtils.mix(Qt.hsla(214 / 360, 0.58, _paletteLightness, 1), m3colors.m3primary, 0.88)
+        property color colPaletteYellow: ColorUtils.mix(Qt.hsla(50 / 360, 0.62, m3colors.darkmode ? 0.66 : 0.44, 1), m3colors.m3primary, 0.88)
+        property color colPaletteOrange: ColorUtils.mix(Qt.hsla(18 / 360, 0.68, m3colors.darkmode ? 0.62 : 0.44, 1), m3colors.m3primary, 0.88)
+        property color colPaletteRed: m3colors.m3error
+        property color colPalettePurple: m3colors.m3tertiary
     }
 
     rounding: QtObject {

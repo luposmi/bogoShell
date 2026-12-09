@@ -6,13 +6,21 @@ import QtQuick
 import QtQuick.Layouts
 
 Item {
+    id: root
     // Layout.topMargin: 10
     anchors.topMargin: 10
     property int monthShift: 0
     property var viewingDate: CalendarLayout.getDateInXMonthsTime(monthShift)
     property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0)
+    signal daySelected(date selectedDate)
+    signal weekSelected(date referenceDate)
     width: calendarColumn.width
     implicitHeight: calendarColumn.height + 10 * 2
+
+    Component.onCompleted: {
+        // Pre-warm Calendar singleton so events are cached before a day is clicked.
+        void Calendar.revision;
+    }
 
     Keys.onPressed: (event) => {
         if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)
@@ -48,8 +56,13 @@ Item {
             CalendarHeaderButton {
                 clip: true
                 buttonText: `${monthShift != 0 ? "• " : ""}${viewingDate.toLocaleDateString(Qt.locale(), "MMMM yyyy")}`
-                tooltipText: (monthShift === 0) ? "" : Translation.tr("Jump to current month")
+                tooltipText: (monthShift === 0)
+                    ? Translation.tr("Open week view")
+                    : Translation.tr("Open week view (Right-click: current month)")
                 downAction: () => {
+                    root.weekSelected(monthShift === 0 ? new Date() : viewingDate);
+                }
+                altAction: () => {
                     monthShift = 0;
                 }
             }
@@ -114,6 +127,8 @@ Item {
                     delegate: CalendarDayButton {
                         day: calendarLayout[modelData][index].day
                         isToday: calendarLayout[modelData][index].today
+                        cellDate: calendarLayout[modelData][index].date
+                        onDayClicked: clickedDate => root.daySelected(clickedDate)
                     }
                 }
             }

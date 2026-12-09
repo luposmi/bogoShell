@@ -1,0 +1,1043 @@
+pragma ComponentBehavior: Bound
+
+import qs.services
+import qs.modules.common
+import qs.modules.common.functions
+import qs.modules.common.widgets
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+/**
+ * Reusable 08:00–24:00 Day / Week calendar timeline backed by `services/Calendar.qml`.
+ * - Fixed 16-hour viewport (08:00–24:00) on normal days with scrolling disabled.
+ * - Automatically expands upward (keeping hourHeight fixed) and enables 1.5x scrolling
+ *   when any visible day has an appointment before 08:00.
+ * - Supports Week mode starting Monday: shows Mon–Fri unless Saturday or Sunday
+ *   has appointments, in which case it shows Mon–Sun.
+ */
+Item {
+    id: root
+
+    property date selectedDate: new Date()
+    property bool showBackButton: false
+    property bool showWeekToggle: false
+    property bool weekMode: false
+    property int defaultStartHour: 8
+    property int endHour: 24
+    readonly property int visibleWindowHours: Math.max(1, endHour - defaultStartHour)
+    property real timelineTopPadding: 10
+    property real timelineBottomPadding: 10
+    property real timeGutterWidth: 44
+
+    signal backRequested()
+    signal dateSelected(date newDate)
+
+    property date nowDate: new Date()
+    readonly property string selectedDateKey: Calendar.dateKey(selectedDate)
+    readonly property string todayDateKey: Calendar.dateKey(nowDate)
+    readonly property bool isToday: selectedDateKey === todayDateKey
+
+    readonly property date weekStartDate: {
+        const d = root.selectedDate;
+        const offset = (d.getDay() + 6) % 7; // Monday = 0 .. Sunday = 6
+        return Calendar.addDays(d, -offset);
+    }
+
+    readonly property bool hasWeekendEvents: {
+        void Calendar.revision;
+        const sat = Calendar.eventsForDate(Calendar.addDays(root.weekStartDate, 5));
+        const sun = Calendar.eventsForDate(Calendar.addDays(root.weekStartDate, 6));
+        return (sat.allDay.length + sat.timed.length + sun.allDay.length + sun.timed.length) > 0;
+    }
+
+    // Once a 7-day week has been viewed during this Week-view session, keep 7 columns
+    // until Week view is closed so stepping across weeks never causes layout jumps.
+    property bool stickySevenDayWeek: false
+    readonly property bool showSevenDays: root.weekMode && (root.hasWeekendEvents || root.stickySevenDayWeek)
+    readonly property int visibleDayCount: root.weekMode ? (root.showSevenDays ? 7 : 5) : 1
+
+    function syncStickyWeekLayout() {
+        if (!root.weekMode) {
+            root.stickySevenDayWeek = false;
+            return;
+        }
+        if (root.hasWeekendEvents)
+            root.stickySevenDayWeek = true;
+    }
+
+    readonly property var visibleDays: {
+        void Calendar.revision;
+        const days = [];
+        if (!root.weekMode) {
+            const d = new Date(root.selectedDate.getFullYear(), root.selectedDate.getMonth(), root.selectedDate.getDate());
+            const key = Calendar.dateKey(d);
+            days.push({
+                date: d,
+                dateKey: key,
+                isToday: key === root.todayDateKey,
+                isSelected: true,
+                events: Calendar.eventsForDate(d)
+            });
+            return days;
+        }
+        const count = root.visibleDayCount;
+        for (let i = 0; i < count; i++) {
+            const d = Calendar.addDays(root.weekStartDate, i);
+            const key = Calendar.dateKey(d);
+            days.push({
+                date: d,
+                dateKey: key,
+                isToday: key === root.todayDateKey,
+                isSelected: key === root.selectedDateKey,
+                events: Calendar.eventsForDate(d)
+            });
+        }
+        return days;
+    }
+
+    readonly property bool todayInVisibleRange: {
+        for (let i = 0; i < root.visibleDays.length; i++) {
+            if (root.visibleDays[i].isToday)
+                return true;
+        }
+        return false;
+    }
+
+    readonly property bool anyAllDayEvents: {
+        for (let i = 0; i < root.visibleDays.length; i++) {
+            if ((root.visibleDays[i].events?.allDay?.length ?? 0) > 0)
+                return true;
+        }
+        return false;
+    }
+
+    // Build connected multi-day spanning bars for Week view with greedy lane packing.
+    readonly property var weekAllDayLayout: {
+        if (!root.weekMode || root.visibleDays.length === 0)
+            return { laneCount: 0, spans: [] };
+
+        const days = root.visibleDays;
+        const firstKey = days[0].dateKey;
+        const lastKey = days[days.length - 1].dateKey;
+        const colByKey = {};
+        for (let i = 0; i < days.length; i++)
+            colByKey[days[i].dateKey] = i;
+
+        const seen = {};
+        const spans = [];
+        for (let i = 0; i < days.length; i++) {
+            const list = days[i].events?.allDay ?? [];
+            for (let j = 0; j < list.length; j++) {
+                const ev = list[j];
+                if (!ev || seen[ev.id])
+                    continue;
+                seen[ev.id] = true;
+
+                const startDateStr = ev.startDate || firstKey;
+                const endDateStr = ev.endDate || startDateStr;
+                const continuesLeft = startDateStr < firstKey;
+                const continuesRight = endDateStr > lastKey;
+                const startCol = continuesLeft ? 0 : (colByKey[startDateStr] !== undefined ? colByKey[startDateStr] : i);
+                const endCol = continuesRight ? (days.length - 1) : (colByKey[endDateStr] !== undefined ? colByKey[endDateStr] : startCol);
+
+                let endLabel = "";
+                if (continuesRight) {
+                    const endDateObj = Calendar.parseDateKey(endDateStr);
+                    if (!isNaN(endDateObj.getTime()))
+                        endLabel = "→ " + endDateObj.toLocaleDateString(Qt.locale(), "MMM d");
+                }
+
+                spans.push({
+                    event: ev,
+                    startCol: startCol,
+                    endCol: Math.max(startCol, endCol),
+                    continuesLeft: continuesLeft,
+                    continuesRight: continuesRight,
+                    endLabel: endLabel,
+                    lane: 0
+                });
+            }
+        }
+
+        spans.sort((a, b) => {
+            if (a.startCol !== b.startCol)
+                return a.startCol - b.startCol;
+            const spanDiff = (b.endCol - b.startCol) - (a.endCol - a.startCol);
+            if (spanDiff !== 0)
+                return spanDiff;
+            return String(a.event.title || "").localeCompare(String(b.event.title || ""));
+        });
+
+        const laneEndCols = [];
+        for (let i = 0; i < spans.length; i++) {
+            const sp = spans[i];
+            let placed = -1;
+            for (let l = 0; l < laneEndCols.length; l++) {
+                if (laneEndCols[l] < sp.startCol) {
+                    placed = l;
+                    laneEndCols[l] = sp.endCol;
+                    break;
+                }
+            }
+            if (placed === -1) {
+                placed = laneEndCols.length;
+                laneEndCols.push(sp.endCol);
+            }
+            sp.lane = placed;
+        }
+
+        return {
+            laneCount: laneEndCols.length,
+            spans: spans
+        };
+    }
+
+    readonly property int startHour: {
+        let earliest = root.defaultStartHour;
+        for (let d = 0; d < root.visibleDays.length; d++) {
+            const timed = root.visibleDays[d].events?.timed ?? [];
+            for (let i = 0; i < timed.length; i++) {
+                const h = Math.floor((timed[i].displayStartMin || 0) / 60);
+                if (h < earliest)
+                    earliest = h;
+            }
+        }
+        return Math.max(0, Math.min(root.defaultStartHour, earliest));
+    }
+
+    readonly property int totalHours: Math.max(root.visibleWindowHours, root.endHour - root.startHour)
+    readonly property bool scrollable: root.totalHours > root.visibleWindowHours
+    readonly property real hourHeight: timelineFlickable.height > 80
+        ? (timelineFlickable.height - root.timelineTopPadding - root.timelineBottomPadding) / root.visibleWindowHours
+        : 44
+
+    function pad2(n) {
+        return n < 10 ? ("0" + n) : String(n);
+    }
+
+    function formatTimeRange(ev) {
+        if (!ev)
+            return "";
+        const s = new Date(ev.startMs);
+        const e = new Date(ev.endMs);
+        const startStr = ev.continuesBefore ? "00:00" : (pad2(s.getHours()) + ":" + pad2(s.getMinutes()));
+        const endStr = ev.continuesAfter ? "24:00" : (pad2(e.getHours()) + ":" + pad2(e.getMinutes()));
+        return startStr + " – " + endStr;
+    }
+
+    function headerTitleText() {
+        if (!root.weekMode)
+            return root.selectedDate.toLocaleDateString(Qt.locale(), "ddd, MMM d");
+        const first = root.weekStartDate;
+        const last = Calendar.addDays(first, root.visibleDayCount - 1);
+        if (first.getMonth() === last.getMonth())
+            return first.toLocaleDateString(Qt.locale(), "MMM d") + " – " + last.getDate();
+        return first.toLocaleDateString(Qt.locale(), "MMM d") + " – " + last.toLocaleDateString(Qt.locale(), "MMM d");
+    }
+
+    function shiftPeriod(delta) {
+        const step = root.weekMode ? (delta * 7) : delta;
+        const next = Calendar.addDays(root.selectedDate, step);
+        root.selectedDate = next;
+        root.dateSelected(next);
+    }
+
+    function shiftDay(delta) {
+        shiftPeriod(delta);
+    }
+
+    function jumpToToday() {
+        const today = new Date();
+        root.selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        root.dateSelected(root.selectedDate);
+    }
+
+    function ensureVisibleRangeLoaded() {
+        if (root.weekMode) {
+            Calendar.ensureDateInRange(root.weekStartDate);
+            Calendar.ensureDateInRange(Calendar.addDays(root.weekStartDate, 6));
+        } else {
+            Calendar.ensureDateInRange(root.selectedDate);
+        }
+    }
+
+    function scrollToRelevantHour() {
+        if (timelineFlickable.height <= 0)
+            return;
+        if (!root.scrollable) {
+            timelineFlickable.contentY = 0;
+            return;
+        }
+        const maxY = Math.max(0, timelineFlickable.contentHeight - timelineFlickable.height);
+        timelineFlickable.contentY = Math.max(0, Math.min(maxY, 0));
+    }
+
+    onHasWeekendEventsChanged: {
+        syncStickyWeekLayout();
+    }
+
+    onSelectedDateChanged: {
+        ensureVisibleRangeLoaded();
+        syncStickyWeekLayout();
+        Qt.callLater(() => { if (root) root.scrollToRelevantHour(); });
+    }
+
+    onWeekModeChanged: {
+        ensureVisibleRangeLoaded();
+        syncStickyWeekLayout();
+        Qt.callLater(() => { if (root) root.scrollToRelevantHour(); });
+    }
+
+    Component.onCompleted: {
+        ensureVisibleRangeLoaded();
+        syncStickyWeekLayout();
+        Qt.callLater(() => { if (root) root.scrollToRelevantHour(); });
+    }
+
+    Timer {
+        interval: 60000
+        repeat: true
+        running: root.visible
+        onTriggered: root.nowDate = new Date()
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 8
+
+        // Header bar
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            RippleButton {
+                visible: root.showBackButton
+                implicitWidth: 32
+                implicitHeight: 32
+                buttonRadius: Appearance.rounding.full
+                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackgroundHover: Appearance.colors.colLayer2Hover
+                colRipple: Appearance.colors.colLayer2Active
+                onClicked: root.backRequested()
+                contentItem: MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "arrow_back"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: Appearance.colors.colOnLayer0
+                }
+                StyledToolTip {
+                    text: Translation.tr("Back to calendar (Esc)")
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    font.pixelSize: Appearance.font.pixelSize.normal
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colOnLayer0
+                    text: root.headerTitleText()
+                }
+                StyledText {
+                    visible: root.weekMode || root.selectedDate.getFullYear() !== root.nowDate.getFullYear() || root.isToday
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: (!root.weekMode && root.isToday) ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                    text: root.weekMode
+                        ? (root.showSevenDays ? Translation.tr("Mon – Sun") : Translation.tr("Mon – Fri"))
+                        : (root.isToday ? Translation.tr("Today") : String(root.selectedDate.getFullYear()))
+                }
+            }
+
+            RippleButton {
+                visible: !root.todayInVisibleRange
+                implicitHeight: 28
+                implicitWidth: todayLabel.implicitWidth + 16
+                buttonRadius: Appearance.rounding.full
+                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackgroundHover: Appearance.colors.colLayer2Hover
+                colRipple: Appearance.colors.colLayer2Active
+                onClicked: root.jumpToToday()
+                contentItem: StyledText {
+                    id: todayLabel
+                    anchors.centerIn: parent
+                    text: Translation.tr("Today")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colPrimary
+                }
+            }
+
+            // Week / Day toggle button right next to Today
+            RippleButton {
+                visible: root.showWeekToggle
+                implicitHeight: 28
+                implicitWidth: weekToggleRow.implicitWidth + 16
+                buttonRadius: Appearance.rounding.full
+                toggled: root.weekMode
+                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackgroundHover: Appearance.colors.colLayer2Hover
+                colRipple: Appearance.colors.colLayer2Active
+                colBackgroundToggled: Appearance.colors.colPrimaryContainer
+                colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
+                colRippleToggled: Appearance.colors.colPrimaryContainerActive
+                onClicked: root.weekMode = !root.weekMode
+                contentItem: Row {
+                    id: weekToggleRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    MaterialSymbol {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.weekMode ? "calendar_view_day" : "calendar_view_week"
+                        iconSize: 16
+                        color: root.weekMode ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
+                    }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.weekMode ? Translation.tr("Day") : Translation.tr("Week")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: root.weekMode ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer0
+                    }
+                }
+                StyledToolTip {
+                    text: root.weekMode ? Translation.tr("Switch to day view") : Translation.tr("Expand to week view")
+                }
+            }
+
+            RippleButton {
+                implicitWidth: 30
+                implicitHeight: 30
+                buttonRadius: Appearance.rounding.full
+                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackgroundHover: Appearance.colors.colLayer2Hover
+                colRipple: Appearance.colors.colLayer2Active
+                onClicked: root.shiftPeriod(-1)
+                contentItem: MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "chevron_left"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: Appearance.colors.colOnLayer1
+                }
+                StyledToolTip {
+                    text: root.weekMode ? Translation.tr("Previous week") : Translation.tr("Previous day")
+                }
+            }
+
+            RippleButton {
+                implicitWidth: 30
+                implicitHeight: 30
+                buttonRadius: Appearance.rounding.full
+                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackgroundHover: Appearance.colors.colLayer2Hover
+                colRipple: Appearance.colors.colLayer2Active
+                onClicked: root.shiftPeriod(1)
+                contentItem: MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "chevron_right"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: Appearance.colors.colOnLayer1
+                }
+                StyledToolTip {
+                    text: root.weekMode ? Translation.tr("Next week") : Translation.tr("Next day")
+                }
+            }
+
+            RippleButton {
+                implicitWidth: 30
+                implicitHeight: 30
+                buttonRadius: Appearance.rounding.full
+                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackgroundHover: Appearance.colors.colLayer2Hover
+                colRipple: Appearance.colors.colLayer2Active
+                enabled: !Calendar.loading
+                opacity: Calendar.loading ? 0.55 : 1.0
+                onClicked: Calendar.refresh(true)
+                contentItem: MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "refresh"
+                    iconSize: Appearance.font.pixelSize.normal
+                    color: Appearance.colors.colOnLayer1
+                }
+                StyledToolTip {
+                    text: Calendar.loading ? Translation.tr("Syncing calendars...") : Translation.tr("Refresh calendars")
+                }
+            }
+        }
+
+        // Subtle info / error notice when unconfigured or sync failed
+        Rectangle {
+            visible: !Calendar.hasConfiguredCalendars || Calendar.error.length > 0
+            Layout.fillWidth: true
+            implicitHeight: noticeText.implicitHeight + 12
+            radius: Appearance.rounding.small
+            color: Calendar.error.length > 0
+                ? ColorUtils.transparentize(Appearance.colors.colErrorContainer, 0.35)
+                : Appearance.colors.colMenuChromeOverlay
+            border.width: 1
+            border.color: Calendar.error.length > 0
+                ? ColorUtils.transparentize(Appearance.colors.colError, 0.5)
+                : Appearance.colors.colOutlineVariant
+
+            StyledText {
+                id: noticeText
+                anchors {
+                    fill: parent
+                    margins: 6
+                }
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                color: Calendar.error.length > 0 ? Appearance.colors.colError : Appearance.colors.colSubtext
+                text: Calendar.error.length > 0
+                    ? Calendar.error
+                    : Translation.tr("Add webcal URLs in ~/.config/illogical-impulse/calendars.json")
+            }
+        }
+
+        // Weekday column headers (Week mode only)
+        Row {
+            visible: root.weekMode
+            Layout.fillWidth: true
+            height: 30
+
+            Item {
+                width: root.timeGutterWidth + 4
+                height: parent.height
+            }
+
+            Row {
+                id: weekHeaderCols
+                width: Math.max(40, parent.width - root.timeGutterWidth - 10)
+                height: parent.height
+
+                Repeater {
+                    model: root.visibleDays
+                    delegate: Item {
+                        id: dayHeaderCell
+                        required property var modelData
+                        width: weekHeaderCols.width / Math.max(1, root.visibleDayCount)
+                        height: parent.height
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            height: 26
+                            width: Math.min(parent.width - 6, dayHeaderRow.implicitWidth + 14)
+                            radius: Appearance.rounding.full
+                            color: dayHeaderCell.modelData.isToday
+                                ? Appearance.colors.colPrimary
+                                : (dayHeaderMouse.containsMouse ? Appearance.colors.colMenuChromeOverlay : "transparent")
+
+                            Row {
+                                id: dayHeaderRow
+                                anchors.centerIn: parent
+                                spacing: 5
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: dayHeaderCell.modelData.isToday ? Font.DemiBold : Font.Normal
+                                    color: dayHeaderCell.modelData.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                                    text: dayHeaderCell.modelData.date.toLocaleDateString(Qt.locale(), "ddd")
+                                }
+
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.DemiBold
+                                    color: dayHeaderCell.modelData.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                                    text: String(dayHeaderCell.modelData.date.getDate())
+                                }
+                            }
+
+                            MouseArea {
+                                id: dayHeaderMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.selectedDate = dayHeaderCell.modelData.date;
+                                    root.dateSelected(dayHeaderCell.modelData.date);
+                                    root.weekMode = false;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pinned All-Day events strip (aligned per column in Week mode)
+        Item {
+            visible: root.anyAllDayEvents
+            Layout.fillWidth: true
+            implicitHeight: root.weekMode ? weekAllDayRow.implicitHeight : dayAllDayCol.implicitHeight
+
+            // Day mode all-day chips
+            ColumnLayout {
+                id: dayAllDayCol
+                visible: !root.weekMode
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                }
+                spacing: 4
+
+                Repeater {
+                    model: (!root.weekMode && root.visibleDays.length > 0) ? (root.visibleDays[0].events?.allDay ?? []) : []
+                    delegate: Rectangle {
+                        id: dayAllDayChip
+                        required property var modelData
+                        readonly property color calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
+                        Layout.fillWidth: true
+                        implicitHeight: dayAllDayRow.implicitHeight + 8
+                        radius: Appearance.rounding.verysmall
+                        color: ColorUtils.transparentize(
+                            ColorUtils.mix(calColor, Appearance.m3colors.m3surfaceContainerLowest, 0.22),
+                            0.14
+                        )
+                        border.width: 1
+                        border.color: ColorUtils.transparentize(calColor, 0.55)
+
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                top: parent.top
+                                bottom: parent.bottom
+                                margins: 2
+                            }
+                            width: 3
+                            radius: 2
+                            color: dayAllDayChip.calColor
+                        }
+
+                        RowLayout {
+                            id: dayAllDayRow
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                verticalCenter: parent.verticalCenter
+                                leftMargin: 9
+                                rightMargin: 6
+                            }
+                            spacing: 6
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.Medium
+                                color: Appearance.colors.colOnLayer0
+                                text: dayAllDayChip.modelData.title
+                            }
+
+                            StyledText {
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: (dayAllDayChip.modelData.endDate && dayAllDayChip.modelData.endDate > root.selectedDateKey)
+                                    ? dayAllDayChip.calColor
+                                    : Appearance.colors.colSubtext
+                                text: {
+                                    const endStr = dayAllDayChip.modelData.endDate;
+                                    if (endStr && endStr > root.selectedDateKey) {
+                                        const endObj = Calendar.parseDateKey(endStr);
+                                        if (!isNaN(endObj.getTime()))
+                                            return "→ " + endObj.toLocaleDateString(Qt.locale(), "MMM d");
+                                    }
+                                    return Translation.tr("All day");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Week mode spanning multi-day all-day bars
+            Row {
+                id: weekAllDayRow
+                visible: root.weekMode
+                width: parent.width
+
+                Item {
+                    width: root.timeGutterWidth + 4
+                    height: 1
+                }
+
+                Item {
+                    id: weekAllDayGrid
+                    readonly property real laneHeight: 24
+                    readonly property real laneGap: 3
+                    readonly property int laneCount: root.weekAllDayLayout.laneCount
+                    width: Math.max(40, parent.width - root.timeGutterWidth - 10)
+                    height: laneCount > 0 ? (laneCount * laneHeight + (laneCount - 1) * laneGap) : 0
+                    implicitHeight: height
+
+                    Repeater {
+                        model: root.weekMode ? root.weekAllDayLayout.spans : []
+                        delegate: Rectangle {
+                            id: spanBar
+                            required property var modelData
+                            readonly property var ev: modelData.event
+                            readonly property color calColor: Appearance.resolveColor(ev.color, Appearance.colors.colPrimary)
+                            readonly property real colWidth: weekAllDayGrid.width / Math.max(1, root.visibleDayCount)
+                            readonly property real leftInset: modelData.continuesLeft ? 0 : 2
+                            readonly property real rightInset: modelData.continuesRight ? 0 : 2
+
+                            x: modelData.startCol * colWidth + leftInset
+                            y: modelData.lane * (weekAllDayGrid.laneHeight + weekAllDayGrid.laneGap)
+                            width: Math.max(20, (modelData.endCol - modelData.startCol + 1) * colWidth - leftInset - rightInset)
+                            height: weekAllDayGrid.laneHeight
+
+                            topLeftRadius: modelData.continuesLeft ? 2 : Appearance.rounding.verysmall
+                            bottomLeftRadius: modelData.continuesLeft ? 2 : Appearance.rounding.verysmall
+                            topRightRadius: modelData.continuesRight ? 2 : Appearance.rounding.verysmall
+                            bottomRightRadius: modelData.continuesRight ? 2 : Appearance.rounding.verysmall
+
+                            color: ColorUtils.transparentize(
+                                ColorUtils.mix(calColor, Appearance.m3colors.m3surfaceContainerLowest, 0.22),
+                                0.14
+                            )
+                            border.width: 1
+                            border.color: ColorUtils.transparentize(calColor, 0.55)
+
+                            Rectangle {
+                                visible: !spanBar.modelData.continuesLeft
+                                anchors {
+                                    left: parent.left
+                                    top: parent.top
+                                    bottom: parent.bottom
+                                    margins: 2
+                                }
+                                width: 3
+                                radius: 2
+                                color: spanBar.calColor
+                            }
+
+                            RowLayout {
+                                anchors {
+                                    fill: parent
+                                    leftMargin: spanBar.modelData.continuesLeft ? 7 : 10
+                                    rightMargin: 7
+                                }
+                                spacing: 6
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Appearance.font.pixelSize.smallest
+                                    font.weight: Font.Medium
+                                    color: Appearance.colors.colOnLayer0
+                                    text: spanBar.ev.title
+                                }
+
+                                StyledText {
+                                    visible: spanBar.modelData.continuesRight && spanBar.modelData.endLabel.length > 0
+                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                    font.pixelSize: Appearance.font.pixelSize.smallest
+                                    font.weight: Font.Medium
+                                    color: spanBar.calColor
+                                    text: spanBar.modelData.endLabel
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fixed 08:00–24:00 timeline (becomes scrollable only when earlier appointments exist)
+        Flickable {
+            id: timelineFlickable
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            interactive: root.scrollable
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: root.timelineTopPadding + root.totalHours * root.hourHeight + root.timelineBottomPadding
+
+            onHeightChanged: {
+                if (height > 0)
+                    Qt.callLater(() => root.scrollToRelevantHour());
+            }
+
+            ScrollBar.vertical: ScrollBar {
+                id: timelineScrollBar
+                policy: root.scrollable ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                visible: root.scrollable
+                width: 6
+                padding: 0
+                background: Rectangle {
+                    implicitWidth: 6
+                    radius: 3
+                    color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.72)
+                }
+                contentItem: Rectangle {
+                    implicitWidth: 6
+                    radius: 3
+                    color: timelineScrollBar.pressed
+                        ? Appearance.colors.colPrimary
+                        : (timelineScrollBar.hovered
+                            ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.25)
+                            : ColorUtils.transparentize(Appearance.colors.colOutline, 0.35))
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.scrollable
+                acceptedButtons: Qt.NoButton
+                z: 20
+                onWheel: wheel => {
+                    if (!root.scrollable)
+                        return;
+                    const maxY = Math.max(0, timelineFlickable.contentHeight - timelineFlickable.height);
+                    let step = 0;
+                    if (wheel.pixelDelta && wheel.pixelDelta.y !== 0) {
+                        step = wheel.pixelDelta.y * 1.5;
+                    } else {
+                        step = (wheel.angleDelta.y / 120.0) * 90.0;
+                    }
+                    timelineFlickable.contentY = Math.max(0, Math.min(maxY, timelineFlickable.contentY - step));
+                    wheel.accepted = true;
+                }
+            }
+
+            Item {
+                id: timelineCanvas
+                width: timelineFlickable.width
+                height: timelineFlickable.contentHeight
+
+                // Hour rows & horizontal gridlines
+                Repeater {
+                    model: root.totalHours
+                    delegate: Item {
+                        required property int index
+                        readonly property int hourValue: root.startHour + index
+                        y: root.timelineTopPadding + index * root.hourHeight
+                        width: timelineCanvas.width
+                        height: root.hourHeight
+
+                        StyledText {
+                            anchors {
+                                left: parent.left
+                                top: parent.top
+                                topMargin: -7
+                            }
+                            width: root.timeGutterWidth - 6
+                            horizontalAlignment: Text.AlignRight
+                            font.family: Appearance.font.family.monospace
+                            font.pixelSize: 11
+                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.15)
+                            text: root.pad2(hourValue) + ":00"
+                        }
+
+                        // Full-hour hairline
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                leftMargin: root.timeGutterWidth
+                                right: parent.right
+                                rightMargin: 4
+                                top: parent.top
+                            }
+                            height: 1
+                            color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.25)
+                        }
+
+                        // Half-hour subtle guide
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                leftMargin: root.timeGutterWidth
+                                right: parent.right
+                                rightMargin: 4
+                                top: parent.top
+                                topMargin: root.hourHeight / 2
+                            }
+                            height: 1
+                            color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.60)
+                        }
+                    }
+                }
+
+                // Bottom 24:00 closing hairline & label
+                StyledText {
+                    y: root.timelineTopPadding + root.totalHours * root.hourHeight - 7
+                    width: root.timeGutterWidth - 6
+                    horizontalAlignment: Text.AlignRight
+                    font.family: Appearance.font.family.monospace
+                    font.pixelSize: 11
+                    color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.15)
+                    text: root.pad2(root.endHour) + ":00"
+                }
+                Rectangle {
+                    y: root.timelineTopPadding + root.totalHours * root.hourHeight
+                    x: root.timeGutterWidth
+                    width: timelineCanvas.width - root.timeGutterWidth - 4
+                    height: 1
+                    color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.25)
+                }
+
+                // Multi-column day tracks (1 column in Day mode, 5 or 7 in Week mode)
+                Item {
+                    id: eventsTrack
+                    x: root.timeGutterWidth + 4
+                    y: root.timelineTopPadding
+                    width: Math.max(40, timelineCanvas.width - root.timeGutterWidth - 10)
+                    height: root.totalHours * root.hourHeight
+
+                    Repeater {
+                        model: root.visibleDays
+                        delegate: Item {
+                            id: dayCol
+                            required property int index
+                            required property var modelData
+                            readonly property real colWidth: eventsTrack.width / Math.max(1, root.visibleDayCount)
+                            readonly property real innerPad: root.weekMode ? 3 : 0
+                            readonly property real nowMins: root.nowDate.getHours() * 60 + root.nowDate.getMinutes()
+
+                            x: index * colWidth
+                            y: 0
+                            width: colWidth
+                            height: eventsTrack.height
+
+                            // Subtle tint behind Today's column in Week mode
+                            Rectangle {
+                                visible: root.weekMode && dayCol.modelData.isToday
+                                anchors.fill: parent
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.94)
+                            }
+
+                            // Vertical day column divider (Week mode)
+                            Rectangle {
+                                visible: root.weekMode && dayCol.index > 0
+                                anchors {
+                                    left: parent.left
+                                    top: parent.top
+                                    bottom: parent.bottom
+                                }
+                                width: 1
+                                color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.45)
+                            }
+
+                            // Timed events for this day
+                            Item {
+                                id: dayEventsArea
+                                anchors {
+                                    fill: parent
+                                    leftMargin: dayCol.innerPad
+                                    rightMargin: dayCol.innerPad
+                                }
+
+                                Repeater {
+                                    model: dayCol.modelData.events?.timed ?? []
+                                    delegate: Rectangle {
+                                        id: eventCard
+                                        required property var modelData
+                                        readonly property color calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
+                                        readonly property int colCount: Math.max(1, modelData.columnCount || 1)
+                                        readonly property int colIdx: modelData.column || 0
+                                        readonly property real colGap: colCount > 1 ? 3 : 0
+                                        readonly property real rawHeight: ((modelData.displayEndMin - modelData.displayStartMin) / 60) * root.hourHeight - 2
+
+                                        x: (dayEventsArea.width / colCount) * colIdx
+                                        y: ((modelData.displayStartMin - root.startHour * 60) / 60) * root.hourHeight + 1
+                                        width: Math.max(20, (dayEventsArea.width / colCount) - colGap)
+                                        height: Math.max(20, rawHeight)
+                                        radius: Appearance.rounding.verysmall
+                                        clip: true
+                                        color: ColorUtils.transparentize(
+                                            ColorUtils.mix(calColor, Appearance.m3colors.m3surfaceContainerLowest, 0.20),
+                                            0.12
+                                        )
+                                        border.width: 1
+                                        border.color: ColorUtils.transparentize(calColor, 0.50)
+
+                                        Rectangle {
+                                            anchors {
+                                                left: parent.left
+                                                top: parent.top
+                                                bottom: parent.bottom
+                                                margins: 2
+                                            }
+                                            width: 3
+                                            radius: 2
+                                            color: eventCard.calColor
+                                        }
+
+                                        ColumnLayout {
+                                            anchors {
+                                                fill: parent
+                                                leftMargin: 8
+                                                rightMargin: 5
+                                                topMargin: 2
+                                                bottomMargin: 2
+                                            }
+                                            spacing: 1
+
+                                            StyledText {
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
+                                                maximumLineCount: eventCard.height >= 48 ? 2 : 1
+                                                wrapMode: eventCard.height >= 48 ? Text.Wrap : Text.NoWrap
+                                                font.pixelSize: root.weekMode ? Appearance.font.pixelSize.smallest : Appearance.font.pixelSize.smaller
+                                                font.weight: Font.DemiBold
+                                                color: Appearance.colors.colOnLayer0
+                                                text: eventCard.modelData.title
+                                            }
+
+                                            StyledText {
+                                                visible: eventCard.height >= 32
+                                                Layout.fillWidth: true
+                                                elide: Text.ElideRight
+                                                font.pixelSize: root.weekMode ? 10 : Appearance.font.pixelSize.smallest
+                                                color: Appearance.colors.colOnLayer1
+                                                text: {
+                                                    const timeStr = root.formatTimeRange(eventCard.modelData);
+                                                    const loc = eventCard.modelData.location;
+                                                    return (!root.weekMode && loc && loc.length > 0) ? (timeStr + " · " + loc) : timeStr;
+                                                }
+                                            }
+
+                                            Item { Layout.fillHeight: true }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Current time indicator line inside Today's column
+                            Item {
+                                visible: dayCol.modelData.isToday && dayCol.nowMins >= root.startHour * 60 && dayCol.nowMins <= root.endHour * 60
+                                z: 10
+                                x: root.weekMode ? -4 : -7
+                                y: ((dayCol.nowMins - root.startHour * 60) / 60) * root.hourHeight - 4
+                                width: dayCol.width + (root.weekMode ? 4 : 7)
+                                height: 8
+
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 8
+                                    height: 8
+                                    radius: 4
+                                    color: Appearance.colors.colPrimary
+                                }
+
+                                Rectangle {
+                                    anchors {
+                                        left: parent.left
+                                        leftMargin: 6
+                                        right: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                    }
+                                    height: 2
+                                    color: Appearance.colors.colPrimary
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -8,6 +8,9 @@ RippleButton {
     property string day
     property int isToday
     property bool bold
+    property var cellDate: null
+
+    signal dayClicked(date clickedDate)
 
     Layout.fillWidth: false
     Layout.fillHeight: false
@@ -16,6 +19,11 @@ RippleButton {
 
     toggled: (isToday == 1)
     buttonRadius: Appearance.rounding.small
+
+    onClicked: {
+        if (button.cellDate)
+            button.dayClicked(button.cellDate);
+    }
     
     contentItem: StyledText {
         anchors.fill: parent

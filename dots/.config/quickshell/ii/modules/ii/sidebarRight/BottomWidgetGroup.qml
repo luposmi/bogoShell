@@ -17,6 +17,35 @@ Rectangle {
     property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
     property int previousIndex: -1
     property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
+    property bool dayViewOpen: false
+    property bool weekViewOpen: false
+    readonly property int weekViewColumns: dayViewLoader.item?.visibleDayCount ?? 5
+    property date selectedDay: new Date()
+    signal dayViewBackRequested()
+
+    function openDayView(date) {
+        if (date)
+            root.selectedDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        // Move focus to BottomWidgetGroup synchronously before hiding the clicked
+        // CalendarDayButton so GlobalFocusGrab never sees activeFocus drop.
+        root.forceActiveFocus();
+        root.weekViewOpen = false;
+        root.dayViewOpen = true;
+    }
+
+    function openWeekView(date) {
+        if (date)
+            root.selectedDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        root.forceActiveFocus();
+        root.weekViewOpen = true;
+        root.dayViewOpen = true;
+    }
+
+    function closeDayView() {
+        root.forceActiveFocus();
+        root.weekViewOpen = false;
+        root.dayViewOpen = false;
+    }
     property var tabs: [
         {
             "type": "calendar",
@@ -69,6 +98,17 @@ Rectangle {
     }
 
     Keys.onPressed: event => {
+        if (root.dayViewOpen) {
+            if (event.key === Qt.Key_Left && dayViewLoader.item) {
+                dayViewLoader.item.shiftDay(-1);
+                event.accepted = true;
+                return;
+            } else if (event.key === Qt.Key_Right && dayViewLoader.item) {
+                dayViewLoader.item.shiftDay(1);
+                event.accepted = true;
+                return;
+            }
+        }
         if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.ControlModifier) {
             if (event.key === Qt.Key_PageDown) {
                 root.selectedTab = Math.min(root.selectedTab + 1, root.tabs.length - 1);
@@ -82,8 +122,8 @@ Rectangle {
     // The thing when collapsed
     RowLayout {
         id: collapsedBottomWidgetGroupRow
-        opacity: collapsed ? 1 : 0
-        visible: opacity > 0
+        opacity: (!root.dayViewOpen && collapsed) ? 1 : 0
+        visible: !root.dayViewOpen && opacity > 0
         Behavior on opacity {
             NumberAnimation {
                 id: collapsedBottomWidgetGroupRowFade
@@ -125,8 +165,8 @@ Rectangle {
     RowLayout {
         id: bottomWidgetGroupRow
 
-        opacity: collapsed ? 0 : 1
-        visible: opacity > 0
+        opacity: (!root.dayViewOpen && !collapsed) ? 1 : 0
+        visible: !root.dayViewOpen && opacity > 0
         Behavior on opacity {
             NumberAnimation {
                 id: bottomWidgetGroupRowFade
@@ -223,6 +263,17 @@ Rectangle {
                     }
                 }
 
+                Connections {
+                    target: tabStack.item
+                    ignoreUnknownSignals: true
+                    function onDaySelected(selectedDate) {
+                        root.openDayView(selectedDate);
+                    }
+                    function onWeekSelected(referenceDate) {
+                        root.openWeekView(referenceDate);
+                    }
+                }
+
                 Behavior on source {
                     id: tabSwitchBehavior
                     animation: TabSwitchAnim {
@@ -231,6 +282,26 @@ Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    // Expanded hourly calendar day view
+    Loader {
+        id: dayViewLoader
+        active: root.dayViewOpen
+        visible: active
+        anchors {
+            fill: parent
+            margins: 12
+        }
+        sourceComponent: CalendarDayTimeline {
+            selectedDate: root.selectedDay
+            showBackButton: true
+            showWeekToggle: true
+            weekMode: root.weekViewOpen
+            onWeekModeChanged: root.weekViewOpen = weekMode
+            onBackRequested: root.dayViewBackRequested()
+            onDateSelected: newDate => root.selectedDay = newDate
         }
     }
 

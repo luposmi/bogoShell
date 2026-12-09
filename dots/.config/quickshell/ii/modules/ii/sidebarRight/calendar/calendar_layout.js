@@ -89,7 +89,8 @@ function getCalendarLayout(dateObject, highlight) {
             "day": toFill,
             "today": ((toFill == day && monthDiff == 0 && highlight) ? 1 : (
                 monthDiff == 0 ? 0 : -1
-            ))
+            )),
+            "date": new Date(year, month - 1 + monthDiff, toFill)
         };
         // Increment
         toFill++;

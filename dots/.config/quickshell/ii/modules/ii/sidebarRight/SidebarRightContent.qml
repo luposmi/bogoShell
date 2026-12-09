@@ -28,7 +28,55 @@ Item {
     property bool showNightLightDialog: false
     property bool showWifiDialog: false
     property bool closeSidebarOnDialogDismiss: false
+    property bool closeSidebarOnCalendarDismiss: false
     property bool editMode: false
+    readonly property bool dayViewOpen: bottomWidgetGroup.dayViewOpen
+    readonly property bool weekViewOpen: bottomWidgetGroup.dayViewOpen && bottomWidgetGroup.weekViewOpen
+    readonly property int weekViewColumns: bottomWidgetGroup.weekViewColumns
+    readonly property real normalInnerWidth: root.sidebarWidth - Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin - root.sidebarPadding * 2
+
+    function openCalendarDay(date) {
+        root.closeSidebarOnCalendarDismiss = false;
+        bottomWidgetGroup.openDayView(date || new Date());
+    }
+
+    function openCalendarWeek(date, closeOnDismiss) {
+        root.showWifiDialog = false;
+        root.showBluetoothDialog = false;
+        root.showAudioOutputDialog = false;
+        root.showAudioInputDialog = false;
+        root.showNightLightDialog = false;
+        root.closeSidebarOnCalendarDismiss = Boolean(closeOnDismiss);
+        bottomWidgetGroup.openWeekView(date || new Date());
+    }
+
+    function closeCalendarView() {
+        root.closeSidebarOnCalendarDismiss = false;
+        bottomWidgetGroup.closeDayView();
+    }
+
+    function resetTransientState() {
+        root.closeSidebarOnDialogDismiss = false;
+        root.closeSidebarOnCalendarDismiss = false;
+        root.showWifiDialog = false;
+        root.showBluetoothDialog = false;
+        root.showAudioOutputDialog = false;
+        root.showAudioInputDialog = false;
+        root.showNightLightDialog = false;
+        bottomWidgetGroup.closeDayView();
+    }
+
+    function dismissActiveSubView() {
+        if (bottomWidgetGroup.dayViewOpen) {
+            if (root.closeSidebarOnCalendarDismiss) {
+                root.closeSidebarOnCalendarDismiss = false;
+                return false;
+            }
+            bottomWidgetGroup.closeDayView();
+            return true;
+        }
+        return false;
+    }
 
     Connections {
         target: GlobalStates
@@ -39,6 +87,7 @@ Item {
                 root.showBluetoothDialog = false;
                 root.showAudioOutputDialog = false;
                 root.showAudioInputDialog = false;
+                root.showNightLightDialog = false;
             }
         }
     }
@@ -71,7 +120,9 @@ Item {
 
             Loader {
                 id: slidersLoader
-                Layout.fillWidth: true
+                Layout.alignment: root.weekViewOpen ? Qt.AlignLeft : Qt.AlignHCenter
+                Layout.fillWidth: !root.weekViewOpen
+                Layout.preferredWidth: root.weekViewOpen ? root.normalInnerWidth : -1
                 visible: active
                 active: {
                     const configQuickSliders = Config.options.sidebar.quickSliders
@@ -95,16 +146,26 @@ Item {
             }
 
             CenterWidgetGroup {
+                visible: !bottomWidgetGroup.dayViewOpen
                 Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: true
+                Layout.fillHeight: !bottomWidgetGroup.dayViewOpen
                 Layout.fillWidth: true
             }
 
             BottomWidgetGroup {
+                id: bottomWidgetGroup
                 Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: false
+                Layout.fillHeight: bottomWidgetGroup.dayViewOpen
                 Layout.fillWidth: true
-                Layout.preferredHeight: implicitHeight
+                Layout.preferredHeight: bottomWidgetGroup.dayViewOpen ? -1 : implicitHeight
+                onDayViewBackRequested: {
+                    if (root.closeSidebarOnCalendarDismiss) {
+                        root.closeSidebarOnCalendarDismiss = false;
+                        GlobalStates.sidebarRightOpen = false;
+                    } else {
+                        bottomWidgetGroup.closeDayView();
+                    }
+                }
             }
         }
     }
@@ -205,8 +266,9 @@ Item {
     component LoaderedQuickPanelImplementation: Loader {
         id: quickPanelImplLoader
         required property string styleName
-        Layout.alignment: item?.Layout.alignment ?? Qt.AlignHCenter
-        Layout.fillWidth: item?.Layout.fillWidth ?? false
+        Layout.alignment: root.weekViewOpen ? Qt.AlignLeft : (item?.Layout.alignment ?? Qt.AlignHCenter)
+        Layout.fillWidth: root.weekViewOpen ? false : (item?.Layout.fillWidth ?? false)
+        Layout.preferredWidth: root.weekViewOpen ? root.normalInnerWidth : -1
         visible: active
         active: Config.options.sidebar.quickToggles.style === styleName
         Connections {
