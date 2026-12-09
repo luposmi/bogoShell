@@ -251,6 +251,29 @@ Singleton {
         return out;
     }
 
+    /**
+     * Return the next upcoming appointment after `fromDate` (defaults to now).
+     * Prefers timed appointments so multi-day all-day events do not shadow the next
+     * scheduled meeting; falls back to the next upcoming all-day event if none exist.
+     */
+    function nextAppointment(fromDate) {
+        void root.revision;
+        const nowMs = (fromDate instanceof Date ? fromDate : new Date()).getTime();
+        let nextAllDay = null;
+        for (let i = 0; i < root.events.length; i++) {
+            const ev = root.events[i];
+            if (!ev)
+                continue;
+            if (!ev.allDay) {
+                if (ev.startMs > nowMs)
+                    return ev;
+            } else if (!nextAllDay && ev.startMs > nowMs) {
+                nextAllDay = ev;
+            }
+        }
+        return nextAllDay;
+    }
+
     function ensureDateInRange(date) {
         const key = dateKey(date);
         if (!key)

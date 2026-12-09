@@ -1,3 +1,4 @@
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -7,30 +8,73 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    property var tabButtonList: [{"icon": "checklist", "name": Translation.tr("Unfinished")}, {"name": Translation.tr("Done"), "icon": "check_circle"}]
-    property bool showAddDialog: false
-    property int dialogMargins: 20
-    property int fabSize: 48
-    property int fabMargins: 14
+    property bool sectionFocused: false
+    readonly property var activeTasks: Taskwarrior.activeTasks || []
+    readonly property var todayTasks: Taskwarrior.todayTasks || []
 
-    Keys.onPressed: (event) => {
-        if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.NoModifier) {
-            if (event.key === Qt.Key_PageDown) {
-                tabBar.incrementCurrentIndex();
-            } else if (event.key === Qt.Key_PageUp) {
-                tabBar.decrementCurrentIndex();
+    function currentTaskList() {
+        return tabBar.currentIndex === 0 ? activeTaskList : todayTaskList;
+    }
+
+    function toggleTab() {
+        const nextIndex = (tabBar.currentIndex + 1) % 2;
+        tabBar.setCurrentIndex(nextIndex);
+        swipeView.setCurrentIndex(nextIndex);
+    }
+
+    function handleKey(event) {
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return false;
+
+        if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
+            currentTaskList().moveSelection(1);
+            return true;
+        }
+        if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
+            currentTaskList().moveSelection(-1);
+            return true;
+        }
+        if (event.key === Qt.Key_S) {
+            const task = currentTaskList().selectedTask();
+            if (task && !Taskwarrior.pendingStates[task.uuid])
+                Taskwarrior.toggleStartTask(task);
+            return true;
+        }
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+            const task = currentTaskList().selectedTask();
+            if (task && !Taskwarrior.pendingStates[task.uuid])
+                Taskwarrior.completeTask(task.uuid);
+            return true;
+        }
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_PageUp) {
+            tabBar.setCurrentIndex(0);
+            swipeView.setCurrentIndex(0);
+            return true;
+        }
+        if (event.key === Qt.Key_Right || event.key === Qt.Key_L || event.key === Qt.Key_PageDown) {
+            tabBar.setCurrentIndex(1);
+            swipeView.setCurrentIndex(1);
+            return true;
+        }
+        if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab || event.key === Qt.Key_T) {
+            root.toggleTab();
+            return true;
+        }
+        return false;
+    }
+
+    Component.onCompleted: {
+        Taskwarrior.refresh();
+    }
+
+    Connections {
+        target: GlobalStates
+        function onSidebarRightOpenChanged() {
+            if (GlobalStates.sidebarRightOpen) {
+                Taskwarrior.refresh();
+                activeTaskList.resetSelection();
+                todayTaskList.resetSelection();
             }
-            event.accepted = true;
-        }
-        // Open add dialog on "N" (any modifiers)
-        else if (event.key === Qt.Key_N) {
-            root.showAddDialog = true
-            event.accepted = true;
-        }
-        // Close dialog on Esc if open
-        else if (event.key === Qt.Key_Escape && root.showAddDialog) {
-            root.showAddDialog = false
-            event.accepted = true;
         }
     }
 
@@ -42,177 +86,47 @@ Item {
             id: tabBar
             currentIndex: swipeView.currentIndex
 
-            Repeater {
-                model: root.tabButtonList
-                delegate: SecondaryTabButton {
-                    buttonText: modelData.name
-                    buttonIcon: modelData.icon
-                }
+            SecondaryTabButton {
+                focusPolicy: Qt.NoFocus
+                buttonIcon: "play_circle"
+                buttonText: root.activeTasks.length > 0
+                    ? Translation.tr("Active (%1)").arg(root.activeTasks.length)
+                    : Translation.tr("Active")
+            }
+
+            SecondaryTabButton {
+                focusPolicy: Qt.NoFocus
+                buttonIcon: "today"
+                buttonText: root.todayTasks.length > 0
+                    ? Translation.tr("Today (%1)").arg(root.todayTasks.length)
+                    : Translation.tr("Today")
             }
         }
 
         SwipeView {
             id: swipeView
-            Layout.topMargin: 10
+            Layout.topMargin: 8
+            Layout.bottomMargin: 8
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 10
             clip: true
             currentIndex: tabBar.currentIndex
 
-            // To Do tab
             TaskList {
-                listBottomPadding: root.fabSize + root.fabMargins * 2
-                emptyPlaceholderIcon: "check_circle"
-                emptyPlaceholderText: Translation.tr("Nothing here!")
-                taskList: Todo.list
-                    .map(function(item, i) { return Object.assign({}, item, {originalIndex: i}); })
-                    .filter(function(item) { return !item.done; })
+                id: activeTaskList
+                selectionActive: root.sectionFocused && tabBar.currentIndex === 0
+                emptyPlaceholderIcon: "play_circle"
+                emptyPlaceholderText: Translation.tr("No active tasks")
+                taskList: root.activeTasks
             }
+
             TaskList {
-                listBottomPadding: root.fabSize + root.fabMargins * 2
-                emptyPlaceholderIcon: "checklist"
-                emptyPlaceholderText: Translation.tr("Finished tasks will go here")
-                taskList: Todo.list
-                    .map(function(item, i) { return Object.assign({}, item, {originalIndex: i}); })
-                    .filter(function(item) { return item.done; })
-            }
-
-        }
-    }
-
-    // + FAB
-    StyledRectangularShadow {
-        target: fabButton
-        radius: fabButton.buttonRadius
-        blur: 0.6 * Appearance.sizes.elevationMargin
-    }
-    FloatingActionButton {
-        id: fabButton
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: root.fabMargins
-        anchors.bottomMargin: root.fabMargins
-
-        onClicked: root.showAddDialog = true
-        iconText: "add"
-    }
-
-    Item {
-        anchors.fill: parent
-        z: 9999
-
-        visible: opacity > 0
-        opacity: root.showAddDialog ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation { 
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Appearance.animation.elementMoveFast.type
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-            }
-        }
-
-        onVisibleChanged: {
-            if (!visible) {
-                todoInput.text = ""
-                fabButton.focus = true
-            }
-        }
-
-        Rectangle { // Scrim
-            anchors.fill: parent
-            radius: Appearance.rounding.small
-            color: Appearance.colors.colScrim
-            MouseArea {
-                hoverEnabled: true
-                anchors.fill: parent
-                preventStealing: true
-                propagateComposedEvents: false
-            }
-        }
-
-        Rectangle { // The dialog
-            id: dialog
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: root.dialogMargins
-            implicitHeight: dialogColumnLayout.implicitHeight
-
-            color: Appearance.m3colors.m3surfaceContainerHigh
-            radius: Appearance.rounding.normal
-
-            function addTask() {
-                if (todoInput.text.length > 0) {
-                    Todo.addTask(todoInput.text)
-                    todoInput.text = ""
-                    root.showAddDialog = false
-                    tabBar.setCurrentIndex(0) // Show unfinished tasks
-                }
-            }
-
-            ColumnLayout {
-                id: dialogColumnLayout
-                anchors.fill: parent
-                spacing: 16
-
-                StyledText {
-                    Layout.topMargin: 16
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.alignment: Qt.AlignLeft
-                    color: Appearance.m3colors.m3onSurface
-                    font.pixelSize: Appearance.font.pixelSize.larger
-                    text: Translation.tr("Add task")
-                }
-
-                TextField {
-                    id: todoInput
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    padding: 10
-                    color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3onSurfaceVariant
-                    renderType: Text.NativeRendering
-                    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
-                    selectionColor: Appearance.colors.colSecondaryContainer
-                    placeholderText: Translation.tr("Task description")
-                    placeholderTextColor: Appearance.m3colors.m3outline
-                    focus: root.showAddDialog
-                    onAccepted: dialog.addTask()
-
-                    background: Rectangle {
-                        anchors.fill: parent
-                        radius: Appearance.rounding.verysmall
-                        border.width: 2
-                        border.color: todoInput.activeFocus ? Appearance.colors.colPrimary : Appearance.m3colors.m3outline
-                        color: "transparent"
-                    }
-
-                    cursorDelegate: Rectangle {
-                        width: 1
-                        color: todoInput.activeFocus ? Appearance.colors.colPrimary : "transparent"
-                        radius: 1
-                    }
-                }
-
-                RowLayout {
-                    Layout.bottomMargin: 16
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    Layout.alignment: Qt.AlignRight
-                    spacing: 5
-
-                    DialogButton {
-                        buttonText: Translation.tr("Cancel")
-                        onClicked: root.showAddDialog = false
-                    }
-                    DialogButton {
-                        buttonText: Translation.tr("Add")
-                        enabled: todoInput.text.length > 0
-                        onClicked: dialog.addTask()
-                    }
-                }
+                id: todayTaskList
+                selectionActive: root.sectionFocused && tabBar.currentIndex === 1
+                emptyPlaceholderIcon: "today"
+                emptyPlaceholderText: Translation.tr("No tasks due today")
+                taskList: root.todayTasks
             }
         }
     }
