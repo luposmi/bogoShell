@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Keep awake")
+    shortcutKey: "w"
 
     toggled: Idle.inhibit
     icon: "coffee"

@@ -9,6 +9,7 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Power Profile")
+    shortcutKey: "p"
     toggled: PowerProfiles.profile !== PowerProfile.Balanced
     icon: switch(PowerProfiles.profile) {
         case PowerProfile.PowerSaver: return "energy_savings_leaf"

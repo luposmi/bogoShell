@@ -45,7 +45,7 @@ Singleton {
                 formatted += `${days}d`;
             if (hours > 0)
                 formatted += `${formatted ? ", " : ""}${hours}h`;
-            if (minutes > 0 || !formatted)
+            if (days === 0 && (minutes > 0 || !formatted))
                 formatted += `${formatted ? ", " : ""}${minutes}m`;
             uptime = formatted;
             interval = Config.options?.resources?.updateInterval ?? 3000;

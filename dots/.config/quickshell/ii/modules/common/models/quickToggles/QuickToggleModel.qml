@@ -6,6 +6,7 @@ QtObject {
     property string statusText
     property string tooltipText: ""
     property string icon: "close"
+    property string shortcutKey: ""
 
     // State
     property bool hasStatusText: true

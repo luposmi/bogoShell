@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Virtual Keyboard")
+    shortcutKey: "v"
     toggled: GlobalStates.oskOpen
     icon: toggled ? "keyboard_hide" : "keyboard"
     

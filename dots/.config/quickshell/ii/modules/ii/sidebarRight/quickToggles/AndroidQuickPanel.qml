@@ -11,20 +11,26 @@ import qs.modules.ii.sidebarRight.quickToggles.androidStyle
 AbstractQuickPanel {
     id: root
     property bool editMode: false
+    property bool extended: false
+    property bool showShortcutHints: false
     Layout.fillWidth: true
+    clip: true
 
     // Sizes
-    implicitHeight: (editMode ? contentItem.implicitHeight : usedRows.implicitHeight) + root.padding * 2
+    property real spacing: 6
+    property real padding: 6
+    implicitHeight: (editMode ? contentItem.implicitHeight : Math.max(usedRows.implicitHeight, root.extended ? extendedRows.implicitHeight : 0)) + root.padding * 2
     Behavior on implicitHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
-    property real spacing: 6
-    property real padding: 6
     readonly property real baseCellWidth: {
-        // This is the wrong calculation, but it looks correct in reality???
-        // (theoretically spacing should be multiplied by 1 column less)
-        const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns))
-        return availableWidth / root.columns
+        if (root.extended) {
+            const totalCols = root.columns * 2;
+            const availableWidth = root.width - (root.padding * 2) - (root.spacing * totalCols) - 1;
+            return Math.max(1, availableWidth / totalCols);
+        }
+        const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns - 1));
+        return Math.max(1, availableWidth / root.columns);
     }
     readonly property real baseCellHeight: 56
 
@@ -33,6 +39,15 @@ AbstractQuickPanel {
     readonly property int columns: Config.options.sidebar.quickToggles.android.columns
     readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles : []
     readonly property list<var> toggleRows: toggleRowsForList(toggles)
+    readonly property list<var> extendedToggles: [
+        { type: "notifications", size: 2 },
+        { type: "powerProfile", size: 2 },
+        { type: "colorPicker", size: 1 },
+        { type: "darkMode", size: 2 },
+        { type: "gameMode", size: 2 },
+        { type: "onScreenKeyboard", size: 1 }
+    ]
+    readonly property list<var> extendedToggleRows: toggleRowsForList(extendedToggles)
     readonly property list<var> unusedToggles: {
         const types = availableToggleTypes.filter(type => !toggles.some(toggle => (toggle && toggle.type === type)))
         return types.map(type => { return { type: type, size: 1 } })
@@ -59,6 +74,47 @@ AbstractQuickPanel {
         return rows;
     }
 
+    function triggerShortcutInColumn(col, letter, shifted) {
+        if (!col)
+            return false;
+        for (let i = 0; i < col.children.length; i++) {
+            const group = col.children[i];
+            if (!group || !group.children || group.children.length === 0)
+                continue;
+            const rowLayout = group.children[0];
+            if (!rowLayout || !rowLayout.children)
+                continue;
+            for (let j = 0; j < rowLayout.children.length; j++) {
+                const btn = rowLayout.children[j];
+                if (!btn || !btn.visible || !btn.shortcutKey)
+                    continue;
+                if (String(btn.shortcutKey).toLowerCase() === letter) {
+                    if (shifted) {
+                        if (btn.mainAction)
+                            btn.mainAction();
+                    } else if (btn.expandedSize && btn.altAction) {
+                        btn.altAction();
+                    } else if (btn.mainAction) {
+                        btn.mainAction();
+                    }
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function triggerShortcut(letter, shifted) {
+        if (!letter || root.editMode)
+            return false;
+        const normalized = String(letter).toLowerCase();
+        if (triggerShortcutInColumn(usedRows, normalized, shifted))
+            return true;
+        if (root.extended && triggerShortcutInColumn(extendedRows, normalized, shifted))
+            return true;
+        return false;
+    }
+
     Column {
         id: contentItem
         anchors {
@@ -67,45 +123,97 @@ AbstractQuickPanel {
         }
         spacing: 12
         
-        Column {
-            id: usedRows
+        Row {
+            id: mainRowsRow
             spacing: root.spacing
 
-            Repeater {
-                id: usedRowsRepeater
-                model: ScriptModel {
-                    values: Array(root.toggleRows.length)
-                }
-                delegate: ButtonGroup {
-                    id: toggleRow
-                    required property int index
-                    property var modelData: root.toggleRows[index]
-                    property int startingIndex: {
-                        const rows = root.toggleRows;
-                        let sum = 0;
-                        for (let i = 0; i < index; i++) {
-                            sum += rows[i].length;
-                        }
-                        return sum;
-                    }
-                    spacing: root.spacing
+            Column {
+                id: usedRows
+                spacing: root.spacing
 
-                    Repeater {
-                        model: ScriptModel {
-                            values: toggleRow?.modelData ?? []
-                            objectProp: "type"
+                Repeater {
+                    id: usedRowsRepeater
+                    model: ScriptModel {
+                        values: Array(root.toggleRows.length)
+                    }
+                    delegate: ButtonGroup {
+                        id: toggleRow
+                        required property int index
+                        property var modelData: root.toggleRows[index]
+                        property int startingIndex: {
+                            const rows = root.toggleRows;
+                            let sum = 0;
+                            for (let i = 0; i < index; i++) {
+                                sum += rows[i].length;
+                            }
+                            return sum;
                         }
-                        delegate: AndroidToggleDelegateChooser {
-                            startingIndex: toggleRow.startingIndex
-                            editMode: root.editMode
-                            baseCellWidth: root.baseCellWidth
-                            baseCellHeight: root.baseCellHeight
-                            spacing: root.spacing
-                            onOpenAudioOutputDialog: root.openAudioOutputDialog()
-                            onOpenAudioInputDialog: root.openAudioInputDialog()
-                            onOpenBluetoothDialog: root.openBluetoothDialog()
-                            onOpenNightLightDialog: root.openNightLightDialog()
-                            onOpenWifiDialog: root.openWifiDialog()
+                        spacing: root.spacing
+
+                        Repeater {
+                            model: ScriptModel {
+                                values: toggleRow?.modelData ?? []
+                                objectProp: "type"
+                            }
+                            delegate: AndroidToggleDelegateChooser {
+                                startingIndex: toggleRow.startingIndex
+                                editMode: root.editMode
+                                showShortcutHints: root.showShortcutHints
+                                baseCellWidth: root.baseCellWidth
+                                baseCellHeight: root.baseCellHeight
+                                spacing: root.spacing
+                                onOpenAudioOutputDialog: root.openAudioOutputDialog()
+                                onOpenAudioInputDialog: root.openAudioInputDialog()
+                                onOpenBluetoothDialog: root.openBluetoothDialog()
+                                onOpenNightLightDialog: root.openNightLightDialog()
+                                onOpenWifiDialog: root.openWifiDialog()
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: root.extended
+                width: 1
+                height: Math.max(0, Math.max(usedRows.implicitHeight, extendedRows.implicitHeight) - 12)
+                anchors.verticalCenter: parent.verticalCenter
+                color: Appearance.colors.colOutlineVariant
+            }
+
+            Column {
+                id: extendedRows
+                visible: root.extended
+                spacing: root.spacing
+
+                Repeater {
+                    model: ScriptModel {
+                        values: root.extended ? Array(root.extendedToggleRows.length) : []
+                    }
+                    delegate: ButtonGroup {
+                        id: extendedToggleRow
+                        required property int index
+                        property var modelData: root.extendedToggleRows[index]
+                        spacing: root.spacing
+
+                        Repeater {
+                            model: ScriptModel {
+                                values: extendedToggleRow?.modelData ?? []
+                                objectProp: "type"
+                            }
+                            delegate: AndroidToggleDelegateChooser {
+                                startingIndex: -1
+                                editMode: false
+                                showShortcutHints: root.showShortcutHints
+                                baseCellWidth: root.baseCellWidth
+                                baseCellHeight: root.baseCellHeight
+                                spacing: root.spacing
+                                onOpenAudioOutputDialog: root.openAudioOutputDialog()
+                                onOpenAudioInputDialog: root.openAudioInputDialog()
+                                onOpenBluetoothDialog: root.openBluetoothDialog()
+                                onOpenNightLightDialog: root.openNightLightDialog()
+                                onOpenWifiDialog: root.openWifiDialog()
+                            }
                         }
                     }
                 }

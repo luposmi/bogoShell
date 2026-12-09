@@ -18,12 +18,16 @@ Rectangle {
 
     property real contentWidth: {
         let total = 0;
+        let count = 0;
         for (let i = 0; i < rowLayout.children.length; ++i) {
             const child = rowLayout.children[i];
             if (!child.visible) continue;
-            total += child.baseWidth ?? child.implicitWidth ?? child.width;
+            const childWidth = child.baseWidth ?? child.implicitWidth ?? child.width;
+            if (childWidth <= 0) continue;
+            total += childWidth;
+            count++;
         }
-        return total + rowLayout.spacing * (rowLayout.children.length - 1);
+        return total + rowLayout.spacing * Math.max(0, count - 1);
     }
 
     topLeftRadius: rowLayout.children.length > 0 ? (rowLayout.children[0].radius + padding) : 

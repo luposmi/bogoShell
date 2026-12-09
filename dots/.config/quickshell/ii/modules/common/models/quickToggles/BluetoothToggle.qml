@@ -7,6 +7,7 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Bluetooth")
+    shortcutKey: "b"
     statusText: BluetoothStatus.firstActiveDevice?.name ?? Translation.tr("Not connected")
     tooltipText: Translation.tr("%1 | Right-click to configure").arg(
         (BluetoothStatus.firstActiveDevice?.name ?? Translation.tr("Bluetooth"))

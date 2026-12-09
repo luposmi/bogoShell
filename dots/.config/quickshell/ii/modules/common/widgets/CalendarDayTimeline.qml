@@ -364,7 +364,7 @@ Item {
                 contentItem: StyledText {
                     id: todayLabel
                     anchors.centerIn: parent
-                    text: Translation.tr("Today")
+                    text: root.weekMode ? Translation.tr("Current") : Translation.tr("Today")
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: Appearance.colors.colPrimary
                 }

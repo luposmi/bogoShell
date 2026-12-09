@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Color picker")
+    shortcutKey: "o"
     hasStatusText: false
     toggled: false
     icon: "colorize"

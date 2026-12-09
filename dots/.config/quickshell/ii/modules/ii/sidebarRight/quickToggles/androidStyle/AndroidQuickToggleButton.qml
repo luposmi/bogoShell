@@ -24,6 +24,7 @@ GroupButton {
     // Declared in specific toggles
     property QuickToggleModel toggleModel
     property string name: toggleModel?.name ?? ""
+    property string shortcutKey: toggleModel?.shortcutKey ?? ""
     property string statusText: (toggleModel?.hasStatusText) ? (toggleModel?.statusText || (toggled ? Translation.tr("On") : Translation.tr("Off"))) : ""
     property string tooltipText: toggleModel?.tooltipText ?? ""
     property string buttonIcon: toggleModel?.icon ?? "close"
@@ -34,8 +35,21 @@ GroupButton {
     property var mainAction: toggleModel?.mainAction ?? null
     altAction: toggleModel?.hasMenu ? (() => root.openMenu()) : (toggleModel?.altAction ?? null)
 
+    function formattedNameWithShortcut(label, key) {
+        const text = String(label || "");
+        if (!key || key.length === 0)
+            return StringUtils.escapeHtml(text);
+        const idx = text.toLowerCase().indexOf(key.toLowerCase());
+        if (idx === -1)
+            return StringUtils.escapeHtml(text);
+        return StringUtils.escapeHtml(text.slice(0, idx))
+            + "<u>" + StringUtils.escapeHtml(text.slice(idx, idx + 1)) + "</u>"
+            + StringUtils.escapeHtml(text.slice(idx + 1));
+    }
+
     // Edit mode state
     property bool editMode: false
+    property bool showShortcutHints: false
 
     // Sizing shenanigans
     baseWidth: root.baseCellWidth * cellSize + cellSpacing * (cellSize - 1)
@@ -43,9 +57,11 @@ GroupButton {
     enableImplicitWidthAnimation: !editMode && root.mouseArea.containsMouse
     enableImplicitHeightAnimation: !editMode && root.mouseArea.containsMouse
     Behavior on baseWidth {
+        enabled: root.editMode
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
     Behavior on baseHeight {
+        enabled: root.editMode
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
     opacity: 0
@@ -200,7 +216,8 @@ GroupButton {
                     font.weight: 600
                     color: root.colText
                     elide: Text.ElideRight
-                    text: root.name
+                    text: root.showShortcutHints ? root.formattedNameWithShortcut(root.name, root.shortcutKey) : root.name
+                    textFormat: root.showShortcutHints ? Text.StyledText : Text.PlainText
                 }
 
                 StyledText {
@@ -219,6 +236,23 @@ GroupButton {
                 }
             }
         }
+    }
+
+    StyledText {
+        visible: root.showShortcutHints && !root.expandedSize && !root.editMode && root.shortcutKey.length > 0
+        anchors {
+            right: parent.right
+            bottom: parent.bottom
+            rightMargin: 10
+            bottomMargin: 5
+        }
+        font.pixelSize: 10
+        font.weight: Font.DemiBold
+        color: root.colText
+        opacity: 0.72
+        text: "<u>" + StringUtils.escapeHtml(root.shortcutKey.toUpperCase()) + "</u>"
+        textFormat: Text.StyledText
+        z: 5
     }
 
     MouseArea { // Blocking MouseArea for edit interactions

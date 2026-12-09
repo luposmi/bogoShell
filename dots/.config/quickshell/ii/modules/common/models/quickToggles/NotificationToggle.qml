@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 
 QuickToggleModel {
     name: Translation.tr("Notifications")
+    shortcutKey: "n"
     statusText: toggled ? Translation.tr("Show") : Translation.tr("Silent")
     toggled: !Notifications.silent
     icon: toggled ? "notifications_active" : "notifications_paused"
