@@ -91,9 +91,10 @@ Item { // Window
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }
 
-    property bool previewActive: true
+    property int activeSlot: 0
+    property bool swapping: false
     property string lastLayoutKey: ""
-    readonly property string layoutKey: windowData ? `${windowData.workspace?.id ?? -1}:${windowData.at?.[0] ?? 0},${windowData.at?.[1] ?? 0}:${windowData.size?.[0] ?? 0}x${windowData.size?.[1] ?? 0}` : ""
+    readonly property string layoutKey: windowData ? `${windowData.monitor ?? -1}:${windowData.workspace?.id ?? -1}:${windowData.size?.[0] ?? 0}x${windowData.size?.[1] ?? 0}` : ""
     onLayoutKeyChanged: {
         if (!layoutKey) return;
         if (lastLayoutKey === "") {
@@ -107,34 +108,120 @@ Item { // Window
         }
     }
 
-    // Wait for Hyprland's move/resize animation to settle, then destroy & recreate ScreencopyView
+    function startPreviewSwap() {
+        if (!GlobalStates.overviewOpen || !root.toplevel)
+            return;
+        if (root.swapping) {
+            // Cancel stale in-flight swap and re-arm on next tick
+            root.swapping = false;
+            swapFallbackTimer.stop();
+            Qt.callLater(() => {
+                if (root && GlobalStates.overviewOpen)
+                    root.startPreviewSwap();
+            });
+            return;
+        }
+        root.swapping = true;
+        swapFallbackTimer.restart();
+    }
+
+    function finishSwap() {
+        if (!root.swapping)
+            return;
+        swapFallbackTimer.stop();
+        root.activeSlot = 1 - root.activeSlot;
+        root.swapping = false;
+    }
+
+    Connections {
+        target: GlobalStates
+        function onOverviewOpenChanged() {
+            if (!GlobalStates.overviewOpen) {
+                previewResetDelayTimer.stop();
+                swapFallbackTimer.stop();
+                root.swapping = false;
+            }
+        }
+    }
+
+    // Wait for Hyprland's move/resize animation to settle, then warm up the standby ScreencopyView before swapping
     Timer {
         id: previewResetDelayTimer
         interval: 220
         repeat: false
-        onTriggered: {
-            root.previewActive = false;
-            previewRecreateTimer.restart();
-        }
+        onTriggered: root.startPreviewSwap()
     }
 
+    // Fallback in case a window is not producing frames (e.g. minimized/hidden)
     Timer {
-        id: previewRecreateTimer
-        interval: 40
+        id: swapFallbackTimer
+        interval: 300
         repeat: false
-        onTriggered: {
-            root.previewActive = true;
-        }
+        onTriggered: root.finishSwap()
     }
 
-    Loader {
-        id: previewLoader
+    Item {
+        id: previewContainer
         anchors.fill: parent
-        active: GlobalStates.overviewOpen && root.previewActive
-        sourceComponent: ScreencopyView {
+
+        Loader {
+            id: previewSlotA
             anchors.fill: parent
-            captureSource: root.toplevel
-            live: true
+            readonly property bool isActiveSlot: root.activeSlot === 0
+            z: isActiveSlot ? 1 : 0
+            opacity: isActiveSlot ? 1 : 0.001
+            active: GlobalStates.overviewOpen && (isActiveSlot || root.swapping)
+            onLoaded: {
+                if (!isActiveSlot && root.swapping && item?.hasContent) {
+                    Qt.callLater(() => {
+                        if (root && root.swapping && root.activeSlot === 1)
+                            root.finishSwap();
+                    });
+                }
+            }
+            sourceComponent: ScreencopyView {
+                anchors.fill: parent
+                captureSource: root.toplevel
+                live: true
+                onHasContentChanged: {
+                    if (hasContent && root.swapping && root.activeSlot === 1) {
+                        Qt.callLater(() => {
+                            if (root && root.swapping && root.activeSlot === 1)
+                                root.finishSwap();
+                        });
+                    }
+                }
+            }
+        }
+
+        Loader {
+            id: previewSlotB
+            anchors.fill: parent
+            readonly property bool isActiveSlot: root.activeSlot === 1
+            z: isActiveSlot ? 1 : 0
+            opacity: isActiveSlot ? 1 : 0.001
+            active: GlobalStates.overviewOpen && (isActiveSlot || root.swapping)
+            onLoaded: {
+                if (!isActiveSlot && root.swapping && item?.hasContent) {
+                    Qt.callLater(() => {
+                        if (root && root.swapping && root.activeSlot === 0)
+                            root.finishSwap();
+                    });
+                }
+            }
+            sourceComponent: ScreencopyView {
+                anchors.fill: parent
+                captureSource: root.toplevel
+                live: true
+                onHasContentChanged: {
+                    if (hasContent && root.swapping && root.activeSlot === 0) {
+                        Qt.callLater(() => {
+                            if (root && root.swapping && root.activeSlot === 0)
+                                root.finishSwap();
+                        });
+                    }
+                }
+            }
         }
     }
 
