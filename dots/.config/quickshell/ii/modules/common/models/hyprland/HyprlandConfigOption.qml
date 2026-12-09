@@ -11,7 +11,7 @@ NestableObject {
     required property string key
     property alias fetching: fetchProc.running
     property bool set
-    property var value
+    property var value: HyprlandConfig.cachedOptions[root.key]
 
     Component.onCompleted: fetch()
 
@@ -51,8 +51,9 @@ NestableObject {
                             continue;
                         else if (key == "set")
                             root.set = obj[key];
-                        else
-                            root.value = obj[key];
+                        else {
+                            HyprlandConfig.updateCache(root.key, obj[key]);
+                        }
                     }
                 } catch (e) {
                     console.log(`[HyprlandConfigOption] Failed to fetch option "${root.key}":\n  - Output: ${text.trim()}\n  - Error: ${e}`);

@@ -15,7 +15,7 @@ ProgressBar {
     property real valueBarHeight: 18
     property color highlightColor: Appearance?.colors.colOnSecondaryContainer ?? "#685496"
     property color trackColor: ColorUtils.transparentize(highlightColor, 0.5) ?? "#F1D3F9"
-    property alias radius: contentItem.radius
+    property alias radius: roundedBar.radius
     property string text
     default property Item textMask: Item {
         width: valueBarWidth
@@ -38,64 +38,64 @@ ProgressBar {
         implicitWidth: valueBarWidth
     }
 
-    contentItem: Rectangle {
+    contentItem: Item {
         id: contentItem
         anchors.fill: parent
-        radius: 9999
-        color: root.trackColor
-        visible: false
+        layer.enabled: width > 0 && height > 0
+        layer.smooth: true
+        layer.effect: OpacityMask {
+            invert: true
+            maskSource: root.textMask
+        }
 
         Rectangle {
-            id: progressFill
-            anchors {
-                top: parent.top
-                bottom: parent.bottom
-                left: parent.left
-                right: undefined
+            id: roundedBar
+            anchors.fill: parent
+            radius: 9999
+            color: root.trackColor
+            layer.enabled: width > 0 && height > 0
+            layer.smooth: true
+            layer.effect: OpacityMask {
+                maskSource: Rectangle {
+                    width: roundedBar.width
+                    height: roundedBar.height
+                    radius: roundedBar.radius
+                }
             }
-            width: parent.width * root.visualPosition
-            height: parent.height
 
-            states: State {
-                name: "vertical"
-                when: root.vertical
-                AnchorChanges {
-                    target: progressFill
-                    anchors {
-                        top: undefined
-                        bottom: parent.bottom
-                        left: parent.left
-                        right: parent.right
+            Rectangle {
+                id: progressFill
+                anchors {
+                    top: parent.top
+                    bottom: parent.bottom
+                    left: parent.left
+                    right: undefined
+                }
+                width: parent.width * root.visualPosition
+                height: parent.height
+
+                states: State {
+                    name: "vertical"
+                    when: root.vertical
+                    AnchorChanges {
+                        target: progressFill
+                        anchors {
+                            top: undefined
+                            bottom: parent.bottom
+                            left: parent.left
+                            right: parent.right
+                        }
+                    }
+                    PropertyChanges {
+                        target: progressFill
+                        width: parent.width
+                        height: parent.height * root.visualPosition
                     }
                 }
-                PropertyChanges {
-                    target: progressFill
-                    width: parent.width
-                    height: parent.height * root.visualPosition
-                }
+
+                radius: Appearance.rounding.unsharpen
+                color: root.highlightColor
             }
-
-            radius: Appearance.rounding.unsharpen
-            color: root.highlightColor
         }
-    }
-
-    OpacityMask {
-        id: roundingMask
-        visible: false
-        anchors.fill: parent
-        source: contentItem
-        maskSource: Rectangle {
-            width: contentItem.width
-            height: contentItem.height
-            radius: contentItem.radius
-        }
-    }
-
-    OpacityMask {
-        anchors.fill: parent
-        source: roundingMask
-        invert: true
-        maskSource: root.textMask
     }
 }
