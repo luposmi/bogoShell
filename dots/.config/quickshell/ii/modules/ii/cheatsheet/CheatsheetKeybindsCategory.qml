@@ -13,6 +13,8 @@ import Quickshell
 Column {
     id: root
     required property string categoryName
+    property string highlightedKeyId: ""
+    readonly property bool hasHighlight: highlightedKeyId.length > 0
     readonly property bool isCategorized: categoryName?.length > 0
     property int maxBindWidth: 0
     property real columnSpacing: 40
@@ -155,8 +157,38 @@ Column {
         return dedirectioned;
     }
 
+    function bindMatchesHighlight(bind, highlightId) {
+        if (!highlightId || highlightId.length === 0)
+            return false;
+        if (highlightId.indexOf("mod:") === 0) {
+            const modName = highlightId.slice(4);
+            const mods = root.modMaskToStringList(bind.modmask).map(m => m.toLowerCase());
+            return mods.indexOf(modName) !== -1;
+        }
+        const rawKey = String(bind.key || "").toLowerCase();
+        if (highlightId === "number")
+            return /^[0-9]$/.test(rawKey);
+        if (highlightId === "direction")
+            return /^(left|right|up|down)$/.test(rawKey);
+        return rawKey === highlightId;
+    }
+
+    function modMatchesHighlight(modText, highlightId) {
+        if (!highlightId || highlightId.indexOf("mod:") !== 0)
+            return false;
+        const targetMod = highlightId.slice(4);
+        const modNameMap = {
+            "ctrl": root.keySubstitutions["Ctrl"] || "Ctrl",
+            "super": root.keySubstitutions["Super"] || "Super",
+            "shift": root.keySubstitutions["Shift"] || "Shift",
+            "alt": root.keySubstitutions["Alt"] || "Alt"
+        };
+        const expected = modNameMap[targetMod];
+        return expected ? String(modText).indexOf(expected) !== -1 : false;
+    }
+
     Column {
-        spacing: 4
+        spacing: 2
         Repeater {
             id: repeater
             model: {
@@ -173,55 +205,97 @@ Column {
         }
     }
 
-    component BindLine: Row {
+    component BindLine: Item {
         id: bindLine
         required property var keyData
         property string categoryName: ""
+        readonly property bool highlighted: root.bindMatchesHighlight(keyData, root.highlightedKeyId)
+        readonly property bool isModHighlight: root.highlightedKeyId.indexOf("mod:") === 0
 
-        Row {
-            spacing: 16
-            Row {
-                id: modRow
-                Component.onCompleted: root.maxBindWidth = Math.max(root.maxBindWidth, implicitWidth)
-                width: root.maxBindWidth
-                spacing: 4
-                Repeater {
-                    model: {
-                        const modList = root.modMaskToStringList(bindLine.keyData.modmask).map(mod => root.keySubstitutions[mod] || mod)
-                        if (modList.length == 0) return []
-                        if (Config.options.cheatsheet.splitButtons) return modList;
-                        return [modList.join(" ")]
-                    }
-                    delegate: KeyboardKey {
-                        required property var modelData
-                        key: root.transformKey(modelData)
-                        pixelSize: Config.options.cheatsheet.fontSize.key
-                    }
-                }
-                StyledText {
-                    id: keybindPlus
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !keyBlacklist.includes(bindLine.keyData.key) && bindLine.keyData.modmask > 0
-                    text: "+"
-                }
-                KeyboardKey {
-                    id: keybindKey
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !keyBlacklist.includes(bindLine.keyData.key)
-                    key: root.transformKey(bindLine.keyData.key)
-                    pixelSize: Config.options.cheatsheet.fontSize.key
-                    color: Appearance.colors.colOnLayer0
-                }
+        implicitWidth: highlightPill.implicitWidth + Math.max(0, root.columnSpacing - 14)
+        implicitHeight: highlightPill.implicitHeight
+        opacity: (!root.hasHighlight || highlighted) ? 1.0 : 0.42
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 120
+                easing.type: Easing.OutCubic
             }
-            Item {
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: commentText.implicitWidth + root.columnSpacing
-                implicitHeight: commentText.implicitHeight
+        }
+
+        Rectangle {
+            id: highlightPill
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: lineRow.implicitWidth + 14
+            implicitHeight: lineRow.implicitHeight + 4
+            radius: Appearance.rounding.verysmall
+            color: bindLine.highlighted ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : "transparent"
+            border.width: bindLine.highlighted ? 1 : 0
+            border.color: bindLine.highlighted ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : "transparent"
+
+            Row {
+                id: lineRow
+                anchors {
+                    verticalCenter: parent.verticalCenter
+                    left: parent.left
+                    leftMargin: 6
+                }
+                spacing: 16
+                Row {
+                    id: modRow
+                    Component.onCompleted: root.maxBindWidth = Math.max(root.maxBindWidth, implicitWidth)
+                    width: root.maxBindWidth
+                    spacing: 4
+                    Repeater {
+                        model: {
+                            const modList = root.modMaskToStringList(bindLine.keyData.modmask).map(mod => root.keySubstitutions[mod] || mod)
+                            if (modList.length == 0) return []
+                            if (Config.options.cheatsheet.splitButtons) return modList;
+                            return [modList.join(" ")]
+                        }
+                        delegate: KeyboardKey {
+                            required property var modelData
+                            readonly property bool modDirectMatch: bindLine.highlighted && bindLine.isModHighlight && root.modMatchesHighlight(modelData, root.highlightedKeyId)
+                            key: root.transformKey(modelData)
+                            pixelSize: Config.options.cheatsheet.fontSize.key
+                            borderColor: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                            keyColor: modDirectMatch
+                                ? Appearance.colors.colPrimary
+                                : (bindLine.highlighted ? Appearance.colors.colPrimaryContainer : Appearance.m3colors.m3surfaceContainerLow)
+                            textColor: modDirectMatch
+                                ? Appearance.colors.colOnPrimary
+                                : (bindLine.highlighted ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer0)
+                        }
+                    }
+                    StyledText {
+                        id: keybindPlus
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !keyBlacklist.includes(bindLine.keyData.key) && bindLine.keyData.modmask > 0
+                        color: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                        text: "+"
+                    }
+                    KeyboardKey {
+                        id: keybindKey
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !keyBlacklist.includes(bindLine.keyData.key)
+                        readonly property bool keyDirectMatch: bindLine.highlighted && !bindLine.isModHighlight
+                        key: root.transformKey(bindLine.keyData.key)
+                        pixelSize: Config.options.cheatsheet.fontSize.key
+                        borderColor: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                        keyColor: keyDirectMatch
+                            ? Appearance.colors.colPrimary
+                            : (bindLine.highlighted ? Appearance.colors.colPrimaryContainer : Appearance.m3colors.m3surfaceContainerLow)
+                        textColor: keyDirectMatch
+                            ? Appearance.colors.colOnPrimary
+                            : (bindLine.highlighted ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer0)
+                    }
+                }
                 StyledText {
                     id: commentText
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.left: parent.left
                     font.pixelSize: Config.options.cheatsheet.fontSize.comment || Appearance.font.pixelSize.smaller
+                    color: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                     text: root.transformDescription(bindLine.keyData, bindLine.categoryName)
                 }
             }
