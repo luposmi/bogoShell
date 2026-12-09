@@ -222,10 +222,32 @@ ButtonMouseArea {
                 delegate: WorkspaceItem {
                     id: wsApp
                     property var biggestWindow: wsModel.biggestWindow[index]
-                    property var mainAppIconSource: Quickshell.iconPath(AppSearch.guessIcon(biggestWindow?.class), "image-missing")
+                    readonly property string currentWindowClass: biggestWindow ? (biggestWindow.class || biggestWindow.initialClass || "") : ""
+                    property string mainAppIconSource: ""
+                    property bool animateIconChange: false
                     property bool useMonochrome: Config.options.bar.workspaces.monochromeIcons
                     property real iconOpacity: !Config.options?.bar.workspaces.showAppIcons ? 0 : (wsApp.biggestWindow && !root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? 1 : wsApp.biggestWindow ? root.workspaceIconOpacityShrinked : 0
                     property real iconScale: ((!root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? root.workspaceIconSize : root.workspaceIconSizeShrinked) / root.workspaceIconSize
+
+                    function syncAppIcon() {
+                        if (!wsApp.biggestWindow) {
+                            // Keep the last valid icon texture while fading out instead of switching to "image-missing"
+                            wsApp.animateIconChange = false;
+                            return;
+                        }
+                        const nextSource = Quickshell.iconPath(AppSearch.guessIcon(wsApp.currentWindowClass), "image-missing");
+                        if (nextSource === wsApp.mainAppIconSource)
+                            return;
+                        const currentlyVisible = wsApp.useMonochrome
+                            ? ((colorizer.item?.opacity ?? 0) > 0.01)
+                            : (appIcon.opacity > 0.01);
+                        wsApp.animateIconChange = currentlyVisible && wsApp.mainAppIconSource !== "";
+                        wsApp.mainAppIconSource = nextSource;
+                    }
+
+                    onBiggestWindowChanged: syncAppIcon()
+                    onCurrentWindowClassChanged: syncAppIcon()
+                    Component.onCompleted: syncAppIcon()
 
                     AppIcon {
                         id: appIcon
@@ -237,7 +259,7 @@ ButtonMouseArea {
                             rightMargin: Math.round((parent.width - root.workspaceButtonWidth) / 2 + cornerMargin)
                         }
 
-                        animated: !wsApp.biggestWindow // Prevent the "image-missing" icon
+                        animated: wsApp.animateIconChange
                         opacity: wsApp.useMonochrome ? 1 : wsApp.iconOpacity
                         scale: wsApp.useMonochrome ? 1 : wsApp.iconScale
                         visible: !wsApp.useMonochrome && opacity > 0
