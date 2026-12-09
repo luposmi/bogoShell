@@ -21,7 +21,7 @@ ColumnLayout {
 
     signal requestDismiss()
 
-    spacing: 12
+    spacing: 8
 
     function normalizeForSearch(str) {
         return (str || "").replace(/\s+/g, "").toLowerCase();
@@ -207,14 +207,41 @@ ColumnLayout {
         Qt.callLater(() => root.syncSelectionToNodeId());
     }
 
+    StyledText {
+        Layout.fillWidth: true
+        Layout.leftMargin: 4
+        Layout.rightMargin: 4
+        visible: root.searchQuery.length > 0
+        text: Translation.tr("Filter:") + " " + root.searchQuery
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        font.pixelSize: Appearance.font.pixelSize.smaller
+        color: Appearance.colors.colPrimary
+    }
+
+    StyledText {
+        Layout.fillWidth: true
+        Layout.leftMargin: 4
+        text: Translation.tr("Applications")
+        font.pixelSize: Appearance.font.pixelSize.smaller
+        color: Appearance.colors.colSubtext
+    }
+
     // Top half: Per-app audio sliders
-    DialogSectionListView {
+    StyledListView {
         id: appList
+        Layout.fillWidth: true
         Layout.fillHeight: root.hasApps
-        Layout.preferredHeight: root.hasApps ? 200 : 88
-        Layout.minimumHeight: root.hasApps ? 110 : 80
-        topMargin: 8
-        bottomMargin: 4
+        Layout.preferredHeight: root.hasApps ? 185 : 44
+        Layout.minimumHeight: root.hasApps ? 96 : 40
+        Layout.leftMargin: 2
+        Layout.rightMargin: 2
+        topMargin: 2
+        bottomMargin: 2
+
+        clip: true
+        spacing: 6
+        animateAppearance: false
 
         model: ScriptModel {
             values: root.appPwNodes
@@ -227,31 +254,45 @@ ColumnLayout {
             required property var modelData
             node: modelData
         }
-        PagePlaceholder {
-            icon: "widgets"
-            title: Translation.tr("No applications")
-            shown: !root.hasApps
-            shape: MaterialShape.Shape.Cookie7Sided
+
+        Row {
+            anchors.centerIn: parent
+            visible: !root.hasApps
+            spacing: 6
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.isSink ? "volume_off" : "mic_none"
+                iconSize: 16
+                color: Appearance.colors.colSubtext
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Translation.tr("No active applications")
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtext
+            }
         }
     }
 
-    WindowDialogSeparator {
-        Layout.topMargin: -4
-        Layout.bottomMargin: -4
+    WindowDialogSeparator {}
+
+    StyledText {
+        Layout.fillWidth: true
+        Layout.leftMargin: 4
+        text: root.isSink ? Translation.tr("Output devices") : Translation.tr("Input devices")
+        font.pixelSize: Appearance.font.pixelSize.smaller
+        color: Appearance.colors.colSubtext
     }
 
-    // Bottom half: Bluetooth-like keyboard-searchable device selector
+    // Bottom half: Keyboard-searchable device selector
     StyledListView {
         id: deviceList
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.preferredHeight: 230
-        Layout.leftMargin: -Appearance.rounding.large
-        Layout.rightMargin: -Appearance.rounding.large
-        Layout.bottomMargin: -16
+        Layout.preferredHeight: 220
 
         clip: true
-        spacing: 0
+        spacing: 2
         animateAppearance: false
         currentIndex: 0
 
@@ -279,18 +320,5 @@ ColumnLayout {
                 right: parent?.right
             }
         }
-    }
-
-    component DialogSectionListView: StyledListView {
-        Layout.fillWidth: true
-        Layout.topMargin: -16
-        Layout.leftMargin: -Appearance.rounding.large
-        Layout.rightMargin: -Appearance.rounding.large
-        leftMargin: 20
-        rightMargin: 20
-
-        clip: true
-        spacing: 4
-        animateAppearance: false
     }
 }

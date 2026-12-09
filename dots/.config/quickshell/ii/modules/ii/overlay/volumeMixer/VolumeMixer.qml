@@ -65,7 +65,7 @@ StyledOverlayWidget {
     component PaddedVolumeDialogContent: Item {
         id: paddedVolumeDialogContent
         property alias isSink: volDialogContent.isSink
-        property real padding: 12
+        property real padding: 6
         implicitWidth: volDialogContent.implicitWidth + padding * 2
         implicitHeight: volDialogContent.implicitHeight + padding * 2
 

@@ -750,7 +750,7 @@ Scope {
                                 }
                                 return "Enter " + Translation.tr("Done") + " · Shift+S " + Translation.tr("Start/Stop")
                                     + " · Shift+T " + Translation.tr("New")
-                                    + " · " + Translation.tr("Type to filter") + " · Esc " + Translation.tr("Close");
+                                    + " · " + Translation.tr("Type to filter");
                             }
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Appearance.colors.colSubtext

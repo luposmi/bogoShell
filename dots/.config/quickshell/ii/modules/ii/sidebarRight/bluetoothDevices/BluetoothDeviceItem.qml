@@ -20,9 +20,13 @@ DialogListItem {
     readonly property bool isDisconnecting: pendingState === "disconnecting" || root.device?.state === BluetoothDeviceState.Disconnecting
     readonly property bool isTransitioning: isConnecting || isDisconnecting
 
-    colBackground: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : ColorUtils.transparentize(Appearance.colors.colLayer3)
-    colBackgroundHover: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.colors.colLayer3Hover
-    colRipple: Appearance.colors.colLayer3Active
+    buttonRadius: Appearance.rounding.small
+    horizontalPadding: 10
+    verticalPadding: 8
+
+    colBackground: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : "transparent"
+    colBackgroundHover: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.colors.colLayer1Hover
+    colRipple: Appearance.colors.colLayer1Active
 
     readonly property color fgColor: root.selected ? Appearance.colors.colOnLayer0 : Appearance.colors.colOnSurfaceVariant
     readonly property color subFgColor: root.isTransitioning ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
@@ -71,8 +75,8 @@ DialogListItem {
             left: parent.left
             top: parent.top
             bottom: parent.bottom
-            topMargin: 6
-            bottomMargin: 6
+            topMargin: 4
+            bottomMargin: 4
         }
         width: 3
         radius: 2

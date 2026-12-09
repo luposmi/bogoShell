@@ -1,5 +1,6 @@
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import qs.services.network
@@ -12,6 +13,12 @@ DialogListItem {
     enabled: !(Network.wifiConnectTarget === root.wifiNetwork && !wifiNetwork?.active)
 
     active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
+    buttonRadius: Appearance.rounding.small
+    horizontalPadding: 10
+    verticalPadding: 8
+    colBackground: root.wifiNetwork?.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : "transparent"
+    colBackgroundHover: root.wifiNetwork?.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.colors.colLayer1Hover
+    colRipple: Appearance.colors.colLayer1Active
     onClicked: {
         Network.connectToWifiNetwork(wifiNetwork);
     }

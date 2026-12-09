@@ -17,7 +17,29 @@ import Quickshell.Hyprland
 WindowDialog {
     id: root
     backgroundHeight: 600
+    contentMargins: 0
+    contentSpacing: 0
     focus: true
+
+    readonly property int connectedCount: {
+        const list = BluetoothStatus.friendlyDeviceList || [];
+        let count = 0;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i]?.connected)
+                count++;
+        }
+        return count;
+    }
+    readonly property string headerSubtitle: {
+        const total = (BluetoothStatus.friendlyDeviceList || []).length;
+        const parts = [];
+        if (root.connectedCount > 0)
+            parts.push(root.connectedCount + " " + Translation.tr("connected"));
+        parts.push(total + " " + (total === 1 ? Translation.tr("device") : Translation.tr("devices")));
+        if (Bluetooth.defaultAdapter?.discovering ?? false)
+            parts.push(Translation.tr("Scanning…"));
+        return parts.join(" · ");
+    }
 
     property string selectedAddress: ""
     // Space-stripped lowercase type-to-search query (no separate input field)
@@ -258,31 +280,104 @@ WindowDialog {
         }
     }
 
-    WindowDialogTitle {
-        text: Translation.tr("Bluetooth devices")
-    }
-    WindowDialogSeparator {
-        visible: !(Bluetooth.defaultAdapter?.discovering ?? false)
-    }
-    StyledIndeterminateProgressBar {
-        visible: Bluetooth.defaultAdapter?.discovering ?? false
+    // Dark chrome header matching ClockPopup
+    Rectangle {
         Layout.fillWidth: true
-        Layout.topMargin: -8
-        Layout.bottomMargin: -8
-        Layout.leftMargin: -Appearance.rounding.large
-        Layout.rightMargin: -Appearance.rounding.large
+        Layout.topMargin: 1
+        Layout.leftMargin: 1
+        Layout.rightMargin: 1
+        implicitHeight: headerRow.implicitHeight + 16
+        topLeftRadius: Math.max(0, root.dialogRadius - 1)
+        topRightRadius: Math.max(0, root.dialogRadius - 1)
+        bottomLeftRadius: 0
+        bottomRightRadius: 0
+        color: Appearance.colors.colMenuChromeOverlay
+
+        RowLayout {
+            id: headerRow
+            anchors {
+                fill: parent
+                leftMargin: 12
+                rightMargin: 8
+                topMargin: 8
+                bottomMargin: 8
+            }
+            spacing: 8
+
+            MaterialSymbol {
+                text: "bluetooth"
+                iconSize: 20
+                color: Appearance.colors.colPrimary
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                spacing: 1
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Translation.tr("Bluetooth devices")
+                    font.pixelSize: Appearance.font.pixelSize.large
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colOnLayer0
+                    elide: Text.ElideRight
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.headerSubtitle
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colSubtext
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        Rectangle {
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
+            height: 1
+            color: Appearance.colors.colOutlineVariant
+            visible: !(Bluetooth.defaultAdapter?.discovering ?? false)
+        }
+
+        StyledIndeterminateProgressBar {
+            visible: Bluetooth.defaultAdapter?.discovering ?? false
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
+        }
     }
+
+    StyledText {
+        Layout.fillWidth: true
+        Layout.leftMargin: 12
+        Layout.rightMargin: 12
+        Layout.topMargin: 6
+        visible: root.searchQuery.length > 0
+        text: Translation.tr("Filter:") + " " + root.searchQuery
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        font.pixelSize: Appearance.font.pixelSize.smaller
+        color: Appearance.colors.colPrimary
+    }
+
     StyledListView {
         id: deviceList
         Layout.fillHeight: true
         Layout.fillWidth: true
-        Layout.topMargin: -15
-        Layout.bottomMargin: -16
-        Layout.leftMargin: -Appearance.rounding.large
-        Layout.rightMargin: -Appearance.rounding.large
+        Layout.leftMargin: 8
+        Layout.rightMargin: 8
+        topMargin: 8
+        bottomMargin: 8
 
         clip: true
-        spacing: 0
+        spacing: 2
         animateAppearance: false
         currentIndex: 0
 
@@ -312,23 +407,45 @@ WindowDialog {
             }
         }
     }
-    WindowDialogSeparator {}
-    WindowDialogButtonRow {
-        DialogButton {
-            buttonText: Translation.tr("Details")
-            onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Config.options.apps.bluetooth}`]);
-                GlobalStates.sidebarRightOpen = false;
+
+    // Dark chrome footer matching ClockPopup
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.bottomMargin: 1
+        Layout.leftMargin: 1
+        Layout.rightMargin: 1
+        implicitHeight: footerHint.implicitHeight + 14
+        topLeftRadius: 0
+        topRightRadius: 0
+        bottomLeftRadius: Math.max(0, root.dialogRadius - 1)
+        bottomRightRadius: Math.max(0, root.dialogRadius - 1)
+        color: Appearance.colors.colMenuChromeOverlay
+
+        Rectangle {
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
             }
+            height: 1
+            color: Appearance.colors.colOutlineVariant
         }
 
-        Item {
-            Layout.fillWidth: true
-        }
-
-        DialogButton {
-            buttonText: Translation.tr("Done")
-            onClicked: root.dismiss()
+        StyledText {
+            id: footerHint
+            anchors {
+                left: parent.left
+                right: parent.right
+                verticalCenter: parent.verticalCenter
+                leftMargin: 12
+                rightMargin: 12
+            }
+            text: "Enter " + Translation.tr("Connect")
+                + " · Space " + Translation.tr("Actions")
+                + " · " + Translation.tr("Type to filter")
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+            wrapMode: Text.Wrap
         }
     }
 }

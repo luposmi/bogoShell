@@ -15,190 +15,225 @@ WindowDialog {
     id: root
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
-    backgroundHeight: 700
+    backgroundHeight: 640
+    contentMargins: 0
+    contentSpacing: 0
 
-    WindowDialogTitle {
-        text: Translation.tr("Eye protection")
-    }
-    
-    WindowDialogSectionHeader {
-        text: Translation.tr("Night Light")
-    }
-
-    WindowDialogSeparator {
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    Column {
-        id: nightLightColumn
-        Layout.topMargin: -16
+    // Dark chrome header matching ClockPopup
+    Rectangle {
         Layout.fillWidth: true
+        Layout.topMargin: 1
+        Layout.leftMargin: 1
+        Layout.rightMargin: 1
+        implicitHeight: headerRow.implicitHeight + 16
+        topLeftRadius: Math.max(0, root.dialogRadius - 1)
+        topRightRadius: Math.max(0, root.dialogRadius - 1)
+        bottomLeftRadius: 0
+        bottomRightRadius: 0
+        color: Appearance.colors.colMenuChromeOverlay
 
-        ConfigSwitch {
+        RowLayout {
+            id: headerRow
             anchors {
-                left: parent.left
-                right: parent.right
+                fill: parent
+                leftMargin: 12
+                rightMargin: 8
+                topMargin: 8
+                bottomMargin: 8
             }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "check"
-            text: Translation.tr("Enable now")
-            checked: Hyprsunset.temperatureActive
-            onCheckedChanged: {
-                Hyprsunset.toggleTemperature(checked)
+            spacing: 8
+
+            MaterialSymbol {
+                text: "nightlight"
+                iconSize: 20
+                color: Appearance.colors.colPrimary
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                text: Translation.tr("Eye protection")
+                font.pixelSize: Appearance.font.pixelSize.large
+                font.weight: Font.Bold
+                color: Appearance.colors.colOnLayer0
+                elide: Text.ElideRight
             }
         }
 
-        ConfigSwitch {
+        Rectangle {
             anchors {
                 left: parent.left
                 right: parent.right
+                bottom: parent.bottom
             }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "night_sight_auto"
-            text: Translation.tr("Automatic")
-            checked: Config.options.light.night.automatic
-            onCheckedChanged: {
-                Config.options.light.night.automatic = checked;
-            }
-        }
-
-        WindowDialogSlider {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: 4
-                rightMargin: 4
-            }
-            text: Translation.tr("Intensity")
-            from: 6500
-            to: 1200
-            stopIndicatorValues: [5000, to]
-            value: Config.options.light.night.colorTemperature
-            onMoved: Config.options.light.night.colorTemperature = value
-            tooltipContent: `${Math.round(value)}K`
+            height: 1
+            color: Appearance.colors.colOutlineVariant
         }
     }
 
-    WindowDialogSectionHeader {
-        text: Translation.tr("Anti-flashbang (experimental)")
-    }
-
-    WindowDialogSeparator {
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    Column {
-        id: antiFlashbangColumn
-        Layout.topMargin: -16
-        Layout.fillWidth: true
-
-        ConfigSwitch {
-            anchors {
-                left: parent.left
-                right: parent.right
-            }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "filter"
-            text: Translation.tr("Content adjustment")
-            checked: HyprlandAntiFlashbangShader.enabled
-            onCheckedChanged: {
-                if (checked) HyprlandAntiFlashbangShader.enable()
-                else HyprlandAntiFlashbangShader.disable()
-            }
-            StyledToolTip {
-                text: Translation.tr("<b>Dims screen content</b> as needed.<br><br>Pros: Immediately responsive<br>Cons: Expensive and can hurt color accuracy<br><br><i>Uses a Hyprland screen shader</i>")
-            }
-        }
-
-        ConfigSwitch {
-            anchors {
-                left: parent.left
-                right: parent.right
-            }
-            iconSize: Appearance.font.pixelSize.larger
-            buttonIcon: "light_mode"
-            text: Translation.tr("Brightness adjustment")
-            checked: Config.options.light.antiFlashbang.enable
-            onCheckedChanged: {
-                Config.options.light.antiFlashbang.enable = checked;
-            }
-            StyledToolTip {
-                text: Translation.tr("Adapts the <b>display (physical screen) brightness</b><br><br>Pros: Less expensive, retains colors<br>Cons: Not immediately responsive<br><br><i>Adjusts display brightness after each Hyprland IPC event</i>")
-            }
-        }
-    }
-
-    WindowDialogSectionHeader {
-        text: Translation.tr("Brightness")
-    }
-
-    WindowDialogSeparator {
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    Column {
-        id: brightnessColumn
-        Layout.topMargin: -16
-        Layout.fillWidth: true
-
-        WindowDialogSlider {
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: 4
-                rightMargin: 4
-            }
-            value: root.brightnessMonitor.brightness
-            onMoved: root.brightnessMonitor.setBrightness(value)
-        }
-    }
-
-    WindowDialogSectionHeader {
-        text: Translation.tr("Gamma")
-    }
-
-    WindowDialogSeparator {
-        Layout.topMargin: -22
-        Layout.leftMargin: 0
-        Layout.rightMargin: 0
-    }
-
-    Column {
-        id: gammaColumn
-        Layout.topMargin: -16
+    Flickable {
         Layout.fillWidth: true
         Layout.fillHeight: true
+        clip: true
+        contentWidth: width
+        contentHeight: settingsColumn.implicitHeight + 24
 
-        WindowDialogSlider {
+        ColumnLayout {
+            id: settingsColumn
             anchors {
                 left: parent.left
                 right: parent.right
-                leftMargin: 4
-                rightMargin: 4
+                top: parent.top
+                margins: 12
             }
-            from: Hyprsunset.gammaLowerLimit / 100
-            value: Hyprsunset.gamma / 100
-            onMoved: Hyprsunset.setGamma(value * 100)
-            tooltipContent: `${Math.round(value * 100)}%`
-        }
-    }
-    
-    WindowDialogButtonRow {
-        Layout.fillWidth: true
+            spacing: 10
 
-        Item {
-            Layout.fillWidth: true
-        }
+            WindowDialogSectionHeader {
+                text: Translation.tr("Night Light")
+            }
 
-        DialogButton {
-            buttonText: Translation.tr("Done")
-            onClicked: root.dismiss()
+            WindowDialogSeparator {}
+
+            Column {
+                id: nightLightColumn
+                Layout.fillWidth: true
+
+                ConfigSwitch {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                    }
+                    iconSize: Appearance.font.pixelSize.larger
+                    buttonIcon: "check"
+                    text: Translation.tr("Enable now")
+                    checked: Hyprsunset.temperatureActive
+                    onCheckedChanged: {
+                        Hyprsunset.toggleTemperature(checked)
+                    }
+                }
+
+                ConfigSwitch {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                    }
+                    iconSize: Appearance.font.pixelSize.larger
+                    buttonIcon: "night_sight_auto"
+                    text: Translation.tr("Automatic")
+                    checked: Config.options.light.night.automatic
+                    onCheckedChanged: {
+                        Config.options.light.night.automatic = checked;
+                    }
+                }
+
+                WindowDialogSlider {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        leftMargin: 4
+                        rightMargin: 4
+                    }
+                    text: Translation.tr("Intensity")
+                    from: 6500
+                    to: 1200
+                    stopIndicatorValues: [5000, to]
+                    value: Config.options.light.night.colorTemperature
+                    onMoved: Config.options.light.night.colorTemperature = value
+                    tooltipContent: `${Math.round(value)}K`
+                }
+            }
+
+            WindowDialogSectionHeader {
+                text: Translation.tr("Anti-flashbang (experimental)")
+            }
+
+            WindowDialogSeparator {}
+
+            Column {
+                id: antiFlashbangColumn
+                Layout.fillWidth: true
+
+                ConfigSwitch {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                    }
+                    iconSize: Appearance.font.pixelSize.larger
+                    buttonIcon: "filter"
+                    text: Translation.tr("Content adjustment")
+                    checked: HyprlandAntiFlashbangShader.enabled
+                    onCheckedChanged: {
+                        if (checked) HyprlandAntiFlashbangShader.enable()
+                        else HyprlandAntiFlashbangShader.disable()
+                    }
+                    StyledToolTip {
+                        text: Translation.tr("<b>Dims screen content</b> as needed.<br><br>Pros: Immediately responsive<br>Cons: Expensive and can hurt color accuracy<br><br><i>Uses a Hyprland screen shader</i>")
+                    }
+                }
+
+                ConfigSwitch {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                    }
+                    iconSize: Appearance.font.pixelSize.larger
+                    buttonIcon: "light_mode"
+                    text: Translation.tr("Brightness adjustment")
+                    checked: Config.options.light.antiFlashbang.enable
+                    onCheckedChanged: {
+                        Config.options.light.antiFlashbang.enable = checked;
+                    }
+                    StyledToolTip {
+                        text: Translation.tr("Adapts the <b>display (physical screen) brightness</b><br><br>Pros: Less expensive, retains colors<br>Cons: Not immediately responsive<br><br><i>Adjusts display brightness after each Hyprland IPC event</i>")
+                    }
+                }
+            }
+
+            WindowDialogSectionHeader {
+                text: Translation.tr("Brightness")
+            }
+
+            WindowDialogSeparator {}
+
+            Column {
+                id: brightnessColumn
+                Layout.fillWidth: true
+
+                WindowDialogSlider {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        leftMargin: 4
+                        rightMargin: 4
+                    }
+                    value: root.brightnessMonitor.brightness
+                    onMoved: root.brightnessMonitor.setBrightness(value)
+                }
+            }
+
+            WindowDialogSectionHeader {
+                text: Translation.tr("Gamma")
+            }
+
+            WindowDialogSeparator {}
+
+            Column {
+                id: gammaColumn
+                Layout.fillWidth: true
+
+                WindowDialogSlider {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        leftMargin: 4
+                        rightMargin: 4
+                    }
+                    from: Hyprsunset.gammaLowerLimit / 100
+                    value: Hyprsunset.gamma / 100
+                    onMoved: Hyprsunset.setGamma(value * 100)
+                    tooltipContent: `${Math.round(value * 100)}%`
+                }
+            }
         }
     }
 }

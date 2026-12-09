@@ -12,8 +12,11 @@ Rectangle {
     property bool animate: true
     default property alias contentData: contentColumn.data
     property real backgroundHeight: dialogBackground.implicitHeight
-    property real backgroundWidth: 350
-    property real backgroundAnimationMovementDistance: 60
+    property real backgroundWidth: root.width > 0 ? Math.max(340, Math.min(392, root.width - 24)) : 376
+    property real backgroundAnimationMovementDistance: 40
+    property real dialogRadius: Appearance.rounding.normal
+    property real contentMargins: 16
+    property real contentSpacing: 12
     
     signal dismiss()
     Keys.onPressed: (event) => {
@@ -23,7 +26,7 @@ Rectangle {
         }
     }
 
-    color: root.show ? ColorUtils.transparentize(Appearance.m3colors.m3scrim, 0.85) : ColorUtils.transparentize(Appearance.m3colors.m3scrim)
+    color: root.show ? ColorUtils.transparentize(Appearance.m3colors.m3scrim, 0.78) : ColorUtils.transparentize(Appearance.m3colors.m3scrim)
     Behavior on color {
         enabled: root.animate
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -47,15 +50,16 @@ Rectangle {
     Rectangle {
         id: dialogBackground
         anchors.horizontalCenter: parent.horizontalCenter
-        radius: Appearance.rounding.large
-        color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.05)
+        radius: root.dialogRadius
+        color: Appearance.colors.colMenuBackground
         border.width: 1
-        border.color: Appearance.colors.colOutlineVariant
+        border.color: Appearance.colors.colMenuBorder
+        clip: true
         
         property real targetY: root.height / 2 - root.backgroundHeight / 2
         y: root.show ? targetY : (targetY - root.backgroundAnimationMovementDistance)
         implicitWidth: root.backgroundWidth
-        implicitHeight: contentColumn.implicitHeight + dialogBackground.radius * 2
+        implicitHeight: contentColumn.implicitHeight + root.contentMargins * 2
         Behavior on implicitHeight {
             enabled: root.animate
             NumberAnimation {
@@ -84,9 +88,9 @@ Rectangle {
             id: contentColumn
             anchors {
                 fill: parent
-                margins: dialogBackground.radius
+                margins: root.contentMargins
             }
-            spacing: 16
+            spacing: root.contentSpacing
             opacity: root.show ? 1 : 0
             Behavior on opacity {
                 enabled: root.animate
