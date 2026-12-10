@@ -11,7 +11,6 @@ SLOT="0"
 KEYWORDS="~amd64 ~arm64 ~x86"
 
 RDEPEND="
-	media-sound/cava
 	media-sound/pavucontrol-qt
 	media-video/wireplumber
 	media-video/pipewire[sound-server]

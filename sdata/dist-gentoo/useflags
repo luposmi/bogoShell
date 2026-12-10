@@ -1,4 +1,3 @@
-media-sound/cava pipewire -pulseaudio
 media-video/pipewire sound-server
 dev-libs/libdbusmenu gtk3
 

@@ -14,7 +14,6 @@ repos = [
 # Audio
 [groups.audio]
 packages = [
-  "cava",
   "pavucontrol",
   "wireplumber",
   "libdbusmenu-gtk3-devel",

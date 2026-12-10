@@ -10,7 +10,6 @@ Tips:
 
 # Meta packages
 ## illogical-impulse-audio
-- `cava`
   - Used in Quickshell config.
 - `pavucontrol-qt`
   - Used in Hyprland and Quickshell config.
