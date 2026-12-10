@@ -20,10 +20,9 @@ LazyLoader {
         screen: root.hoverTarget?.QsWindow?.window?.screen ?? null
         color: "transparent"
 
-        anchors.left: !Config.options.bar.vertical || (Config.options.bar.vertical && !Config.options.bar.bottom)
-        anchors.right: Config.options.bar.vertical && Config.options.bar.bottom
-        anchors.top: Config.options.bar.vertical || (!Config.options.bar.vertical && !Config.options.bar.bottom)
-        anchors.bottom: !Config.options.bar.vertical && Config.options.bar.bottom
+        anchors.left: !Config.options.bar.bottom
+        anchors.right: Config.options.bar.bottom
+        anchors.top: true
 
         implicitWidth: popupBackground.implicitWidth + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin
         implicitHeight: popupBackground.implicitHeight + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin
@@ -35,20 +34,8 @@ LazyLoader {
         exclusionMode: ExclusionMode.Ignore
         exclusiveZone: 0
         margins {
-            left: {
-                if (!Config.options.bar.vertical) {
-                    const rawX = root.QsWindow?.mapFromItem(
-                        root.hoverTarget,
-                        (root.hoverTarget.width - popupWindow.implicitWidth) / 2, 0
-                    )?.x ?? 0;
-                    const screenW = popupWindow.screen?.width ?? 0;
-                    if (screenW <= 0) return Math.max(0, rawX);
-                    return Math.max(0, Math.min(rawX, Math.max(0, screenW - popupWindow.implicitWidth)));
-                }
-                return Appearance.sizes.verticalBarWidth
-            }
+            left: Appearance.sizes.verticalBarWidth
             top: {
-                if (!Config.options.bar.vertical) return Appearance.sizes.barHeight;
                 const rawY = root.QsWindow?.mapFromItem(
                     root.hoverTarget,
                     0, (root.hoverTarget.height - popupWindow.implicitHeight) / 2
@@ -58,7 +45,6 @@ LazyLoader {
                 return Math.max(0, Math.min(rawY, Math.max(0, screenH - popupWindow.implicitHeight)));
             }
             right: Appearance.sizes.verticalBarWidth
-            bottom: Appearance.sizes.barHeight
         }
         WlrLayershell.namespace: "quickshell:popup"
         WlrLayershell.layer: WlrLayer.Overlay

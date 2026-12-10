@@ -89,7 +89,6 @@ Item { // Bar content region
             Bar.BarGroup {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 0
-                vertical: true
                 padding: 4
 
                 VerticalClockWidget {
@@ -176,7 +175,6 @@ Item { // Bar content region
                         }
                     }
                     Bar.HyprlandXkbIndicator {
-                        vertical: true
                         Layout.alignment: Qt.AlignHCenter
                         Layout.bottomMargin: indicatorsColumnLayout.realSpacing
                         color: rightSidebarButton.colText
@@ -223,7 +221,6 @@ Item { // Bar content region
 
         Bar.Workspaces {
             id: workspacesWidget
-            vertical: true
             width: Appearance.sizes.verticalBarWidth
             MouseArea {
                 // Right-click to toggle overview
@@ -272,7 +269,6 @@ Item { // Bar content region
             Bar.BarGroup {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.bottomMargin: resourcesGroup.visible ? 0 : 4
-                vertical: true
                 padding: 8
 
                 VerticalMedia {
@@ -291,7 +287,6 @@ Item { // Bar content region
                 visible: ResourceUsage.memoryUsedPercentage > 0.75 || ResourceUsage.swapUsedPercentage > 0.75 || ResourceUsage.cpuUsage > 0.75
                 Layout.alignment: Qt.AlignHCenter
                 Layout.bottomMargin: 4
-                vertical: true
                 padding: 8
 
                 Resources {

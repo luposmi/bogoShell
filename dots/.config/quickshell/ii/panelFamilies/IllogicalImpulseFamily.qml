@@ -3,7 +3,6 @@ import Quickshell
 
 import qs.modules.common
 import qs.modules.ii.background
-import qs.modules.ii.bar
 import qs.modules.ii.cheatsheet
 import qs.modules.ii.clockPopup
 import qs.modules.ii.launcher
@@ -22,7 +21,6 @@ import qs.modules.ii.overlay
 import qs.modules.ii.verticalBar
 
 Scope {
-    PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
     PanelLoader { component: Background {} }
     PanelLoader { component: Cheatsheet {} }
     PanelLoader { component: ClockPopup {} }
@@ -39,5 +37,5 @@ Scope {
     PanelLoader { component: ScreenCorners {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarRight {} }
-    PanelLoader { extraCondition: Config.options.bar.vertical; component: VerticalBar {} }
+    PanelLoader { component: VerticalBar {} }
 }

@@ -20,25 +20,22 @@ ButtonMouseArea {
         monitor: root.monitor
     }
 
-    property bool vertical: Config.options.bar.vertical
     property bool superPressAndHeld: false // Relevant modifications at bottom of file
 
-    property real workspaceButtonWidth: vertical ? 30 : 26
-    property real activeWorkspaceMargin: vertical ? 0 : 2
-    property real activeWorkspaceSize: workspaceButtonWidth - activeWorkspaceMargin * 2
-    property real workspaceIconSize: vertical ? 24 : NumberUtils.roundToEven(workspaceButtonWidth * 0.69)
+    property real workspaceButtonWidth: 30
+    property real activeWorkspaceSize: workspaceButtonWidth
+    property real workspaceIconSize: 24
     property real workspaceIconSizeShrinked: NumberUtils.roundToEven(workspaceButtonWidth * 0.55)
     property real workspaceIconOpacityShrinked: 1
     property real workspaceIconMarginShrinked: -4
     property int workspaceIndexInGroup: (monitor?.activeWorkspace?.id - 1) % wsModel.shownCount
     property real specialTextSize: workspaceButtonWidth * 0.5
 
-    Layout.alignment: vertical ? Qt.AlignHCenter : Qt.AlignVCenter
-    Layout.fillWidth: vertical
-    Layout.fillHeight: !vertical
-    readonly property real barThickness: vertical ? Appearance.sizes.verticalBarWidth : Appearance.sizes.barHeight
-    implicitWidth: vertical ? barThickness : occupiedIndicators.implicitWidth
-    implicitHeight: vertical ? occupiedIndicators.implicitHeight : barThickness
+    Layout.alignment: Qt.AlignHCenter
+    Layout.fillWidth: true
+    readonly property real barThickness: Appearance.sizes.verticalBarWidth
+    implicitWidth: barThickness
+    implicitHeight: numbersGrid.implicitHeight
 
     property real specialBlur: (wsModel.specialWorkspaceActive && !containsMouse) ? 1 : 0
     Behavior on specialBlur {
@@ -48,10 +45,7 @@ ButtonMouseArea {
     // Interactions
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton
     hoverEnabled: true
-    property int hoverIndex: {
-        const position = root.vertical ? mouseY : mouseX;
-        return Math.floor(position / root.workspaceButtonWidth);
-    }
+    property int hoverIndex: Math.floor(mouseY / root.workspaceButtonWidth)
 
     function switchWorkspaceToHovered() {
         Hyprland.dispatch(`hl.dsp.focus({workspace = ${wsModel.getWorkspaceIdAt(hoverIndex)}})`);
@@ -91,82 +85,6 @@ ButtonMouseArea {
             blurMax: 32
         }
 
-        /////////////////// Occupied indicators ///////////////////
-        StyledRectangle {
-            id: occupiedIndicatorsBg
-            anchors.fill: parent
-            contentLayer: StyledRectangle.ContentLayer.Group
-            color: ColorUtils.transparentize(Appearance.m3colors.m3secondaryContainer, 0.4)
-            visible: false
-        }
-
-        WorkspaceLayout {
-            id: occupiedIndicators
-            anchors.centerIn: parent
-
-            layer.enabled: true
-            visible: false
-
-            Repeater {
-                model: wsModel.shownCount
-                delegate: Item {
-                    id: wsBg
-                    required property int index
-                    readonly property int wsId: wsModel.getWorkspaceIdAt(index)
-                    property bool currentOccupied: wsModel.occupied[index] && wsId != wsModel.fakeWorkspace
-                    property bool previousOccupied: index > 0 && wsModel.occupied[index - 1] && (wsId - 1) != wsModel.fakeWorkspace
-                    property bool nextOccupied: index < wsModel.shownCount - 1 && wsModel.occupied[index + 1] && (wsId + 1) != wsModel.fakeWorkspace
-                    implicitWidth: root.workspaceButtonWidth
-                    implicitHeight: root.workspaceButtonWidth
-
-                    // The idea: over-stretch to occupied sides, animate this for a smooth transition.
-                    //           masking already prevents weird overlaps
-                    Pill {
-                        property real undirectionalWidth: root.workspaceButtonWidth * wsBg.currentOccupied
-                        property real undirectionalLength: root.workspaceButtonWidth * (1 + 0.5 * wsBg.previousOccupied + 0.5 * wsBg.nextOccupied) * currentOccupied
-                        property real undirectionalOffset: (!wsBg.currentOccupied ? 0.5 : -0.5 * wsBg.previousOccupied) * root.workspaceButtonWidth
-                        anchors.verticalCenter: root.vertical ? undefined : parent.verticalCenter
-                        anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
-                        x: root.vertical ? 0 : undirectionalOffset
-                        y: root.vertical ? undirectionalOffset : 0
-                        implicitWidth: root.vertical ? undirectionalWidth : undirectionalLength
-                        implicitHeight: root.vertical ? undirectionalLength : undirectionalWidth
-
-                        Behavior on undirectionalWidth {
-                            animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
-                        }
-                        Behavior on undirectionalLength {
-                            animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
-                        }
-                        Behavior on undirectionalOffset {
-                            animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
-                        }
-                    }
-                }
-            }
-        }
-
-        MaskMultiEffect {
-            id: occupiedIndicatorsMultiEffect
-            z: 1
-            visible: !root.vertical
-            anchors.centerIn: parent
-            implicitWidth: occupiedIndicators.implicitWidth
-            implicitHeight: occupiedIndicators.implicitHeight
-            source: occupiedIndicatorsBg
-            maskSource: occupiedIndicators
-        }
-
-        /////////////////// Active indicator ///////////////////
-        TrailingIndicator {
-            id: activeIndicator
-            anchors.fill: parent
-            z: 2
-            visible: !root.vertical
-
-            index: root.workspaceIndexInGroup
-        }
-
         /////////////////// Hover ///////////////////
         TrailingIndicator {
             id: interactionIndicator
@@ -181,7 +99,7 @@ ButtonMouseArea {
                 press: root.containsPress
                 drag: true // Subtle translucent indicator on active workspace
                 contentColor: Appearance.colors.colPrimary
-                border.width: root.vertical ? 1 : 0
+                border.width: 1
                 border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
             }
         }
@@ -190,28 +108,12 @@ ButtonMouseArea {
         WorkspaceLayout {
             id: numbersGrid
             z: 4
-            layer.enabled: true // For the masking
 
             Repeater {
                 model: wsModel.shownCount
                 delegate: NumberWorkspaceItem {}
             }
         }
-        Colorizer {
-            z: 5
-            visible: !root.vertical
-            anchors.fill: numbersGrid
-            colorizationColor: Appearance.colors.colOnPrimary
-            sourceColor: Appearance.colors.colOnSecondaryContainer
-
-            source: activeIndicator
-            maskEnabled: true
-            maskSource: numbersGrid
-
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1
-        }
-
         /////////////////// App icons ///////////////////
         WorkspaceLayout {
             id: appsGrid
@@ -329,27 +231,18 @@ ButtonMouseArea {
 
         sourceComponent: Pill {
             anchors.centerIn: parent
-            property real undirectionalWidth: root.activeWorkspaceSize
-            property real undirectionalLength: {
-                const base = root.workspaceButtonWidth * Math.min(1.35, wsModel.shownCount); // Who tf only configures only 2 workspaces shown anyway?
-                if (root.vertical)
-                    return base;
-                return specialWsText.implicitWidth + undirectionalWidth;
-            }
             color: Appearance.colors.colPrimary
-
-            implicitWidth: root.vertical ? undirectionalWidth : undirectionalLength
-            implicitHeight: root.vertical ? undirectionalLength : undirectionalWidth
+            implicitWidth: root.activeWorkspaceSize
+            implicitHeight: root.workspaceButtonWidth * Math.min(1.35, wsModel.shownCount)
 
             StyledText {
-                id: specialWsText
                 anchors.centerIn: parent
-                text: (!root.vertical ? wsModel.specialWorkspaceName : "S")
+                text: "S"
                 color: Appearance.colors.colOnPrimary
                 font.pixelSize: root.specialTextSize
             }
 
-            Behavior on undirectionalLength {
+            Behavior on implicitHeight {
                 animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
             }
         }
@@ -383,22 +276,20 @@ ButtonMouseArea {
 
     component WorkspaceLayout: Box {
         anchors {
-            top: !root.vertical ? parent.top : undefined
-            bottom: !root.vertical ? parent.bottom : undefined
-            left: root.vertical ? parent.left : undefined
-            right: root.vertical ? parent.right : undefined
+            left: parent.left
+            right: parent.right
         }
 
         rowSpacing: 0
         columnSpacing: 0
-        vertical: root.vertical
+        vertical: true
     }
 
     component WorkspaceItem: Item {
         required property int index
         readonly property int wsId: wsModel.getWorkspaceIdAt(index)
-        implicitWidth: root.vertical ? root.barThickness : root.workspaceButtonWidth
-        implicitHeight: root.vertical ? root.workspaceButtonWidth : root.barThickness
+        implicitWidth: root.barThickness
+        implicitHeight: root.workspaceButtonWidth
     }
 
     component NumberWorkspaceItem: WorkspaceItem {
@@ -455,12 +346,9 @@ ButtonMouseArea {
         StyledRectangle {
             id: indicatorRect
 
-            anchors {
-                verticalCenter: root.vertical ? undefined : parent.verticalCenter
-                horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
-            }
+            anchors.horizontalCenter: parent.horizontalCenter
 
-            property real indicatorPosition: Math.min(idxPair.idx1, idxPair.idx2) * root.workspaceButtonWidth + root.activeWorkspaceMargin
+            property real indicatorPosition: Math.min(idxPair.idx1, idxPair.idx2) * root.workspaceButtonWidth
             property real indicatorLength: Math.abs(idxPair.idx1 - idxPair.idx2) * root.workspaceButtonWidth + root.activeWorkspaceSize
             property real indicatorThickness: root.activeWorkspaceSize
 
@@ -468,10 +356,9 @@ ButtonMouseArea {
             radius: indicatorThickness / 2
             color: Appearance.colors.colPrimary
 
-            x: root.vertical ? null : indicatorPosition
-            y: root.vertical ? indicatorPosition : null
-            implicitWidth: root.vertical ? indicatorThickness : indicatorLength
-            implicitHeight: root.vertical ? indicatorLength : indicatorThickness
+            y: indicatorPosition
+            implicitWidth: indicatorThickness
+            implicitHeight: indicatorLength
         }
     }
 }
