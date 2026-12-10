@@ -82,23 +82,6 @@ Scope {
         }
     }
 
-    IpcHandler {
-        target: "search"
-
-        function toggle(): void {
-            GlobalStates.searchOpen = !GlobalStates.searchOpen;
-        }
-        function workspacesToggle(): void {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
-        }
-        function close(): void {
-            GlobalStates.overviewOpen = false;
-        }
-        function open(): void {
-            GlobalStates.overviewOpen = true;
-        }
-    }
-
     GlobalShortcut {
         name: "overviewWorkspacesClose"
         description: "Closes overview on press"
