@@ -3,9 +3,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import Qt.labs.synchronizer
 import Quickshell.Io
 import Quickshell
 import Quickshell.Wayland
@@ -15,16 +13,6 @@ Scope { // Scope
     id: root
     property bool open: false
     property bool initialized: false
-    property var tabButtonList: [
-        {
-            "icon": "keyboard",
-            "name": Translation.tr("Keybinds")
-        },
-        {
-            "icon": "experiment",
-            "name": Translation.tr("Elements")
-        },
-    ]
 
     function setOpen(nextOpen) {
         if (nextOpen)
@@ -153,27 +141,6 @@ Scope { // Scope
                         event.accepted = true;
                         return;
                     }
-                    if (event.modifiers === Qt.ControlModifier) {
-                        if (event.key === Qt.Key_PageDown) {
-                            tabBar.incrementCurrentIndex();
-                            event.accepted = true;
-                            return;
-                        } else if (event.key === Qt.Key_PageUp) {
-                            tabBar.decrementCurrentIndex();
-                            event.accepted = true;
-                            return;
-                        } else if (event.key === Qt.Key_Tab) {
-                            tabBar.setCurrentIndex((tabBar.currentIndex + 1) % root.tabButtonList.length);
-                            event.accepted = true;
-                            return;
-                        } else if (event.key === Qt.Key_Backtab) {
-                            tabBar.setCurrentIndex((tabBar.currentIndex - 1 + root.tabButtonList.length) % root.tabButtonList.length);
-                            event.accepted = true;
-                            return;
-                        }
-                    }
-                    if (tabBar.currentIndex !== 0)
-                        return;
                     if (event.key === Qt.Key_Backspace) {
                         cheatsheetRoot.highlightedKeyId = "";
                         cheatsheetRoot.highlightedKeyLabel = "";
@@ -193,149 +160,98 @@ Scope { // Scope
                     }
                 }
 
-                // Active key-highlight badge / hint (top-left)
-                Rectangle {
-                    visible: tabBar.currentIndex === 0
-                    anchors {
-                        top: parent.top
-                        left: parent.left
-                        topMargin: 20
-                        leftMargin: 20
-                    }
-                    implicitHeight: 36
-                    implicitWidth: highlightBadgeRow.implicitWidth + 20
-                    radius: Appearance.rounding.full
-                    color: cheatsheetRoot.highlightedKeyId.length > 0
-                        ? Appearance.colors.colMenuChromeOverlay
-                        : "transparent"
-                    border.width: cheatsheetRoot.highlightedKeyId.length > 0 ? 1 : 0
-                    border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
-
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: cheatsheetRoot.highlightedKeyId.length > 0
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            cheatsheetRoot.highlightedKeyId = "";
-                            cheatsheetRoot.highlightedKeyLabel = "";
-                            cheatsheetBackground.forceActiveFocus();
-                        }
-                    }
-
-                    RowLayout {
-                        id: highlightBadgeRow
-                        anchors.centerIn: parent
-                        spacing: 8
-
-                        StyledText {
-                            visible: cheatsheetRoot.highlightedKeyId.length === 0
-                            text: Translation.tr("Press any key to highlight")
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                        }
-
-                        KeyboardKey {
-                            visible: cheatsheetRoot.highlightedKeyId.length > 0
-                            key: cheatsheetRoot.highlightedKeyLabel
-                            pixelSize: Appearance.font.pixelSize.smaller
-                            borderColor: Appearance.colors.colPrimary
-                            keyColor: Appearance.colors.colPrimary
-                            textColor: Appearance.colors.colOnPrimary
-                        }
-
-                        StyledText {
-                            visible: cheatsheetRoot.highlightedKeyId.length > 0
-                            text: Translation.tr("Highlighting shortcuts")
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colPrimary
-                        }
-
-                        MaterialSymbol {
-                            visible: cheatsheetRoot.highlightedKeyId.length > 0
-                            text: "close"
-                            iconSize: 16
-                            color: Appearance.colors.colSubtext
-                        }
-                    }
-                }
-
-                RippleButton { // Close button
-                    id: closeButton
-                    focusPolicy: Qt.NoFocus
-                    implicitWidth: 40
-                    implicitHeight: 40
-                    buttonRadius: Appearance.rounding.full
-                    anchors {
-                        top: parent.top
-                        right: parent.right
-                        topMargin: 20
-                        rightMargin: 20
-                    }
-
-                    onClicked: {
-                        cheatsheetRoot.hide();
-                    }
-
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: Appearance.font.pixelSize.title
-                        text: "close"
-                    }
-                }
-
-                ColumnLayout { // Real content
+                ColumnLayout {
                     id: cheatsheetColumnLayout
                     anchors.centerIn: parent
                     spacing: 10
 
-                    Toolbar {
-                        Layout.alignment: Qt.AlignHCenter
-                        enableShadow: false
-                        ToolbarTabBar {
-                            id: tabBar
-                            tabButtonList: root.tabButtonList
+                    RowLayout {
+                        Layout.fillWidth: true
 
-                            Synchronizer on currentIndex {
-                                property alias source: swipeView.currentIndex
+                        // Active key-highlight badge / hint (top-left)
+                        Rectangle {
+                            implicitHeight: 36
+                            implicitWidth: highlightBadgeRow.implicitWidth + 20
+                            radius: Appearance.rounding.full
+                            color: cheatsheetRoot.highlightedKeyId.length > 0
+                                ? Appearance.colors.colMenuChromeOverlay
+                                : "transparent"
+                            border.width: cheatsheetRoot.highlightedKeyId.length > 0 ? 1 : 0
+                            border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: cheatsheetRoot.highlightedKeyId.length > 0
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: {
+                                    cheatsheetRoot.highlightedKeyId = "";
+                                    cheatsheetRoot.highlightedKeyLabel = "";
+                                    cheatsheetBackground.forceActiveFocus();
+                                }
+                            }
+
+                            RowLayout {
+                                id: highlightBadgeRow
+                                anchors.centerIn: parent
+                                spacing: 8
+
+                                StyledText {
+                                    visible: cheatsheetRoot.highlightedKeyId.length === 0
+                                    text: Translation.tr("Press any key to highlight")
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: Appearance.colors.colSubtext
+                                }
+
+                                KeyboardKey {
+                                    visible: cheatsheetRoot.highlightedKeyId.length > 0
+                                    key: cheatsheetRoot.highlightedKeyLabel
+                                    pixelSize: Appearance.font.pixelSize.smaller
+                                    borderColor: Appearance.colors.colPrimary
+                                    keyColor: Appearance.colors.colPrimary
+                                    textColor: Appearance.colors.colOnPrimary
+                                }
+
+                                StyledText {
+                                    visible: cheatsheetRoot.highlightedKeyId.length > 0
+                                    text: Translation.tr("Highlighting shortcuts")
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: Appearance.colors.colPrimary
+                                }
+
+                                MaterialSymbol {
+                                    visible: cheatsheetRoot.highlightedKeyId.length > 0
+                                    text: "close"
+                                    iconSize: 16
+                                    color: Appearance.colors.colSubtext
+                                }
+                            }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        RippleButton { // Close button
+                            focusPolicy: Qt.NoFocus
+                            implicitWidth: 40
+                            implicitHeight: 40
+                            buttonRadius: Appearance.rounding.full
+
+                            onClicked: {
+                                cheatsheetRoot.hide();
+                            }
+
+                            contentItem: MaterialSymbol {
+                                anchors.centerIn: parent
+                                horizontalAlignment: Text.AlignHCenter
+                                font.pixelSize: Appearance.font.pixelSize.title
+                                text: "close"
                             }
                         }
                     }
 
-                    SwipeView { // Content pages
-                        id: swipeView
-                        Layout.topMargin: 5
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 10
-                        currentIndex: Persistent.states.cheatsheet.tabIndex
-                        onCurrentIndexChanged: {
-                            Persistent.states.cheatsheet.tabIndex = currentIndex;
-                            if (currentIndex !== 0) {
-                                cheatsheetRoot.highlightedKeyId = "";
-                                cheatsheetRoot.highlightedKeyLabel = "";
-                            }
-                            Qt.callLater(() => cheatsheetBackground.forceActiveFocus());
-                        }
-
-                        implicitWidth: Math.max.apply(null, contentChildren.map(child => child.implicitWidth || 0))
-                        implicitHeight: Math.max.apply(null, contentChildren.map(child => child.implicitHeight || 0))
-
-                        clip: true
-
-                        CheatsheetKeybinds {
-                            highlightedKeyId: cheatsheetRoot.highlightedKeyId
-                        }
-                        Loader {
-                            id: periodicTableLoader
-                            property bool loadedOnce: false
-                            active: loadedOnce || swipeView.currentIndex === 1
-                            onActiveChanged: {
-                                if (active)
-                                    loadedOnce = true;
-                            }
-                            sourceComponent: CheatsheetPeriodicTable {}
-                        }
+                    CheatsheetKeybinds {
+                        highlightedKeyId: cheatsheetRoot.highlightedKeyId
                     }
                 }
             }
