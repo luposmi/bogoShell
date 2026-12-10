@@ -20,7 +20,7 @@ def main():
         raise SystemExit("This UI check requires an active Wayland desktop.")
     with tempfile.TemporaryDirectory(prefix="clock-popup-ui-") as temporary:
         work = Path(temporary)
-        source = ROOT / "dots/.config/quickshell/ii"
+        source = ROOT
         for name in ("modules", "services", "GlobalStates.qml"):
             (work / name).symlink_to(source / name)
         shutil.copy(Path(__file__).with_name("taskwarrior-popup.qml"), work / "shell.qml")

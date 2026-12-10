@@ -14,7 +14,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICE = ROOT / "dots/.config/quickshell/ii/services/Taskwarrior.qml"
+SERVICE = ROOT / "services/Taskwarrior.qml"
 FIXTURE = r'''#!/usr/bin/python3
 import json, os, pathlib, sys, time
 root = pathlib.Path(os.environ["TEST_TASK_DIR"])

@@ -11,10 +11,6 @@ from pathlib import Path
 
 SCRIPT_PATH = (
     Path(__file__).resolve().parent.parent
-    / "dots"
-    / ".config"
-    / "quickshell"
-    / "ii"
     / "scripts"
     / "calendar"
     / "sync_calendars.py"

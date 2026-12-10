@@ -1,0 +1,5 @@
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.qmlformat.ini export-ignore
+/contrib export-ignore
+/tests export-ignore
