@@ -13,7 +13,6 @@ Singleton {
     property bool crosshairOpen: false
     property bool clockPopupOpen: false
     property var clockPopupScreen: null
-    property bool sidebarLeftOpen: false
     property bool sidebarRightOpen: false
     property bool mediaControlsOpen: false
     property bool osdBrightnessOpen: false
