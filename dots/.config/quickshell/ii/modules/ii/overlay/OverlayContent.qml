@@ -54,9 +54,9 @@ Item {
 
         Repeater {
             model: ScriptModel {
-                values: Persistent.states.overlay.open.map(identifier => {
-                    return OverlayContext.availableWidgets.find(w => w.identifier === identifier);
-                })
+                values: Persistent.states.overlay.open
+                    .map(identifier => OverlayContext.availableWidgets.find(widget => widget.identifier === identifier))
+                    .filter(widget => widget !== undefined)
                 objectProp: "identifier"
             }
             delegate: OverlayWidgetDelegateChooser {
