@@ -8,8 +8,17 @@ import Quickshell.Bluetooth
 
 import qs.modules.ii.sidebarRight.quickToggles.androidStyle
 
-AbstractQuickPanel {
+Rectangle {
     id: root
+    radius: Appearance.rounding.normal
+    color: Appearance.colors.colLayer1
+
+    signal openAudioOutputDialog()
+    signal openAudioInputDialog()
+    signal openBluetoothDialog()
+    signal openNightLightDialog()
+    signal openWifiDialog()
+
     property bool editMode: false
     property bool extended: false
     property bool showShortcutHints: false

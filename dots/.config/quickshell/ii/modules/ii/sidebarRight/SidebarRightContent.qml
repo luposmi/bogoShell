@@ -11,7 +11,6 @@ import Quickshell.Bluetooth
 import Quickshell.Hyprland
 
 import qs.modules.ii.sidebarRight.quickToggles
-import qs.modules.ii.sidebarRight.quickToggles.classicStyle
 
 import qs.modules.ii.sidebarRight.bluetoothDevices
 import qs.modules.ii.sidebarRight.nightLight
@@ -193,9 +192,7 @@ Item {
             Notifications.discardAllNotifications();
             return true;
         }
-        if (androidQuickPanelLoader.item && androidQuickPanelLoader.item.triggerShortcut(letter, shifted))
-            return true;
-        return false;
+        return androidQuickPanel.triggerShortcut(letter, shifted);
     }
 
     Connections {
@@ -266,18 +263,40 @@ Item {
                 sourceComponent: QuickSliders {}
             }
 
-            LoaderedQuickPanelImplementation {
-                styleName: "classic"
-                sourceComponent: ClassicQuickPanel {}
-            }
+            AndroidQuickPanel {
+                id: androidQuickPanel
+                readonly property bool capWidth: root.weekViewOpen && root.weekViewColumns >= 7
+                Layout.alignment: capWidth ? (Qt.AlignTop | Qt.AlignLeft) : Qt.AlignHCenter
+                Layout.fillWidth: !capWidth
+                Layout.preferredWidth: capWidth ? root.fiveDayInnerWidth : -1
 
-            LoaderedQuickPanelImplementation {
-                id: androidQuickPanelLoader
-                styleName: "android"
-                sourceComponent: AndroidQuickPanel {
-                    editMode: root.editMode
-                    extended: root.weekViewOpen
-                    showShortcutHints: root.outerShortcutHintsVisible
+                editMode: root.editMode
+                extended: root.weekViewOpen
+                showShortcutHints: root.outerShortcutHintsVisible
+
+                onOpenAudioOutputDialog: {
+                    root.closeSidebarOnDialogDismiss = false;
+                    root.showAudioOutputDialog = true;
+                }
+
+                onOpenAudioInputDialog: {
+                    root.closeSidebarOnDialogDismiss = false;
+                    root.showAudioInputDialog = true;
+                }
+
+                onOpenBluetoothDialog: {
+                    root.closeSidebarOnDialogDismiss = false;
+                    root.showBluetoothDialog = true;
+                }
+
+                onOpenNightLightDialog: {
+                    root.closeSidebarOnDialogDismiss = false;
+                    root.showNightLightDialog = true;
+                }
+
+                onOpenWifiDialog: {
+                    root.closeSidebarOnDialogDismiss = false;
+                    root.showWifiDialog = true;
                 }
             }
 
@@ -413,40 +432,6 @@ Item {
         }
     }
 
-    component LoaderedQuickPanelImplementation: Loader {
-        id: quickPanelImplLoader
-        required property string styleName
-        readonly property bool capWidth: root.weekViewOpen && root.weekViewColumns >= 7
-        Layout.alignment: capWidth ? (Qt.AlignTop | Qt.AlignLeft) : (item?.Layout.alignment ?? Qt.AlignHCenter)
-        Layout.fillWidth: capWidth ? false : true
-        Layout.preferredWidth: capWidth ? root.fiveDayInnerWidth : -1
-        visible: active
-        active: Config.options.sidebar.quickToggles.style === styleName
-        Connections {
-            target: quickPanelImplLoader.item
-            function onOpenAudioOutputDialog() {
-                root.closeSidebarOnDialogDismiss = false;
-                root.showAudioOutputDialog = true;
-            }
-            function onOpenAudioInputDialog() {
-                root.closeSidebarOnDialogDismiss = false;
-                root.showAudioInputDialog = true;
-            }
-            function onOpenBluetoothDialog() {
-                root.closeSidebarOnDialogDismiss = false;
-                root.showBluetoothDialog = true;
-            }
-            function onOpenNightLightDialog() {
-                root.closeSidebarOnDialogDismiss = false;
-                root.showNightLightDialog = true;
-            }
-            function onOpenWifiDialog() {
-                root.closeSidebarOnDialogDismiss = false;
-                root.showWifiDialog = true;
-            }
-        }
-    }
-
     component SystemButtonRow: Item {
         implicitHeight: Math.max(uptimeContainer.implicitHeight, systemButtonsRow.implicitHeight)
 
@@ -495,7 +480,7 @@ Item {
             color: Appearance.colors.colMenuChromeOverlay
             padding: 4
 
-            QuickToggleButton {
+            SidebarActionButton {
                 toggled: root.showShortcutHints
                 buttonIcon: "question_mark"
                 onClicked: root.showShortcutHints = !root.showShortcutHints
@@ -503,16 +488,15 @@ Item {
                     text: Translation.tr("Toggle keyboard shortcut hints (?)")
                 }
             }
-            QuickToggleButton {
+            SidebarActionButton {
                 toggled: root.editMode
-                visible: Config.options.sidebar.quickToggles.style === "android"
                 buttonIcon: "edit"
                 onClicked: root.editMode = !root.editMode
                 StyledToolTip {
                     text: Translation.tr("Edit quick toggles") + (root.editMode ? Translation.tr("\nLMB to enable/disable\nRMB to toggle size\nScroll to swap position") : "")
                 }
             }
-            QuickToggleButton {
+            SidebarActionButton {
                 toggled: false
                 buttonIcon: "power_settings_new"
                 onClicked: {
