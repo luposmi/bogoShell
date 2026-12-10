@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 COLOR_FILE_PATH="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/user/generated/color.txt"
+[[ -s "$COLOR_FILE_PATH" ]] || exit 0
 
 # Define an array of possible VSCode settings file paths for various forks
 settings_paths=(

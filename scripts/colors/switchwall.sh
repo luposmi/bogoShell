@@ -11,8 +11,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
 MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
 terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
+source "$SCRIPT_DIR/../python-runtime.sh"
 
 handle_kde_material_you_colors() {
+    local wrapper="$MATUGEN_DIR/templates/kde/kde-material-you-colors-wrapper.sh"
+    [[ -x "$wrapper" && -s "$STATE_DIR/user/generated/color.txt" ]] || return 0
+
     # Check if Qt app theming is enabled in config
     if [ -f "$SHELL_CONFIG_FILE" ]; then
         enable_qt_apps=$(jq -r '.appearance.wallpaperTheming.enableQtApps' "$SHELL_CONFIG_FILE")
@@ -31,7 +35,7 @@ handle_kde_material_you_colors() {
             kde_scheme_variant="scheme-tonal-spot" # default
             ;;
     esac
-    "$XDG_CONFIG_HOME"/matugen/templates/kde/kde-material-you-colors-wrapper.sh --scheme-variant "$kde_scheme_variant"
+    "$wrapper" --scheme-variant "$kde_scheme_variant"
 }
 
 pre_process() {
@@ -291,12 +295,20 @@ switch() {
         [[ "$term_fg_boost" != "null" && -n "$term_fg_boost" ]] && generate_colors_material_args+=(--term_fg_boost "$term_fg_boost")
     fi
 
-    matugen "${matugen_args[@]}"
-    source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
-    python3 "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
-        > "$STATE_DIR"/user/generated/material_colors.scss
-    deactivate
-    "$SCRIPT_DIR"/applycolor.sh
+    matugen "${matugen_args[@]}" || return $?
+
+    if "$quickshell_python" -c 'import PIL, materialyoucolor' 2>/dev/null; then
+        local palette_file="$STATE_DIR/user/generated/material_colors.scss"
+        local pending_palette
+        mkdir -p -- "${palette_file%/*}" || return 1
+        pending_palette="$(mktemp "$palette_file.XXXXXX")" || return 1
+        if "$quickshell_python" "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" > "$pending_palette"; then
+            mv -- "$pending_palette" "$palette_file"
+            "$SCRIPT_DIR/applycolor.sh"
+        else
+            rm -f -- "$pending_palette"
+        fi
+    fi
 
     # Pass screen width, height, and wallpaper path to post_process
     max_width_desired="$(hyprctl monitors -j | jq '([.[].width] | min)' | xargs)"
@@ -325,9 +337,7 @@ main() {
 
     detect_scheme_type_from_image() {
         local img="$1"
-        source "$(eval echo $ILLOGICAL_IMPULSE_VIRTUAL_ENV)/bin/activate"
-        "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
-        deactivate
+        "$quickshell_python" "$SCRIPT_DIR/scheme_for_image.py" "$img" 2>/dev/null | tr -d '\n'
     }
 
     while [[ $# -gt 0 ]]; do

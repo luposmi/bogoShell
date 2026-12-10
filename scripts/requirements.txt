@@ -1,4 +1,6 @@
-# Python 3.12 dependencies for the wallpaper palette and image-analysis helpers.
+# Python 3.12 dependencies for the optional wallpaper palette and image analysis.
+# Install into ${XDG_STATE_HOME:-~/.local/state}/quickshell/.venv or set
+# ILLOGICAL_IMPULSE_VIRTUAL_ENV to the environment you want to use.
 materialyoucolor==2.0.10
 numpy==2.2.2
 opencv-contrib-python==4.12.0.88
