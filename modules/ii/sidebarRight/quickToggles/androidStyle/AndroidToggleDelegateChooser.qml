@@ -23,23 +23,6 @@ DelegateChooser {
 
     role: "type"
 
-    DelegateChoice { roleValue: "antiFlashbang"; AndroidAntiFlashbangToggle {
-        required property int index
-        required property var modelData
-        buttonIndex: root.startingIndex + index
-        buttonData: modelData
-        editMode: root.editMode
-        showShortcutHints: root.showShortcutHints
-        expandedSize: modelData.size > 1
-        baseCellWidth: root.baseCellWidth
-        baseCellHeight: root.baseCellHeight
-        cellSpacing: root.spacing
-        cellSize: modelData.size
-        onOpenMenu: {
-            root.openNightLightDialog()
-        }
-    } }
-
     DelegateChoice { roleValue: "audio"; AndroidAudioToggle {
         required property int index
         required property var modelData
@@ -116,20 +99,6 @@ DelegateChooser {
         cellSize: modelData.size
     } }
 
-    DelegateChoice { roleValue: "easyEffects"; AndroidEasyEffectsToggle {
-        required property int index
-        required property var modelData
-        buttonIndex: root.startingIndex + index
-        buttonData: modelData
-        editMode: root.editMode
-        showShortcutHints: root.showShortcutHints
-        expandedSize: modelData.size > 1
-        baseCellWidth: root.baseCellWidth
-        baseCellHeight: root.baseCellHeight
-        cellSpacing: root.spacing
-        cellSize: modelData.size
-    } }
-
     DelegateChoice { roleValue: "gameMode"; AndroidGameModeToggle {
         required property int index
         required property var modelData
@@ -173,20 +142,6 @@ DelegateChooser {
         onOpenMenu: {
             root.openAudioInputDialog()
         }
-    } }
-
-    DelegateChoice { roleValue: "musicRecognition"; AndroidMusicRecognition {
-        required property int index
-        required property var modelData
-        buttonIndex: root.startingIndex + index
-        buttonData: modelData
-        editMode: root.editMode
-        showShortcutHints: root.showShortcutHints
-        expandedSize: modelData.size > 1
-        baseCellWidth: root.baseCellWidth
-        baseCellHeight: root.baseCellHeight
-        cellSpacing: root.spacing
-        cellSize: modelData.size
     } }
 
     DelegateChoice { roleValue: "network"; AndroidNetworkToggle {

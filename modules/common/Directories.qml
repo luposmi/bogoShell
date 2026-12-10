@@ -32,7 +32,6 @@ Singleton {
     property string calendarCachePath: FileUtils.trimFileProtocol(`${Directories.cache}/calendar`)
     property string calendarNotifiedPath: `${Directories.calendarCachePath}/notified.json`
     property string calendarSyncScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/calendar/sync_calendars.py`)
-	property string conflictCachePath: FileUtils.trimFileProtocol(`${Directories.cache}/conflict-killer`)
     property string notificationsPath: FileUtils.trimFileProtocol(`${Directories.cache}/notifications/notifications.json`)
     property string generatedMaterialThemePath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/colors.json`)
     property string screenshotTemp: "/tmp/quickshell/media/screenshot"

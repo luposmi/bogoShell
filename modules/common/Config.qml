@@ -68,7 +68,14 @@ Singleton {
         blockWrites: root.blockWrites
         onFileChanged: fileReloadTimer.restart()
         onAdapterUpdated: fileWriteTimer.restart()
-        onLoaded: root.ready = true
+        onLoaded: {
+            const android = root.options.sidebar.quickToggles.android;
+            const removedTypes = ["easyEffects", "musicRecognition", "antiFlashbang"];
+            const supportedToggles = android.toggles.filter(toggle => !removedTypes.includes(toggle?.type));
+            if (supportedToggles.length !== android.toggles.length)
+                android.toggles = supportedToggles;
+            root.ready = true;
+        }
         onLoadFailed: error => {
             if (error == FileViewError.FileNotFound) {
                 writeAdapter();
@@ -269,11 +276,6 @@ Singleton {
                 }
             }
 
-            property JsonObject conflictKiller: JsonObject {
-                property bool autoKillNotificationDaemons: false
-                property bool autoKillTrays: false
-            }
-
             property JsonObject interactions: JsonObject {
                 property JsonObject scrolling: JsonObject {
                     property bool fasterTouchpadScroll: false // Enable faster scrolling with touchpad
@@ -285,10 +287,6 @@ Singleton {
 
             property JsonObject language: JsonObject {
                 property string ui: "auto" // UI language. "auto" for system locale, or specific language code like "zh_CN", "en_US"
-            }
-
-            property JsonObject launcher: JsonObject {
-                property list<string> pinnedApps: [ "org.kde.dolphin", "kitty", "cmake-gui"]
             }
 
             property JsonObject light: JsonObject {
@@ -397,11 +395,6 @@ Singleton {
                 property bool filterPassive: true
             }
 
-            property JsonObject musicRecognition: JsonObject {
-                property int timeout: 16
-                property int interval: 4
-            }
-
             property JsonObject search: JsonObject {
                 property bool sloppy: false // Uses levenshtein distance based scoring instead of fuzzy sort. Very weird.
                 property JsonObject imageSearch: JsonObject {
@@ -471,11 +464,6 @@ Singleton {
                 property int stronglyAdviseUpdateThreshold: 200 // packages
             }
             
-            property JsonObject windows: JsonObject {
-                property bool showTitlebar: true // Client-side decoration for shell apps
-                property bool centerTitle: true
-            }
-
             property JsonObject hacks: JsonObject {
                 property int arbitraryRaceConditionDelay: 20 // milliseconds
             }
