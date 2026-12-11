@@ -16,6 +16,36 @@ Scope {
     property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
 
     Loader {
+        active: sessionLoader.active
+        sourceComponent: PanelWindow {
+            id: backdrop
+            property real fadeProgress: 0
+            readonly property real blurStrength: 1
+            screen: root.focusedScreen ?? null
+            exclusionMode: ExclusionMode.Ignore
+            // Surface opacity also scales the tint. Keep the final dimming at 40%.
+            color: Qt.rgba(0, 0, 0, 0.40 / backdrop.blurStrength)
+            WlrLayershell.namespace: "quickshell:session"
+            WlrLayershell.layer: WlrLayer.Overlay
+            mask: Region {}
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+
+            HyprlandWindow.opacity: backdrop.fadeProgress * backdrop.blurStrength
+            NumberAnimation on fadeProgress {
+                from: 0
+                to: 1
+                duration: 1000
+                easing.type: Easing.InOutQuad
+            }
+        }
+    }
+
+    Loader {
         id: sessionLoader
         active: GlobalStates.sessionOpen
         onActiveChanged: {
@@ -32,29 +62,35 @@ Scope {
             }
         }
 
-        sourceComponent: PanelWindow { // Session menu
+        sourceComponent: PanelWindow {
             id: sessionRoot
-            visible: sessionLoader.active
             property string subtitle
+            property real fadeProgress: 0
 
             function hide() {
                 GlobalStates.sessionOpen = false;
             }
 
+            screen: root.focusedScreen ?? null
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.namespace: "quickshell:session"
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell:sessionControls"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-            color: ColorUtils.transparentize(Appearance.m3colors.m3background, Appearance.m3colors.darkmode ? 0.05 : 0.12)
-
             anchors {
                 top: true
+                bottom: true
                 left: true
                 right: true
             }
 
-            implicitWidth: root.focusedScreen?.width ?? 0
-            implicitHeight: root.focusedScreen?.height ?? 0
+            HyprlandWindow.opacity: sessionRoot.fadeProgress
+            NumberAnimation on fadeProgress {
+                from: 0
+                to: 1
+                duration: 200
+                easing.type: Easing.InOutQuad
+            }
 
             MouseArea {
                 id: sessionMouseArea
