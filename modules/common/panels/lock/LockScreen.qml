@@ -50,6 +50,10 @@ Scope {
 
         Connections {
             target: GlobalStates
+            function onLockRequested() {
+                root.lock();
+            }
+
             function onScreenLockedChanged() {
                 if (GlobalStates.screenLocked) {
                     lockContext.reset();

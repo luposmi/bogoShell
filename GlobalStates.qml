@@ -9,6 +9,8 @@ pragma ComponentBehavior: Bound
 
 Singleton {
     id: root
+    signal lockRequested()
+
     property bool barOpen: true
     property bool clockPopupOpen: false
     property var clockPopupScreen: null
