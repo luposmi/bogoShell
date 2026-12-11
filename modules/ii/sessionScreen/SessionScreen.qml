@@ -95,7 +95,7 @@ Scope {
                         Layout.alignment: Qt.AlignHCenter
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: Appearance.font.pixelSize.normal
-                        text: Translation.tr("Arrow keys to navigate, Enter to select\nEsc or click anywhere to cancel")
+                        text: Translation.tr("Arrow keys or H/J/K/L to navigate, Enter to select\nEsc or click anywhere to cancel")
                     }
                 }
 

@@ -33,7 +33,22 @@ RippleButton {
             keyboardDown = true
             button.clicked()
             event.accepted = true;
+            return;
         }
+
+        if (event.modifiers !== Qt.NoModifier)
+            return;
+
+        let next;
+        switch (event.key) {
+            case Qt.Key_H: next = button.KeyNavigation.left; break;
+            case Qt.Key_J: next = button.KeyNavigation.down; break;
+            case Qt.Key_K: next = button.KeyNavigation.up; break;
+            case Qt.Key_L: next = button.KeyNavigation.right; break;
+            default: return;
+        }
+        next?.forceActiveFocus(Qt.ShortcutFocusReason);
+        event.accepted = true;
     }
     Keys.onReleased: (event) => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
