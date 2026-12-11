@@ -9,6 +9,7 @@ import Quickshell.Services.Notifications
 MaterialShape { // App icon
     id: root
     property var appIcon: ""
+    readonly property bool useCalendarSymbol: appIcon === "x-office-calendar"
     property var summary: ""
     property var urgency: NotificationUrgency.Normal
     property bool isUrgent: urgency === NotificationUrgency.Critical
@@ -30,10 +31,12 @@ MaterialShape { // App icon
     color: isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
     Loader {
         id: materialSymbolLoader
-        active: root.appIcon == "" && root.image == ""
+        active: root.image == "" && (root.appIcon == "" || root.useCalendarSymbol)
         anchors.fill: parent
         sourceComponent: MaterialSymbol {
             text: {
+                if (root.useCalendarSymbol)
+                    return "calendar_month";
                 const defaultIcon = NotificationUtils.findSuitableMaterialSymbol("")
                 const guessedIcon = NotificationUtils.findSuitableMaterialSymbol(root.summary)
                 return (root.urgency == NotificationUrgency.Critical && guessedIcon === defaultIcon) ?
@@ -48,7 +51,7 @@ MaterialShape { // App icon
     }
     Loader {
         id: appIconLoader
-        active: root.image == "" && root.appIcon != ""
+        active: root.image == "" && root.appIcon != "" && !root.useCalendarSymbol
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
