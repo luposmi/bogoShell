@@ -36,6 +36,9 @@ StyledListView { // Scrollable window
         const len = Notifications.appNameList.length;
         if (len <= 0)
             return false;
+        const group = root.itemAtIndex(root.selectedIndex);
+        if (group?.moveNotificationSelection(delta))
+            return true;
         root.selectedIndex = Math.max(0, Math.min(len - 1, root.selectedIndex + delta));
         root.positionViewAtIndex(root.selectedIndex, ListView.Contain);
         return true;
@@ -62,6 +65,9 @@ StyledListView { // Scrollable window
         const group = Notifications.groupsByAppName[appName];
         if (!group || !group.notifications || group.notifications.length === 0)
             return false;
+        const item = root.itemAtIndex(root.selectedIndex);
+        if (item?.deleteSelectedNotification())
+            return true;
         const ids = group.notifications.map(n => n.notificationId);
         Notifications.discardNotificationsImmediately(ids);
         root.clampSelection();
@@ -87,6 +93,16 @@ StyledListView { // Scrollable window
                 root.selectedIndex = index;
                 root.itemInteracted(index);
             }
+        }
+        onNotificationSelected: item => {
+            if (root.popup || !root.selectionActive || index !== root.selectedIndex)
+                return;
+            const top = item.mapToItem(root.contentItem, 0, 0).y;
+            const bottom = top + Math.min(item.height, root.height);
+            if (top < root.contentY)
+                root.contentY = top;
+            else if (bottom > root.contentY + root.height)
+                root.contentY = bottom - root.height;
         }
     }
 }

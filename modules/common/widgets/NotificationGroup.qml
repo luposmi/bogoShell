@@ -19,7 +19,10 @@ MouseArea { // Notification group area
     property bool expanded: false
     property bool popup: false
     property bool selected: false
+    property int selectedNotificationId: -1
+    readonly property bool groupSelected: selected && selectedNotificationId < 0
     signal pointerSelected()
+    signal notificationSelected(var item)
     property bool hasActiveReply: root.notifications.some(n => n.notificationId === Notifications.replyingNotificationId)
     property real padding: 10
     implicitHeight: background.implicitHeight
@@ -77,9 +80,54 @@ MouseArea { // Notification group area
     }
 
     onExpandedChanged: {
+        root.selectedNotificationId = !root.popup && expanded && root.multipleNotifications
+            ? root.notifications[root.notificationCount - 1].notificationId : -1;
+        root.revealSelectedNotification();
         if (!expanded && root.hasActiveReply) {
             Notifications.replyingNotificationId = -1;
         }
+    }
+
+    onNotificationsChanged: {
+        if (root.popup || !root.expanded)
+            return;
+        if ((root.selectedNotificationId >= 0 || root.notifications.length > 1)
+            && !root.notifications.some(n => n.notificationId === root.selectedNotificationId))
+            root.selectedNotificationId = root.notifications[root.notifications.length - 1]?.notificationId ?? -1;
+        root.revealSelectedNotification();
+    }
+
+    function revealSelectedNotification() {
+        Qt.callLater(() => {
+            const index = root.notifications.slice().reverse().findIndex(n => n.notificationId === root.selectedNotificationId);
+            const item = notificationsColumn.itemAtIndex(index);
+            if (item)
+                root.notificationSelected(item);
+        });
+    }
+
+    function moveNotificationSelection(delta) {
+        if (root.selectedNotificationId < 0)
+            return false;
+        const notifications = root.notifications.slice().reverse();
+        const index = notifications.findIndex(n => n.notificationId === root.selectedNotificationId);
+        const nextIndex = Math.max(0, Math.min(notifications.length - 1, index + delta));
+        root.selectedNotificationId = notifications[nextIndex].notificationId;
+        root.revealSelectedNotification();
+        return true;
+    }
+
+    function deleteSelectedNotification() {
+        if (root.selectedNotificationId < 0)
+            return false;
+        const id = root.selectedNotificationId;
+        const notifications = root.notifications.slice().reverse();
+        const index = notifications.findIndex(n => n.notificationId === id);
+        const remaining = notifications.filter(n => n.notificationId !== id);
+        root.selectedNotificationId = remaining[Math.min(index, remaining.length - 1)]?.notificationId ?? -1;
+        Notifications.discardNotificationsImmediately([id]);
+        root.revealSelectedNotification();
+        return true;
     }
 
     onDoubleClicked: (mouse) => {
@@ -161,11 +209,11 @@ MouseArea { // Notification group area
         anchors.left: parent.left
         width: parent.width
         color: popup ? Appearance.colors.colMenuChrome
-            : root.selected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colMenuChromeOverlay, 0.14)
+            : root.groupSelected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colMenuChromeOverlay, 0.14)
             : Appearance.colors.colMenuChromeOverlay
-        border.width: popup ? 1 : (root.selected ? 1 : 0)
+        border.width: popup ? 1 : (root.groupSelected ? 1 : 0)
         border.color: popup ? Appearance.colors.colMenuBorder
-            : root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.40)
+            : root.groupSelected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.40)
             : Appearance.colors.colMenuBorder
         radius: Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
@@ -291,6 +339,15 @@ MouseArea { // Notification group area
                         required property var modelData
                         notificationObject: modelData
                         expanded: root.expanded
+                        selected: root.selected && modelData.notificationId === root.selectedNotificationId
+                        onSelectedChanged: if (selected) root.revealSelectedNotification()
+                        onYChanged: if (selected) root.revealSelectedNotification()
+                        onHeightChanged: if (selected) root.revealSelectedNotification()
+                        onPointerSelected: {
+                            root.pointerSelected();
+                            if (!root.popup && root.expanded && root.multipleNotifications)
+                                root.selectedNotificationId = modelData.notificationId;
+                        }
                         onlyNotification: (root.notificationCount === 1)
                         opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
                         visible: root.expanded || (index < 2)

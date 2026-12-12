@@ -14,6 +14,8 @@ Item { // Notification item area
     id: root
     property var notificationObject
     property bool expanded: false
+    property bool selected: false
+    signal pointerSelected()
     property bool onlyNotification: false
     property real fontSize: Appearance.font.pixelSize.small
     property real padding: onlyNotification ? 0 : 8
@@ -81,6 +83,8 @@ Item { // Notification item area
         automaticallyReset: false
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
+        onPressed: root.pointerSelected()
+
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) {
                 root.destroyWithAnimation();
@@ -142,7 +146,10 @@ Item { // Notification item area
             }
         }
 
-        color: (expanded && !onlyNotification) ? 
+        border.width: root.selected ? 1 : 0
+        border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.40)
+        color: root.selected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colLayer3, 0.14)
+            : (expanded && !onlyNotification) ?
             (notificationObject.urgency == NotificationUrgency.Critical) ? 
                 ColorUtils.mix(Appearance.colors.colSecondaryContainer, Appearance.colors.colLayer2, 0.35) :
                 (Appearance.colors.colLayer3) :
