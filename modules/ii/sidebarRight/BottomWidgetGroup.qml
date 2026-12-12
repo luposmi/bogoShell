@@ -87,12 +87,23 @@ Rectangle {
             tabStack.item.exitFocusMode();
     }
 
-    function shiftDayFromKey(delta) {
-        if (root.dayViewOpen && dayViewLoader.item && typeof dayViewLoader.item.shiftDay === "function") {
-            dayViewLoader.item.shiftDay(delta);
-            return true;
+    function handleExpandedCalendarKey(event) {
+        const timeline = dayViewLoader.item;
+        if (!timeline || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+            return false;
+        switch (event.key) {
+            case Qt.Key_H:
+            case Qt.Key_Left: timeline.shiftDay(-1); return true;
+            case Qt.Key_L:
+            case Qt.Key_Right: timeline.shiftDay(1); return true;
+            case Qt.Key_T:
+                if (event.modifiers !== Qt.NoModifier)
+                    return false;
+                if (!event.isAutoRepeat)
+                    timeline.toggleDueTasks();
+                return true;
+            default: return false;
         }
-        return false;
     }
 
     function dismissActiveTabSubView() {
@@ -155,17 +166,8 @@ Rectangle {
     }
 
     Keys.onPressed: event => {
-        if (root.dayViewOpen) {
-            if ((event.key === Qt.Key_Left || event.key === Qt.Key_H) && dayViewLoader.item) {
-                dayViewLoader.item.shiftDay(-1);
-                event.accepted = true;
-                return;
-            } else if ((event.key === Qt.Key_Right || event.key === Qt.Key_L) && dayViewLoader.item) {
-                dayViewLoader.item.shiftDay(1);
-                event.accepted = true;
-                return;
-            }
-        }
+        if (root.dayViewOpen)
+            return;
         if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.ControlModifier) {
             if (event.key === Qt.Key_PageDown) {
                 root.selectedTab = Math.min(root.selectedTab + 1, root.tabs.length - 1);

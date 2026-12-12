@@ -108,19 +108,15 @@ Item {
         if (focused && focused.cursorPosition !== undefined && focused.text !== undefined)
             return false;
 
-        if (root.focusSection === "bottom" && !root.dayViewOpen) {
+        if (root.dayViewOpen)
+            return bottomWidgetGroup.handleExpandedCalendarKey(event);
+
+        if (root.focusSection === "bottom") {
             bottomWidgetGroup.handleKey(event);
             return true;
         }
 
-        if (root.dayViewOpen && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
-            if (event.key === Qt.Key_Left || event.key === Qt.Key_H || event.key === Qt.Key_Right || event.key === Qt.Key_L) {
-                if (bottomWidgetGroup.shiftDayFromKey((event.key === Qt.Key_Left || event.key === Qt.Key_H) ? -1 : 1))
-                    return true;
-            }
-        }
-
-        if (!root.dayViewOpen && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+        if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
             if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
                 centerWidgetGroup.moveSelection(1);
                 return true;
@@ -188,7 +184,7 @@ Item {
             Notifications.silent = !Notifications.silent;
             return true;
         }
-        if (letter === "d" && !root.dayViewOpen) {
+        if (letter === "d") {
             Notifications.discardAllNotifications();
             return true;
         }

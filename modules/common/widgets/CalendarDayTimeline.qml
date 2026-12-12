@@ -14,7 +14,7 @@ import QtQuick.Layouts
  * - Automatically expands upward (keeping hourHeight fixed) and enables 1.5x scrolling
  *   when any visible day has an appointment before 08:00.
  * - Supports Week mode starting Monday: shows Mon–Fri unless Saturday or Sunday
- *   has appointments, in which case it shows Mon–Sun.
+ *   has calendar events or visible due tasks, in which case it shows Mon–Sun.
  */
 Item {
     id: root
@@ -23,6 +23,7 @@ Item {
     property bool showBackButton: false
     property bool showWeekToggle: false
     property bool weekMode: false
+    property bool showDueTasks: false
     property int defaultStartHour: 8
     property int endHour: 24
     readonly property int visibleWindowHours: Math.max(1, endHour - defaultStartHour)
@@ -44,17 +45,44 @@ Item {
         return Calendar.addDays(d, -offset);
     }
 
-    readonly property bool hasWeekendEvents: {
+    function toggleDueTasks() {
+        root.showDueTasks = !root.showDueTasks;
+    }
+
+    readonly property var dueTasksByDay: {
+        const byDay = {};
+        if (!root.showDueTasks)
+            return byDay;
+        for (const task of Taskwarrior.tasks) {
+            if (!task?.uuid || (task.status && task.status !== "pending"))
+                continue;
+            const key = Calendar.dateKey(Taskwarrior.parseTaskDate(task.due));
+            if (!key)
+                continue;
+            if (!byDay[key])
+                byDay[key] = [];
+            byDay[key].push(task);
+        }
+        for (const tasks of Object.values(byDay))
+            tasks.sort((a, b) => Taskwarrior.dueMs(a) - Taskwarrior.dueMs(b) || Taskwarrior.compareTasks(a, b));
+        return byDay;
+    }
+
+    readonly property bool hasWeekendItems: {
         void Calendar.revision;
-        const sat = Calendar.eventsForDate(Calendar.addDays(root.weekStartDate, 5));
-        const sun = Calendar.eventsForDate(Calendar.addDays(root.weekStartDate, 6));
-        return (sat.allDay.length + sat.timed.length + sun.allDay.length + sun.timed.length) > 0;
+        for (const offset of [5, 6]) {
+            const date = Calendar.addDays(root.weekStartDate, offset);
+            const events = Calendar.eventsForDate(date);
+            if (events.allDay.length || events.timed.length || root.dueTasksByDay[Calendar.dateKey(date)]?.length)
+                return true;
+        }
+        return false;
     }
 
     // Once a 7-day week has been viewed during this Week-view session, keep 7 columns
     // until Week view is closed so stepping across weeks never causes layout jumps.
     property bool stickySevenDayWeek: false
-    readonly property bool showSevenDays: root.weekMode && (root.hasWeekendEvents || root.stickySevenDayWeek)
+    readonly property bool showSevenDays: root.weekMode && (root.hasWeekendItems || root.stickySevenDayWeek)
     readonly property int visibleDayCount: root.weekMode ? (root.showSevenDays ? 7 : 5) : 1
 
     function syncStickyWeekLayout() {
@@ -62,7 +90,7 @@ Item {
             root.stickySevenDayWeek = false;
             return;
         }
-        if (root.hasWeekendEvents)
+        if (root.hasWeekendItems)
             root.stickySevenDayWeek = true;
     }
 
@@ -273,7 +301,7 @@ Item {
         timelineFlickable.contentY = Math.max(0, Math.min(maxY, 0));
     }
 
-    onHasWeekendEventsChanged: {
+    onHasWeekendItemsChanged: {
         syncStickyWeekLayout();
     }
 
@@ -403,6 +431,39 @@ Item {
                 }
                 StyledToolTip {
                     text: root.weekMode ? Translation.tr("Switch to day view") : Translation.tr("Expand to week view")
+                }
+            }
+
+            RippleButton {
+                implicitWidth: root.showDueTasks ? taskToggleContent.implicitWidth + 16 : 30
+                implicitHeight: 30
+                buttonRadius: Appearance.rounding.full
+                toggled: root.showDueTasks
+                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackgroundToggled: Appearance.colors.colPrimaryContainer
+                colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
+                Accessible.name: Translation.tr("Toggle due tasks")
+                onClicked: root.toggleDueTasks()
+                contentItem: Row {
+                    id: taskToggleContent
+                    anchors.centerIn: parent
+                    spacing: 4
+                    MaterialSymbol {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "task_alt"
+                        iconSize: Appearance.font.pixelSize.normal
+                        color: root.showDueTasks ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
+                    }
+                    StyledText {
+                        visible: root.showDueTasks
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Translation.tr("Tasks")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colOnPrimaryContainer
+                    }
+                }
+                StyledToolTip {
+                    text: Translation.tr("Toggle due tasks (T)")
                 }
             }
 
@@ -799,6 +860,106 @@ Item {
                     }
                     timelineFlickable.contentY = Math.max(0, Math.min(maxY, timelineFlickable.contentY - step));
                     wheel.accepted = true;
+                }
+            }
+
+            // Parent to the viewport so task scrolling is independent of appointment times.
+            Item {
+                id: taskOverlay
+                objectName: "calendarTaskOverlay"
+                parent: timelineFlickable
+                visible: root.showDueTasks
+                z: 30
+                anchors {
+                    fill: parent
+                    leftMargin: root.timeGutterWidth + 4
+                    rightMargin: 6
+                }
+
+                Repeater {
+                    model: root.showDueTasks ? root.visibleDays : []
+                    delegate: Item {
+                        id: taskDay
+                        required property int index
+                        required property var modelData
+                        readonly property var tasks: root.dueTasksByDay[modelData.dateKey] ?? []
+                        width: taskOverlay.width / root.visibleDayCount
+                        x: index * width
+                        height: tasks.length ? Math.min(taskOverlay.height * 0.65,
+                            taskItems.implicitHeight + (root.weekMode ? 6 : 0)) : 0
+
+                        Flickable {
+                            id: taskList
+                            objectName: "calendarTaskList"
+                            visible: taskDay.tasks.length > 0
+                            anchors.fill: parent
+                            anchors.margins: root.weekMode ? 3 : 0
+                            contentWidth: width
+                            contentHeight: taskItems.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            ScrollBar.vertical: ScrollBar {
+                                policy: ScrollBar.AsNeeded
+                                width: 4
+                            }
+
+                            Column {
+                                id: taskItems
+                                width: taskList.width - (taskList.contentHeight > taskList.height ? 6 : 0)
+                                spacing: 4
+
+                                Repeater {
+                                    model: taskDay.tasks
+                                    delegate: Rectangle {
+                                        id: taskCard
+                                        required property int index
+                                        required property var modelData
+                                        readonly property color accent: Appearance.colors.colSecondary
+                                        width: taskItems.width
+                                        height: taskDescription.implicitHeight + 12
+                                        radius: Appearance.rounding.verysmall
+                                        topLeftRadius: index === 0 ? 2 : 0
+                                        bottomLeftRadius: index === taskDay.tasks.length - 1 ? 2 : 0
+                                        clip: true
+                                        color: ColorUtils.transparentize(
+                                            ColorUtils.mix(accent, Appearance.m3colors.m3surfaceContainerLowest, 0.20),
+                                            0.12
+                                        )
+                                        border.width: 1
+                                        border.color: ColorUtils.transparentize(accent, 0.50)
+
+                                        StyledText {
+                                            id: taskDescription
+                                            anchors {
+                                                top: parent.top
+                                                left: parent.left
+                                                right: parent.right
+                                                topMargin: 6
+                                                leftMargin: 9
+                                                rightMargin: 2
+                                            }
+                                            text: taskCard.modelData.description ?? ""
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            font.weight: Font.Normal
+                                            color: Appearance.colors.colOnLayer0
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                x: 0
+                                y: 0
+                                z: 1
+                                width: 3
+                                height: taskItems.implicitHeight
+                                radius: 2
+                                color: Appearance.colors.colSecondary
+                            }
+                        }
+                    }
                 }
             }
 
