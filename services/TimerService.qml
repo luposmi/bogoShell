@@ -9,27 +9,25 @@ import Quickshell.Io
 import QtQuick
 
 /**
- * Simple Pomodoro time manager.
+ * Countdown timer and stopwatch.
  */
 Singleton {
     id: root
 
-    property int focusTime: Config.options.time.pomodoro.focus
-    property int breakTime: Config.options.time.pomodoro.breakTime
-    property int longBreakTime: Config.options.time.pomodoro.longBreak
-    property int cyclesBeforeLongBreak: Config.options.time.pomodoro.cyclesBeforeLongBreak
-
-    property bool isCustomTimer: false
-    property int customDuration: 0
-    property double customEndTimeMs: 0
-    property double customRemainingMs: 0
-
-    property bool pomodoroRunning: Persistent.states.timer.pomodoro.running
-    property bool pomodoroBreak: Persistent.states.timer.pomodoro.isBreak
-    property bool pomodoroLongBreak: Persistent.states.timer.pomodoro.isBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak);
-    property int pomodoroLapDuration: isCustomTimer ? Math.max(1, customDuration) : (pomodoroLongBreak ? longBreakTime : pomodoroBreak ? breakTime : focusTime) // This is a binding that's to be kept
-    property int pomodoroSecondsLeft: pomodoroLapDuration // Reasonable init value, to be changed
-    property int pomodoroCycle: Persistent.states.timer.pomodoro.cycle
+    readonly property bool timerRunning: Persistent.states.timer.countdown.running
+    readonly property int timerDuration: Math.max(1, Persistent.states.timer.countdown.duration)
+    property int timerSecondsLeft: timerDuration
+    readonly property bool timerAtStart: !timerRunning && timerSecondsLeft === timerDuration
+    readonly property bool timerFinished: !timerRunning && timerSecondsLeft === 0
+    readonly property bool alarmAudible: Config.options.sounds.timer
+    // A custom alarm file plays once to its end; the short theme sound loops until acknowledged
+    readonly property bool alarmLoops: !Config.options.sounds.timerAlarmFile
+    readonly property string alarmSoundPath: Config.options.sounds.timerAlarmFile
+        || `/usr/share/sounds/${Audio.audioTheme}/stereo/alarm-clock-elapsed.oga`
+    readonly property int alarmMaxDurationMs: 5 * 60 * 1000
+    property bool alarmRinging: false
+    property bool alarmAwaitingNotification: false
+    property int alarmNotificationId: -1
 
     property bool stopwatchRunning: Persistent.states.timer.stopwatch.running
     property int stopwatchTime: 0
@@ -40,115 +38,177 @@ Singleton {
     Component.onCompleted: {
         if (!stopwatchRunning)
             stopwatchReset();
+        if (Persistent.ready)
+            refreshTimer();
     }
 
-    function getCurrentTimeInSeconds() {  // Pomodoro uses Seconds
-        return Math.floor(Date.now() / 1000);
+    Connections {
+        target: Persistent
+        function onReadyChanged() {
+            if (Persistent.ready)
+                root.refreshTimer();
+        }
     }
 
     function getCurrentTimeIn10ms() {  // Stopwatch uses 10ms
         return Math.floor(Date.now() / 10);
     }
 
-    // Pomodoro & custom countdown timer
-    function startCustomTimer(totalSeconds) {
-        const secs = Math.max(1, Math.floor(totalSeconds));
-        root.isCustomTimer = true;
-        root.customDuration = secs;
-        root.customRemainingMs = secs * 1000;
-        root.customEndTimeMs = Date.now() + root.customRemainingMs;
-        root.pomodoroSecondsLeft = secs;
-        Persistent.states.timer.pomodoro.isBreak = false;
-        Persistent.states.timer.pomodoro.running = true;
-    }
-
-    function refreshPomodoro() {
-        if (root.isCustomTimer) {
-            const remMs = root.customEndTimeMs - Date.now();
-            if (remMs <= 0) {
-                root.customRemainingMs = 0;
-                root.pomodoroSecondsLeft = 0;
-                Persistent.states.timer.pomodoro.running = false;
-                Quickshell.execDetached(["notify-send", Translation.tr("Timer"), Translation.tr("Timer finished"), "-a", "Shell"]);
-                if (Config.options.sounds.pomodoro) {
-                    Audio.playSystemSound("alarm-clock-elapsed");
-                }
-                return;
-            }
-            root.customRemainingMs = remMs;
-            root.pomodoroSecondsLeft = Math.ceil(remMs / 1000);
+    // Countdown timer
+    function refreshTimer() {
+        const state = Persistent.states.timer.countdown;
+        if (!state.running) {
+            root.timerSecondsLeft = Math.max(0, Math.ceil(state.remainingMs / 1000));
             return;
         }
-
-        // Work <-> break ?
-        if (getCurrentTimeInSeconds() >= Persistent.states.timer.pomodoro.start + pomodoroLapDuration) {
-            // Reset counts
-            Persistent.states.timer.pomodoro.isBreak = !Persistent.states.timer.pomodoro.isBreak;
-            Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();
-
-            // Send notification
-            let notificationMessage;
-            if (Persistent.states.timer.pomodoro.isBreak && (pomodoroCycle + 1 == cyclesBeforeLongBreak)) {
-                notificationMessage = Translation.tr(`🌿 Long break: %1 minutes`).arg(Math.floor(longBreakTime / 60));
-            } else if (Persistent.states.timer.pomodoro.isBreak) {
-                notificationMessage = Translation.tr(`☕ Break: %1 minutes`).arg(Math.floor(breakTime / 60));
-            } else {
-                notificationMessage = Translation.tr(`🔴 Focus: %1 minutes`).arg(Math.floor(focusTime / 60));
-            }
-
-            Quickshell.execDetached(["notify-send", "Pomodoro", notificationMessage, "-a", "Shell"]);
-            if (Config.options.sounds.pomodoro) {
-                Audio.playSystemSound("alarm-clock-elapsed")
-            }
-
-            if (!pomodoroBreak) {
-                Persistent.states.timer.pomodoro.cycle = (Persistent.states.timer.pomodoro.cycle + 1) % root.cyclesBeforeLongBreak;
-            }
+        const remainingMs = state.endTimeMs - Date.now();
+        if (remainingMs > 0) {
+            root.timerSecondsLeft = Math.ceil(remainingMs / 1000);
+            return;
         }
+        state.running = false;
+        state.remainingMs = 0;
+        root.timerSecondsLeft = 0;
+        // A timer that ran out while the shell was down only rings if it is still recent
+        const sinceEndMs = Date.now() - state.endTimeMs;
+        root.alarmAwaitingNotification = true;
+        Quickshell.execDetached(["notify-send", Translation.tr("Timer"), Translation.tr("Timer finished"),
+            "-a", "Shell", "-A", `stop=${Translation.tr("Stop")}`]);
+        if (sinceEndMs < root.alarmMaxDurationMs)
+            root.startAlarm(root.alarmMaxDurationMs - sinceEndMs);
+    }
 
-        pomodoroSecondsLeft = pomodoroLapDuration - (getCurrentTimeInSeconds() - Persistent.states.timer.pomodoro.start);
+    // Alarm: rings until it ends, is acknowledged here, or its notification is closed
+    function startAlarm(maxDurationMs) {
+        if (!root.alarmAudible)
+            return;
+        root.alarmRinging = true;
+        alarmLimit.interval = Math.max(1000, maxDurationMs);
+        alarmLimit.restart();
+        alarmSound.running = true;
+    }
+
+    function stopAlarm() {
+        root.alarmRinging = false;
+        alarmLimit.stop();
+        alarmRepeat.stop();
+        alarmSound.running = false;
+    }
+
+    // Stop the sound and remove the finished notification
+    function acknowledgeAlarm() {
+        root.stopAlarm();
+        root.alarmAwaitingNotification = false;
+        const id = root.alarmNotificationId;
+        root.alarmNotificationId = -1;
+        if (id !== -1)
+            Notifications.discardNotification(id);
+    }
+
+    function toggleAlarmAudible() {
+        Config.options.sounds.timer = !Config.options.sounds.timer;
+    }
+
+    onAlarmAudibleChanged: {
+        if (!root.alarmAudible)
+            root.stopAlarm();
+    }
+
+    Process {
+        id: alarmSound
+        command: ["pw-play", root.alarmSoundPath]
+        onExited: (exitCode, exitStatus) => {
+            if (!root.alarmRinging)
+                return;
+            if (exitCode !== 0) {
+                console.warn("[TimerService] Could not play alarm sound (exit " + exitCode + ")");
+                root.stopAlarm();
+                return;
+            }
+            if (root.alarmLoops)
+                alarmRepeat.restart();
+            else
+                root.stopAlarm();
+        }
     }
 
     Timer {
-        id: pomodoroTimer
-        interval: 100
-        running: root.pomodoroRunning
-        repeat: true
-        onTriggered: refreshPomodoro()
+        id: alarmRepeat
+        interval: 400
+        onTriggered: if (root.alarmRinging) alarmSound.running = true
     }
 
-    function togglePomodoro() {
-        if (root.isCustomTimer) {
-            if (root.pomodoroRunning) {
-                root.customRemainingMs = Math.max(0, root.customEndTimeMs - Date.now());
-                root.pomodoroSecondsLeft = Math.ceil(root.customRemainingMs / 1000);
-                Persistent.states.timer.pomodoro.running = false;
-            } else {
-                if (root.customRemainingMs <= 0)
-                    root.customRemainingMs = root.customDuration * 1000;
-                root.customEndTimeMs = Date.now() + root.customRemainingMs;
-                root.pomodoroSecondsLeft = Math.ceil(root.customRemainingMs / 1000);
-                Persistent.states.timer.pomodoro.running = true;
+    Timer {
+        id: alarmLimit
+        onTriggered: root.stopAlarm()
+    }
+
+    Connections {
+        target: Notifications
+        function onNotify(notification) {
+            if (root.alarmAwaitingNotification && notification.appName === "Shell"
+                    && notification.summary === Translation.tr("Timer")) {
+                root.alarmAwaitingNotification = false;
+                root.alarmNotificationId = notification.notificationId;
             }
+        }
+        function onDiscard(id) {
+            if (id === root.alarmNotificationId) {
+                root.alarmNotificationId = -1;
+                root.stopAlarm();
+            }
+        }
+        function onDiscardAll() {
+            root.alarmNotificationId = -1;
+            root.alarmAwaitingNotification = false;
+            root.stopAlarm();
+        }
+    }
+
+    Timer {
+        id: countdownTimer
+        interval: 100
+        running: root.timerRunning
+        repeat: true
+        onTriggered: root.refreshTimer()
+    }
+
+    function startTimer(totalSeconds) {
+        root.acknowledgeAlarm();
+        const state = Persistent.states.timer.countdown;
+        const secs = Math.max(1, Math.floor(totalSeconds));
+        state.duration = secs;
+        state.remainingMs = secs * 1000;
+        state.endTimeMs = Date.now() + state.remainingMs;
+        state.running = true;
+        refreshTimer();
+    }
+
+    function toggleTimer() {
+        if (root.alarmRinging) {
+            root.acknowledgeAlarm();
             return;
         }
-        Persistent.states.timer.pomodoro.running = !pomodoroRunning;
-        if (Persistent.states.timer.pomodoro.running) {
-            // Start/Resume
-            Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds() + pomodoroSecondsLeft - pomodoroLapDuration;
+        root.acknowledgeAlarm();
+        const state = Persistent.states.timer.countdown;
+        if (state.running) {
+            state.remainingMs = Math.max(0, state.endTimeMs - Date.now());
+            state.running = false;
+        } else {
+            if (state.remainingMs <= 0)
+                state.remainingMs = root.timerDuration * 1000;
+            state.endTimeMs = Date.now() + state.remainingMs;
+            state.running = true;
         }
+        refreshTimer();
     }
 
-    function resetPomodoro() {
-        root.isCustomTimer = false;
-        root.customDuration = 0;
-        root.customRemainingMs = 0;
-        root.customEndTimeMs = 0;
-        Persistent.states.timer.pomodoro.running = false;
-        Persistent.states.timer.pomodoro.isBreak = false;
-        Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();
-        Persistent.states.timer.pomodoro.cycle = 0;
-        refreshPomodoro();
+    function resetTimer() {
+        root.acknowledgeAlarm();
+        const state = Persistent.states.timer.countdown;
+        state.running = false;
+        state.remainingMs = root.timerDuration * 1000;
+        refreshTimer();
     }
 
     // Stopwatch

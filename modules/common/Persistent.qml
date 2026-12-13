@@ -100,11 +100,11 @@ Singleton {
             }
 
             property JsonObject timer: JsonObject {
-                property JsonObject pomodoro: JsonObject {
+                property JsonObject countdown: JsonObject {
                     property bool running: false
-                    property int start: 0
-                    property bool isBreak: false
-                    property int cycle: 0
+                    property int duration: 300 // Seconds; the last duration set, restored by reset
+                    property real remainingMs: 300000 // While paused or stopped
+                    property real endTimeMs: 0 // Epoch milliseconds while running
                 }
                 property JsonObject stopwatch: JsonObject {
                     property bool running: false

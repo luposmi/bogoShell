@@ -49,7 +49,7 @@ Item {
         const secs = root.parsedInputSeconds();
         root.inputDigits = "";
         if (secs > 0) {
-            TimerService.startCustomTimer(secs);
+            TimerService.startTimer(secs);
             return true;
         }
         return false;
@@ -75,7 +75,7 @@ Item {
     }
 
     function formattedRemainingTime() {
-        const total = Math.max(0, Math.floor(TimerService.pomodoroSecondsLeft));
+        const total = Math.max(0, TimerService.timerSecondsLeft);
         const hours = Math.floor(total / 3600);
         const minutes = Math.floor((total % 3600) / 60).toString().padStart(2, "0");
         const seconds = (total % 60).toString().padStart(2, "0");
@@ -86,23 +86,21 @@ Item {
 
     readonly property bool showingHours: root.hasInput
         ? root.inputDigits.length > 4
-        : Math.floor(TimerService.pomodoroSecondsLeft) >= 3600
+        : TimerService.timerSecondsLeft >= 3600
 
     ColumnLayout {
         id: contentColumn
         anchors.fill: parent
         spacing: 0
 
-        // The Pomodoro / countdown timer circle
+        // The countdown circle
         CircularProgress {
             Layout.alignment: Qt.AlignHCenter
             lineWidth: 8
             value: {
                 if (root.hasInput)
                     return 1;
-                return TimerService.pomodoroLapDuration > 0
-                    ? TimerService.pomodoroSecondsLeft / TimerService.pomodoroLapDuration
-                    : 0;
+                return TimerService.timerSecondsLeft / TimerService.timerDuration;
             }
             implicitSize: 200
             enableAnimation: true
@@ -123,34 +121,16 @@ Item {
                     text: {
                         if (root.hasInput)
                             return Translation.tr("Space to start");
-                        if (TimerService.isCustomTimer)
-                            return Translation.tr("Timer");
-                        return TimerService.pomodoroLongBreak ? Translation.tr("Long break")
-                            : TimerService.pomodoroBreak ? Translation.tr("Break")
-                            : Translation.tr("Focus");
+                        if (TimerService.timerRunning)
+                            return Translation.tr("Running");
+                        if (TimerService.timerFinished)
+                            return Translation.tr("Finished");
+                        if (!TimerService.timerAtStart)
+                            return Translation.tr("Paused");
+                        return Translation.tr("Type a duration");
                     }
                     font.pixelSize: Appearance.font.pixelSize.normal
                     color: root.hasInput ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                }
-            }
-
-            Rectangle {
-                visible: !TimerService.isCustomTimer && !root.hasInput
-                radius: Appearance.rounding.full
-                color: Appearance.colors.colMenuChromeOverlay
-
-                anchors {
-                    right: parent.right
-                    bottom: parent.bottom
-                }
-                implicitWidth: 36
-                implicitHeight: implicitWidth
-
-                StyledText {
-                    id: cycleText
-                    anchors.centerIn: parent
-                    color: Appearance.colors.colOnLayer2
-                    text: TimerService.pomodoroCycle + 1
                 }
             }
         }
@@ -168,16 +148,14 @@ Item {
                     text: {
                         if (root.hasInput)
                             return Translation.tr("Start");
-                        if (TimerService.pomodoroRunning)
+                        if (TimerService.alarmRinging)
+                            return Translation.tr("Stop alarm");
+                        if (TimerService.timerRunning)
                             return Translation.tr("Pause");
-                        if (TimerService.isCustomTimer) {
-                            return (TimerService.pomodoroSecondsLeft === 0 || TimerService.pomodoroSecondsLeft === TimerService.customDuration)
-                                ? Translation.tr("Start") : Translation.tr("Resume");
-                        }
-                        return (TimerService.pomodoroSecondsLeft === TimerService.focusTime)
+                        return (TimerService.timerAtStart || TimerService.timerFinished)
                             ? Translation.tr("Start") : Translation.tr("Resume");
                     }
-                    color: (!root.hasInput && TimerService.pomodoroRunning)
+                    color: (!root.hasInput && TimerService.timerRunning)
                         ? Appearance.colors.colOnSecondaryContainer
                         : Appearance.colors.colOnPrimary
                 }
@@ -188,12 +166,12 @@ Item {
                     if (root.hasInput)
                         root.commitInputAndStart();
                     else
-                        TimerService.togglePomodoro();
+                        TimerService.toggleTimer();
                 }
-                colBackground: (!root.hasInput && TimerService.pomodoroRunning)
+                colBackground: (!root.hasInput && TimerService.timerRunning)
                     ? Appearance.colors.colSecondaryContainer
                     : Appearance.colors.colPrimary
-                colBackgroundHover: (!root.hasInput && TimerService.pomodoroRunning)
+                colBackgroundHover: (!root.hasInput && TimerService.timerRunning)
                     ? Appearance.colors.colSecondaryContainer
                     : Appearance.colors.colPrimary
             }
@@ -207,13 +185,9 @@ Item {
                     if (root.hasInput)
                         root.clearInput();
                     else
-                        TimerService.resetPomodoro();
+                        TimerService.resetTimer();
                 }
-                enabled: root.hasInput
-                    || TimerService.isCustomTimer
-                    || (TimerService.pomodoroSecondsLeft < TimerService.pomodoroLapDuration)
-                    || TimerService.pomodoroCycle > 0
-                    || TimerService.pomodoroBreak
+                enabled: root.hasInput || !TimerService.timerAtStart
 
                 font.pixelSize: Appearance.font.pixelSize.larger
                 colBackground: Appearance.colors.colErrorContainer
@@ -225,6 +199,27 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     text: root.hasInput ? Translation.tr("Clear") : Translation.tr("Reset")
                     color: Appearance.colors.colOnErrorContainer
+                }
+            }
+
+            RippleButton {
+                focusPolicy: Qt.NoFocus
+                implicitHeight: 35
+                implicitWidth: 35
+                buttonRadius: Appearance.rounding.full
+                toggled: TimerService.alarmAudible
+                onClicked: TimerService.toggleAlarmAudible()
+
+                contentItem: MaterialSymbol {
+                    anchors.centerIn: parent
+                    horizontalAlignment: Text.AlignHCenter
+                    text: TimerService.alarmAudible ? "volume_up" : "volume_off"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: TimerService.alarmAudible ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2
+                }
+
+                StyledToolTip {
+                    text: TimerService.alarmAudible ? Translation.tr("Alarm sound on (M)") : Translation.tr("Alarm sound off (M)")
                 }
             }
         }

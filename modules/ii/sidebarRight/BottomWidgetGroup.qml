@@ -5,7 +5,7 @@ import qs.modules.common.widgets
 import qs.services
 import qs.modules.ii.sidebarRight.calendar
 import qs.modules.ii.sidebarRight.todo
-import qs.modules.ii.sidebarRight.pomodoro
+import qs.modules.ii.sidebarRight.timer
 import QtQuick
 import QtQuick.Layouts
 
@@ -131,7 +131,7 @@ Rectangle {
             "name": Translation.tr("Timer"),
             "shortcutKey": "e",
             "icon": "schedule",
-            "widget": "pomodoro/PomodoroWidget.qml"
+            "widget": "timer/TimerWidget.qml"
         },
     ]
 

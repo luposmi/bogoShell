@@ -39,7 +39,7 @@ Item {
                 if (timerTab.hasInput)
                     timerTab.commitInputAndStart();
                 else
-                    TimerService.togglePomodoro();
+                    TimerService.toggleTimer();
             } else {
                 TimerService.toggleStopwatch();
             }
@@ -68,10 +68,15 @@ Item {
             return true;
         }
 
+        if (event.key === Qt.Key_M) {
+            TimerService.toggleAlarmAudible();
+            return true;
+        }
+
         if (event.key === Qt.Key_R) {
             if (tabBar.currentIndex === 0) {
                 timerTab.clearInput();
-                TimerService.resetPomodoro();
+                TimerService.resetTimer();
             } else {
                 TimerService.stopwatchReset();
             }
@@ -91,10 +96,8 @@ Item {
 
             SecondaryTabButton {
                 focusPolicy: Qt.NoFocus
-                buttonIcon: "search_activity"
-                buttonText: (TimerService.isCustomTimer || timerTab.hasInput)
-                    ? Translation.tr("Timer")
-                    : Translation.tr("Pomodoro")
+                buttonIcon: "hourglass_top"
+                buttonText: Translation.tr("Timer")
             }
 
             SecondaryTabButton {
@@ -113,7 +116,7 @@ Item {
             clip: true
             currentIndex: tabBar.currentIndex
 
-            PomodoroTimer {
+            CountdownTimer {
                 id: timerTab
             }
             Stopwatch {}
