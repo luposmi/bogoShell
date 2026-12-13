@@ -56,6 +56,19 @@ Item {
     // the vertical position so moving across days lands on the item at the same height.
     property bool inspectMode: false
 
+    // Shortcut hints ("?" in the sidebar): the keys that work right now
+    property bool showShortcutHints: false
+    readonly property var shortcutHints: root.inspectMode ? [
+        { keys: ["J", "K"], label: Translation.tr("Previous / next item") },
+        { keys: ["H", "L"], label: root.weekMode ? Translation.tr("Day left / right") : Translation.tr("Previous / next day") },
+        { keys: ["⇧J", "⇧K"], label: Translation.tr("Scroll details") },
+        { keys: ["S", "Esc"], label: Translation.tr("Stop inspecting") },
+    ] : [
+        { keys: ["H", "L"], label: root.weekMode ? Translation.tr("Previous / next week") : Translation.tr("Previous / next day") },
+        { keys: ["S"], label: Translation.tr("Inspect appointments") },
+        { keys: ["T"], label: root.showDueTasks ? Translation.tr("Hide due tasks") : Translation.tr("Show due tasks") },
+        { keys: ["Esc"], label: Translation.tr("Close calendar") },
+    ]
     property string inspectKey: ""
     property real inspectPos: root.defaultStartHour * 60
     readonly property var inspectItems: root.inspectMode
@@ -575,6 +588,23 @@ Item {
                 }
                 StyledToolTip {
                     text: Translation.tr("Toggle due tasks (T)")
+                }
+                // Same key badge as the sidebar's other hinted buttons
+                StyledText {
+                    visible: root.showShortcutHints
+                    anchors {
+                        right: parent.right
+                        bottom: parent.bottom
+                        rightMargin: 5
+                        bottomMargin: 1
+                    }
+                    z: 5
+                    font.pixelSize: 9
+                    font.weight: Font.DemiBold
+                    color: root.showDueTasks ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
+                    opacity: 0.8
+                    text: "<u>T</u>"
+                    textFormat: Text.StyledText
                 }
             }
 
@@ -1371,6 +1401,47 @@ Item {
                                     color: Appearance.colors.colPrimary
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Keyboard shortcuts of the current mode, shown while the sidebar's "?" hints are on
+        Rectangle {
+            visible: root.showShortcutHints
+            Layout.fillWidth: true
+            implicitHeight: shortcutFlow.implicitHeight + 12
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colMenuChromeOverlay
+
+            Flow {
+                id: shortcutFlow
+                anchors {
+                    fill: parent
+                    margins: 6
+                }
+                spacing: 12
+                Repeater {
+                    model: root.shortcutHints
+                    delegate: Row {
+                        required property var modelData
+                        spacing: 4
+                        Repeater {
+                            model: modelData.keys
+                            delegate: KeyboardKey {
+                                required property string modelData
+                                anchors.verticalCenter: parent.verticalCenter
+                                key: modelData
+                                pixelSize: Appearance.font.pixelSize.smallest
+                            }
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            leftPadding: 2
+                            text: modelData.label
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colOnLayer1
                         }
                     }
                 }

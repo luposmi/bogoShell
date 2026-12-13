@@ -23,6 +23,7 @@ Rectangle {
     property bool dayViewOpen: false
     property bool weekViewOpen: false
     property bool showShortcutHints: false
+    property bool showCalendarShortcutHints: false
     property bool focused: false
     property bool suppressTabSwitchAnim: false
     readonly property int weekViewColumns: dayViewLoader.item?.visibleDayCount ?? 5
@@ -417,6 +418,7 @@ Rectangle {
         }
         sourceComponent: CalendarDayTimeline {
             objectName: "expandedCalendarTimeline"
+            showShortcutHints: root.showCalendarShortcutHints
             selectedDate: root.selectedDay
             showBackButton: true
             showWeekToggle: true

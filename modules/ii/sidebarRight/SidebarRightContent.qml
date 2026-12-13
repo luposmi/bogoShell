@@ -110,8 +110,14 @@ Item {
         if (focused && focused.cursorPosition !== undefined && focused.text !== undefined)
             return false;
 
-        if (root.dayViewOpen)
+        if (root.dayViewOpen) {
+            if ((event.key === Qt.Key_Question || event.text === "?")
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                root.showShortcutHints = !root.showShortcutHints;
+                return true;
+            }
             return bottomWidgetGroup.handleExpandedCalendarKey(event);
+        }
 
         if (root.focusSection === "bottom") {
             bottomWidgetGroup.handleKey(event);
@@ -315,6 +321,7 @@ Item {
             BottomWidgetGroup {
                 id: bottomWidgetGroup
                 showShortcutHints: root.outerShortcutHintsVisible
+                showCalendarShortcutHints: root.showShortcutHints && bottomWidgetGroup.dayViewOpen
                 focused: root.focusSection === "bottom" && !bottomWidgetGroup.dayViewOpen
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: bottomWidgetGroup.dayViewOpen

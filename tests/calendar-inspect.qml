@@ -83,7 +83,10 @@ ShellRoot {
             } else if (root.phase === 2) {
                 if ((t.dueTasksByDay[t.visibleDays[0].dateKey] ?? []).length < 1)
                     return;
+                group.showCalendarShortcutHints = true;
+                root.check(t.showShortcutHints && t.shortcutHints[1].keys[0] === "S", "hints list the normal keys");
                 root.check(root.key(Qt.Key_S) && t.inspectMode, "s enters inspect mode");
+                root.check(t.shortcutHints[0].label === "Previous / next item", "hints switch to inspect keys");
                 root.check(root.title() === "Holiday", "starts on the first item of a day that is not today: " + root.title());
                 root.key(Qt.Key_J);
                 root.check(root.title() === "Pay rent", "j reaches the due task: " + root.title());
