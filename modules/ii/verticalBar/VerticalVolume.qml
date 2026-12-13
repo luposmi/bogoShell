@@ -23,11 +23,7 @@ MouseArea {
     }
 
     onWheel: event => {
-        if (event.angleDelta.y > 0) {
-            Audio.incrementVolume();
-        } else if (event.angleDelta.y < 0) {
-            Audio.decrementVolume();
-        }
+        Audio.adjustVolumeFromWheel(event);
         event.accepted = true;
     }
 

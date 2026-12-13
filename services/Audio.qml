@@ -21,6 +21,7 @@ Singleton {
     property string audioTheme: Config.options.sounds.theme
     readonly property bool usePulseFallback: !(Pipewire.defaultAudioSink?.ready ?? false)
     property real pactlVolume: 0
+    property real pactlPendingDelta: 0
     property bool pactlMuted: false
     property real value: !usePulseFallback ? (sink?.audio?.volume ?? 0) : pactlVolume
     property bool muted: !usePulseFallback ? (sink?.audio?.muted ?? false) : pactlMuted
@@ -71,26 +72,45 @@ Singleton {
         }
     }
 
-    function incrementVolume() {
+    function adjustVolume(delta) {
+        if (!delta || isNaN(delta))
+            return;
         if (!usePulseFallback && Audio.sink?.audio) {
-            const currentVolume = Audio.value;
-            const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
-            Audio.sink.audio.volume = Math.min(1, Audio.sink.audio.volume + step);
+            Audio.sink.audio.volume = Math.max(0, Math.min(1, Audio.sink.audio.volume + delta));
         } else {
-            const nextPct = Math.min(100, Math.round(Audio.pactlVolume * 100) + 5);
+            root.pactlPendingDelta += delta;
+            const pctStep = Math.trunc(root.pactlPendingDelta * 100);
+            if (pctStep === 0)
+                return;
+            root.pactlPendingDelta -= pctStep / 100.0;
+            const nextPct = Math.max(0, Math.min(100, Math.round(Audio.pactlVolume * 100) + pctStep));
+            root.pactlVolume = nextPct / 100.0;
             Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@", `${nextPct}%`]);
         }
     }
-    
-    function decrementVolume() {
-        if (!usePulseFallback && Audio.sink?.audio) {
-            const currentVolume = Audio.value;
-            const step = currentVolume < 0.1 ? 0.01 : 0.02 || 0.2;
-            Audio.sink.audio.volume -= step;
-        } else {
-            const nextPct = Math.max(0, Math.round(Audio.pactlVolume * 100) - 5);
-            Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@", `${nextPct}%`]);
+
+    function adjustVolumeFromWheel(event) {
+        if (!event)
+            return;
+        let delta = 0;
+        if (event.pixelDelta && event.pixelDelta.y !== 0) {
+            delta = event.pixelDelta.y * 0.0012;
+        } else if (event.angleDelta && event.angleDelta.y !== 0) {
+            const step = Audio.value < 0.1 ? 0.02 : 0.04;
+            delta = (event.angleDelta.y / 120.0) * step;
         }
+        if (delta !== 0)
+            adjustVolume(delta);
+    }
+
+    function incrementVolume() {
+        const step = (!usePulseFallback && Audio.sink?.audio) ? (Audio.value < 0.1 ? 0.01 : 0.02) : 0.05;
+        adjustVolume(step);
+    }
+
+    function decrementVolume() {
+        const step = (!usePulseFallback && Audio.sink?.audio) ? (Audio.value < 0.1 ? 0.01 : 0.02) : 0.05;
+        adjustVolume(-step);
     }
 
     // PulseAudio fallback listeners

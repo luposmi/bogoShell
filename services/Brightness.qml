@@ -27,28 +27,79 @@ Singleton {
         return monitors.find(m => m.screen === screen);
     }
 
-    function increaseBrightness(): void {
-        // if gamma is not yet 100, first increase gamma
-        if (Hyprsunset.gamma !== 100) {
-            Hyprsunset.setGamma(Hyprsunset.gamma + 5);
-            return;
-        }
+    property real gammaPendingDelta: 0
 
-        const focusedName = Hyprland.focusedMonitor.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
-        if (monitor)
-            monitor.setBrightness(monitor.brightness + 0.05);
+    function resolveTargetMonitor(targetScreen): var {
+        if (targetScreen) {
+            const byScreen = getMonitorForScreen(targetScreen);
+            if (byScreen)
+                return byScreen;
+        }
+        const focusedName = Hyprland.focusedMonitor?.name;
+        return monitors.find(m => focusedName === m.screen.name) ?? monitors[0] ?? null;
+    }
+
+    function applyGammaDelta(gammaDelta: real): void {
+        root.gammaPendingDelta += gammaDelta;
+        const intStep = Math.trunc(root.gammaPendingDelta);
+        if (intStep === 0)
+            return;
+        root.gammaPendingDelta -= intStep;
+        Hyprsunset.setGamma(Hyprsunset.gamma + intStep);
+    }
+
+    function adjustBrightness(delta: real, targetScreen): void {
+        if (!delta || isNaN(delta))
+            return;
+        const monitor = resolveTargetMonitor(targetScreen);
+        if (delta > 0) {
+            if (Hyprsunset.gamma < 100) {
+                const gammaDelta = delta * 100;
+                const remainingGamma = 100 - Hyprsunset.gamma;
+                if (gammaDelta < remainingGamma) {
+                    applyGammaDelta(gammaDelta);
+                    return;
+                }
+                root.gammaPendingDelta = 0;
+                Hyprsunset.setGamma(100);
+                delta -= remainingGamma / 100.0;
+            }
+            if (monitor && delta > 0)
+                monitor.setBrightness(monitor.brightness + delta);
+        } else {
+            if (monitor && monitor.brightness > 0) {
+                const nextBrightness = monitor.brightness + delta;
+                if (nextBrightness >= 0) {
+                    monitor.setBrightness(nextBrightness);
+                } else {
+                    monitor.setBrightness(0);
+                    applyGammaDelta(nextBrightness * 100);
+                }
+            } else {
+                applyGammaDelta(delta * 100);
+            }
+        }
+    }
+
+    function adjustBrightnessFromWheel(event, targetScreen): void {
+        if (!event)
+            return;
+        let delta = 0;
+        if (event.pixelDelta && event.pixelDelta.y !== 0) {
+            delta = event.pixelDelta.y * 0.0012;
+        } else if (event.angleDelta && event.angleDelta.y !== 0) {
+            delta = (event.angleDelta.y / 120.0) * 0.05;
+        }
+        if (delta !== 0)
+            adjustBrightness(delta, targetScreen);
+    }
+
+    function increaseBrightness(): void {
+        adjustBrightness(0.05, null);
     }
 
     function decreaseBrightness(): void {
-        const focusedName = Hyprland.focusedMonitor.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
-        if (monitor && monitor.brightness > 0) 
-            monitor.setBrightness(monitor.brightness - 0.05);
-        // if brightness is 0, then decrease gamma
-        else {
-            Hyprsunset.setGamma(Hyprsunset.gamma - 5);
-        }
+        adjustBrightness(-0.05, null);
     }
 
     reloadableId: "brightness"
@@ -98,6 +149,7 @@ Singleton {
         property bool isDdc
         property string busNum
         property int rawMaxBrightness: 100
+        property int lastSyncedRaw: -1
         property real brightness
         property real brightnessMultiplier: 1.0
         property real multipliedBrightness: Math.max(0, Math.min(1, brightness * (Config.options.light.antiFlashbang.enable ? brightnessMultiplier : 1)))
@@ -120,8 +172,11 @@ Singleton {
         }
         onMultipliedBrightnessChanged: {
             if (!monitor.ready || monitor.syncingFromHardware) return;
-            if (monitor.animateChanges) syncBrightness();
-            else setTimer.restart();
+            if (monitor.isDdc) {
+                setTimer.restart();
+            } else if (!setTimer.running) {
+                setTimer.start();
+            }
         }
 
         function initialize() {
@@ -142,6 +197,7 @@ Singleton {
                         const wasReady = monitor.ready;
                         monitor.syncingFromHardware = true;
                         monitor.rawMaxBrightness = maxVal;
+                        monitor.lastSyncedRaw = curVal;
                         monitor.brightness = curVal / maxVal;
                         monitor.ready = true;
                         monitor.syncingFromHardware = false;
@@ -156,25 +212,27 @@ Singleton {
             }
         }
 
-        // We need a delay for DDC monitors because they can be quite slow and might act weird with rapid changes
+        // Coalesce rapid updates: 300ms debounce for slow DDC monitors, 16ms (~60Hz) throttle for backlight
         property var setTimer: Timer {
             id: setTimer
-            interval: monitor.isDdc ? 300 : 0
+            interval: monitor.isDdc ? 300 : 16
+            repeat: false
             onTriggered: {
                 syncBrightness();
             }
         }
 
         function syncBrightness() {
-            const brightnessValue = Math.max(monitor.multipliedBrightness, 0);
+            const brightnessValue = Math.max(0, Math.min(1, monitor.multipliedBrightness));
+            const rawMax = Math.max(1, monitor.rawMaxBrightness);
+            const rawValue = Math.max(1, Math.min(rawMax, Math.round(brightnessValue * rawMax)));
+            if (rawValue === monitor.lastSyncedRaw)
+                return;
+            monitor.lastSyncedRaw = rawValue;
             if (isDdc) {
-                const rawValueRounded = Math.max(Math.floor(brightnessValue * monitor.rawMaxBrightness), 1);
-                setProc.exec(["ddcutil", "-b", busNum, "setvcp", "10", rawValueRounded]);
+                setProc.exec(["ddcutil", "-b", busNum, "setvcp", "10", rawValue]);
             } else {
-                const valuePercentNumber = Math.floor(brightnessValue * 100);
-                let valuePercent = `${valuePercentNumber}%`;
-                if (valuePercentNumber == 0) valuePercent = "1"; // Prevent fully black
-                setProc.exec(["brightnessctl", "--class", "backlight", "s", valuePercent, "--quiet"])
+                setProc.exec(["brightnessctl", "--class", "backlight", "s", String(rawValue), "--quiet"]);
             }
         }
 

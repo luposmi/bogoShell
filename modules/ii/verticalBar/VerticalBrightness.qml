@@ -3,12 +3,13 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.modules.ii.bar as Bar
 
 MouseArea {
     id: root
     property bool borderless: Config.options.bar.borderless
-    property var brightnessMonitor: Brightness.getMonitorForScreen(root.QsWindow.window?.screen)
+    property var brightnessMonitor: Brightness.getMonitorForScreen(root.QsWindow?.window?.screen)
     readonly property real brightnessValue: Math.max(0, Math.min(1, brightnessMonitor?.brightness ?? 0))
     readonly property int brightnessPercent: Math.round(brightnessValue * 100)
 
@@ -18,11 +19,7 @@ MouseArea {
     acceptedButtons: Qt.NoButton
 
     onWheel: event => {
-        if (event.angleDelta.y > 0) {
-            Brightness.increaseBrightness();
-        } else if (event.angleDelta.y < 0) {
-            Brightness.decreaseBrightness();
-        }
+        Brightness.adjustBrightnessFromWheel(event, root.brightnessMonitor?.screen ?? root.QsWindow?.window?.screen ?? null);
         event.accepted = true;
     }
 
