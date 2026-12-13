@@ -102,6 +102,11 @@ Singleton {
         const entry = DesktopEntries.byId(str);
         if (entry) return entry.icon;
 
+        // Windows whose class is not their desktop entry's id (StartupWMClass), e.g. Chromium --app windows
+        const lowerStr = str.toLowerCase();
+        const byClass = DesktopEntries.applications.values.find(e => e.startupClass && e.startupClass.toLowerCase() === lowerStr);
+        if (byClass) return byClass.icon;
+
         // Normal substitutions
         if (substitutions[str]) return substitutions[str];
         if (substitutions[str.toLowerCase()]) return substitutions[str.toLowerCase()];
