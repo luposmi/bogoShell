@@ -84,6 +84,44 @@ Singleton {
         }, null);
     }
 
+    function firstWindowForWorkspace(workspaceId) {
+        const windowsInThisWorkspace = HyprlandData.windowList.filter(w => w.workspace.id == workspaceId);
+        const tiledWindows = windowsInThisWorkspace.filter(w => !w.floating);
+        const candidates = tiledWindows.length > 0 ? tiledWindows : windowsInThisWorkspace;
+        return candidates.reduce((firstWin, win) => {
+            if (!firstWin)
+                return win;
+            const dx = (win?.at?.[0] ?? 0) - (firstWin?.at?.[0] ?? 0);
+            const dy = (win?.at?.[1] ?? 0) - (firstWin?.at?.[1] ?? 0);
+            return (dx < 0 || (dx === 0 && dy < 0)) ? win : firstWin;
+        }, null);
+    }
+
+    // Fullscreen state: 0 = none, 1 = maximized, 2 = fullscreen, 3 = both.
+    // The dotfiles' workspace fullscreen on scrolling layouts enlarges every tiled
+    // window at once, and navigation moves between them; the visible one is the
+    // workspace's last focused window, so prefer that.
+    function fullscreenWindowForWorkspace(workspaceId) {
+        const fullscreenWindows = HyprlandData.windowList
+            .filter(w => w.workspace.id == workspaceId && (w.fullscreen ?? 0) > 0);
+        const lastWindow = root.workspaceById[workspaceId]?.lastwindow;
+        const focused = fullscreenWindows.find(w => w.address === lastWindow);
+        if (focused)
+            return focused;
+        return fullscreenWindows.reduce((best, win) => (!best || win.fullscreen > best.fullscreen) ? win : best, null);
+    }
+
+    // A fullscreen window takes priority; otherwise scrolling workspaces are
+    // previewed by their first (leftmost, then topmost) window
+    function previewWindowForWorkspace(workspaceId) {
+        const fullscreenWindow = root.fullscreenWindowForWorkspace(workspaceId);
+        if (fullscreenWindow)
+            return fullscreenWindow;
+        if (root.workspaceById[workspaceId]?.tiledLayout === "scrolling")
+            return root.firstWindowForWorkspace(workspaceId);
+        return root.biggestWindowForWorkspace(workspaceId);
+    }
+
     Component.onCompleted: {
         updateAll();
     }

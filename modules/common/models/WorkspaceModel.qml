@@ -22,7 +22,7 @@ NestableObject {
     property list<bool> occupied: []
     property list<var> biggestWindow: occupied.map((_, index) => {
         const wsId = getWorkspaceIdAt(index);
-        var biggestWindow = HyprlandData.biggestWindowForWorkspace(wsId);
+        var biggestWindow = HyprlandData.previewWindowForWorkspace(wsId);
         return biggestWindow;
     })
 
