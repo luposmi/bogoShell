@@ -176,7 +176,9 @@ Scope {
             focus: GlobalStates.sidebarRightOpen
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) {
-                    if (sidebarContentLoader.item && sidebarContentLoader.item.dismissActiveSubView()) {
+                    // Esc backs out one level (sub view, focused section) first; Shift+Esc always closes
+                    const closeNow = (event.modifiers & Qt.ShiftModifier) !== 0;
+                    if (!closeNow && sidebarContentLoader.item && sidebarContentLoader.item.dismissActiveSubView()) {
                         event.accepted = true;
                         return;
                     }
