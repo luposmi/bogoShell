@@ -325,6 +325,11 @@ Singleton {
             root.decreaseBrightness();
         }
 
+        // Signed step in percent, continuing into gamma below zero like wheel scrolling
+        function adjust(percent: string): void {
+            root.adjustBrightness(parseFloat(percent) / 100, null);
+        }
+
         function refresh(): void {
             root.initializeMonitor(0);
         }
