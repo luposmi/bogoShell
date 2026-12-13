@@ -54,11 +54,18 @@ PanelWindow {
     property bool contentRegionOpacity: Config.options.regionSelector.targetRegions.contentRegionOpacity
 
     // Vars for indicators
-    readonly property var windows: [...HyprlandData.windowList].sort((a, b) => {
-        // Sort floating=true windows before others
-        if (a.floating === b.floating) return 0;
-        return a.floating ? -1 : 1;
-    })
+    // Window geometry read at capture time: the shared list can lag behind a scrolling
+    // workspace, whose view keeps moving after the last Hyprland event.
+    property var capturedWindows: null
+    // Top-most first: fullscreen, then floating, then most recently focused
+    readonly property var windows: [...(root.capturedWindows ?? HyprlandData.windowList)]
+        .filter(w => w.mapped !== false && !w.hidden)
+        .sort((a, b) => {
+            const fullscreen = (b.fullscreen > 0) - (a.fullscreen > 0);
+            if (fullscreen !== 0) return fullscreen;
+            if (a.floating !== b.floating) return a.floating ? -1 : 1;
+            return (a.focusHistoryID ?? 0) - (b.focusHistoryID ?? 0);
+        })
     readonly property var layers: HyprlandData.layers
     readonly property real falsePositivePreventionRatio: 0.5
 
@@ -89,6 +96,7 @@ PanelWindow {
             size: [window.size[0], window.size[1]],
             class: window.class,
             title: window.title,
+            fullscreen: window.fullscreen > 0,
         }
     })
     readonly property list<var> layerRegions: {
@@ -125,11 +133,16 @@ PanelWindow {
     property real targetedRegionY: -1
     property real targetedRegionWidth: 0
     property real targetedRegionHeight: 0
+    property var targetedWindow: null
+    // Set when a click picked a window: crop it exactly and keep its rounded corners clean
+    property var snipWindow: null
     function targetedRegionValid() {
         return (root.targetedRegionX >= 0 && root.targetedRegionY >= 0)
     }
     function setRegionToTargeted() {
-        const padding = Config.options.regionSelector.targetRegions.selectionPadding; // Make borders not cut off n stuff
+        root.snipWindow = root.targetedWindow;
+        // Windows are cropped exactly: padding would add their border and the wallpaper around it
+        const padding = root.targetedWindow ? 0 : Config.options.regionSelector.targetRegions.selectionPadding;
         root.regionX = root.targetedRegionX - padding;
         root.regionY = root.targetedRegionY - padding;
         root.regionWidth = root.targetedRegionWidth + padding * 2;
@@ -137,6 +150,7 @@ PanelWindow {
     }
 
     function updateTargetedRegion(x, y) {
+        root.targetedWindow = null;
         // Image regions
         const clickedRegion = root.imageRegions.find(region => {
             return region.at[0] <= x && x <= region.at[0] + region.size[0] && region.at[1] <= y && y <= region.at[1] + region.size[1];
@@ -166,6 +180,7 @@ PanelWindow {
             return region.at[0] <= x && x <= region.at[0] + region.size[0] && region.at[1] <= y && y <= region.at[1] + region.size[1];
         });
         if (clickedWindow) {
+            root.targetedWindow = clickedWindow;
             root.targetedRegionX = clickedWindow.at[0];
             root.targetedRegionY = clickedWindow.at[1];
             root.targetedRegionWidth = clickedWindow.size[0];
@@ -183,6 +198,26 @@ PanelWindow {
     property real regionHeight: Math.abs(draggingY - dragStartY)
     property real regionX: Math.min(dragStartX, draggingX)
     property real regionY: Math.min(dragStartY, draggingY)
+
+    property int windowRounding: 0
+    property real windowRoundingPower: 2
+    Process {
+        id: windowSnapshotProc
+        running: true
+        command: ["bash", "-c", "hyprctl clients -j; echo; echo '#rounding'; hyprctl getoption decoration:rounding -j; echo; echo '#rounding'; hyprctl getoption decoration:rounding_power -j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const parts = text.split("\n#rounding\n");
+                    root.capturedWindows = JSON.parse(parts[0]);
+                    root.windowRounding = JSON.parse(parts[1]).int ?? 0;
+                    root.windowRoundingPower = JSON.parse(parts[2]).float ?? 2;
+                } catch (e) {
+                    console.warn("[Region Selector] Could not read window geometry:", e);
+                }
+            }
+        }
+    }
 
     // Screenshot stuff
     TempScreenshotProcess {
@@ -265,11 +300,18 @@ PanelWindow {
             root.dismiss();
         }
 
-        // Clamp region to screen bounds
-        root.regionX = Math.max(0, Math.min(root.regionX, root.screen.width - root.regionWidth));
-        root.regionY = Math.max(0, Math.min(root.regionY, root.screen.height - root.regionHeight));
-        root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
-        root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
+        // Clip the region to the screen (a window on a scrolling workspace can stick out)
+        const right = Math.min(root.regionX + root.regionWidth, root.screen.width);
+        const bottom = Math.min(root.regionY + root.regionHeight, root.screen.height);
+        const clipped = root.regionX < 0 || root.regionY < 0
+            || root.regionX + root.regionWidth > root.screen.width || root.regionY + root.regionHeight > root.screen.height;
+        root.regionX = Math.max(0, root.regionX);
+        root.regionY = Math.max(0, root.regionY);
+        root.regionWidth = Math.max(0, right - root.regionX);
+        root.regionHeight = Math.max(0, bottom - root.regionY);
+        // Rounded window corners show the wallpaper: make them transparent when the whole window is in the shot
+        const cornerRadius = (root.snipWindow && !root.snipWindow.fullscreen && !clipped)
+            ? root.windowRounding * root.monitorScale : 0;
 
         // Adjust action
         if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit) {
@@ -286,7 +328,9 @@ PanelWindow {
             root.regionHeight * root.monitorScale, //
             root.screenshotPath, //
             screenshotAction, //
-            screenshotDir
+            screenshotDir, //
+            cornerRadius, //
+            root.windowRoundingPower
         )
         Quickshell.execDetached(command);
         if (root.action == RegionSelection.SnipAction.Record || root.action == RegionSelection.SnipAction.RecordWithSound) {
@@ -305,10 +349,14 @@ PanelWindow {
         }
     }
 
-    ScreencopyView { // For freezing
+    // The frozen frame is the captured file itself: a fresh ScreencopyView comes back empty
+    // right after a shell start, which showed the blurred wallpaper behind the overlay.
+    Image {
         anchors.fill: parent
-        live: false
-        captureSource: root.screen
+        source: root.preparationDone ? `file://${root.screenshotPath}` : ""
+        asynchronous: false
+        cache: false
+        smooth: false
         visible: root.phase === RegionSelection.Phase.Select
 
         focus: root.visible

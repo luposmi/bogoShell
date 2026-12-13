@@ -25,16 +25,28 @@ Singleton {
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
     property string fileUploadApiEndpoint: "https://uguu.se/upload"
 
-    function getCommand(x, y, width, height, screenshotPath, action, saveDir = "") {
+    function getCommand(x, y, width, height, screenshotPath, action, saveDir = "", cornerRadius = 0, cornerPower = 2) {
         // Set command for action
         const rx = Math.round(x);
         const ry = Math.round(y);
         const rw = Math.round(width);
         const rh = Math.round(height);
+        // Optional transparent window corners, shaped like Hyprland's rounding
+        // (a superellipse with exponent cornerPower) and drawn into one alpha tile per corner
+        const r = Math.round(cornerRadius);
+        const corner = `clamp(0.5+(1-pow(pow((${r}-i-0.5)/${r},${cornerPower})+pow((${r}-j-0.5)/${r},${cornerPower}),1/${cornerPower}))*${r})`
+        const roundCorners = r > 0
+            ? ` \\( -size ${r}x${r} xc:black -fx '${corner}' -write mpr:corner +delete \\)`
+                + ` \\( +clone -alpha off -fill white -colorize 100`
+                + ` mpr:corner -gravity northwest -composite \\( mpr:corner -flop \\) -gravity northeast -composite`
+                + ` \\( mpr:corner -flip \\) -gravity southwest -composite \\( mpr:corner -flip -flop \\) -gravity southeast -composite \\)`
+                + ` -alpha off -compose CopyOpacity -composite`
+            : ""
         const cropBase = `magick ${StringUtils.shellSingleQuoteEscape(screenshotPath)} `
-            + `-crop ${rw}x${rh}+${rx}+${ry} +repage`
-        const cropToStdout = `${cropBase} -`
-        const cropInPlace = `${cropBase} '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
+            + `-crop ${rw}x${rh}+${rx}+${ry} +repage${roundCorners}`
+        // The temporary capture is PPM: write PNG for the clipboard, editors, OCR and uploads
+        const cropToStdout = `${cropBase} png:-`
+        const cropInPlace = `${cropBase} 'png:${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
         const uploadAndGetUrl = (filePath) => {
