@@ -24,6 +24,7 @@ Scope {
     property int popupHeight: 430
     property var items: []
     property string searchText: ""
+    property bool showSelectionIndicator: false
 
     signal itemActivated(var item)
     signal dismissed()
@@ -158,6 +159,7 @@ Scope {
 
                             TextInput {
                                 id: searchInput
+                                objectName: "popupSearchInput"
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -269,6 +271,7 @@ Scope {
 
                     ListView {
                         id: listView
+                        objectName: "popupResultList"
                         anchors.fill: parent
                         clip: true
                         spacing: 2
@@ -373,6 +376,21 @@ Scope {
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         font.weight: Font.Medium
                                         color: Appearance.colors.colPrimary
+                                    }
+
+                                    Item {
+                                        Layout.alignment: Qt.AlignVCenter
+                                        Layout.preferredWidth: 20
+                                        Layout.preferredHeight: 20
+                                        visible: root.showSelectionIndicator
+
+                                        MaterialSymbol {
+                                            anchors.centerIn: parent
+                                            visible: rowDelegate.isSelected
+                                            text: "keyboard_return"
+                                            iconSize: 20
+                                            color: Appearance.colors.colPrimary
+                                        }
                                     }
                                 }
 

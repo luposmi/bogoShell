@@ -24,6 +24,7 @@ Scope {
     PanelLoader { component: Cheatsheet {} }
     PanelLoader { component: ClockPopup {} }
     PanelLoader { component: Launcher {} }
+    PanelLoader { component: WindowSearch {} }
     PanelLoader { component: Lock {} }
     PanelLoader { component: MediaControls {} }
     PanelLoader { component: NotificationPopup {} }
