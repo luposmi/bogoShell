@@ -89,11 +89,16 @@ ShellRoot {
                 root.check(!root.controller.searchQuery && Taskwarrior.pendingStates[root.activeUuid] === "stopping", "Shift S reserved and optimistic stop");
                 root.phase = 1;
             } else if (root.phase === 1 && !Taskwarrior.pendingStates[root.activeUuid] && Taskwarrior.currentJob === null) {
-                root.check(root.controller.selectedUuid === root.activeUuid && Taskwarrior.activeTasks.length === 0, "UUID selection follows stop");
+                root.check(root.controller.selectedUuid.indexOf("aaaa") === 0
+                    && root.controller.selectedPosition === 0 && Taskwarrior.activeTasks.length === 0, "stop keeps selection at its row instead of following the task");
+                root.controller.selectTask(root.activeUuid);
+                root.check(root.controller.selectedPosition === 2, "stopped task is now the third task");
                 driver.keyClick(Qt.Key_S, Qt.ShiftModifier);
                 root.phase = 2;
             } else if (root.phase === 2 && !Taskwarrior.pendingStates[root.activeUuid] && Taskwarrior.currentJob === null) {
-                root.check(root.controller.selectedUuid === root.activeUuid && Taskwarrior.activeTasks.length === 1, "UUID selection follows start");
+                root.check(root.controller.selectedUuid.indexOf("bbbb") === 0
+                    && root.controller.selectedPosition === 2 && Taskwarrior.activeTasks.length === 1, "start keeps selection at its row when the task moves to the top");
+                root.controller.selectTask(root.activeUuid);
                 driver.keyClick(Qt.Key_Return);
                 root.phase = 3;
             } else if (root.phase === 3 && !Taskwarrior.tasks.some(t => t.uuid === root.activeUuid) && Taskwarrior.currentJob === null) {
@@ -188,7 +193,7 @@ ShellRoot {
                 root.check(exam.priority === "M" && exam.project === "uni" && !exam.isOverdue, "N-cycled task added for tomorrow in General");
                 driver.keyClick(Qt.Key_Escape);
                 root.check(!GlobalStates.clockPopupOpen, "Escape closes popup");
-                console.log("PASS: focus, keyboard navigation, search, UUID selection, completion and Shift+T quick-add");
+                console.log("PASS: focus, keyboard navigation, search, selection stays on its row after start/stop, completion and Shift+T quick-add");
                 Qt.quit();
             }
         }

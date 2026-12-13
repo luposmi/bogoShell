@@ -158,6 +158,7 @@ Scope {
                 property string searchQuery: ""
                 property string selectedUuid: ""
                 property int selectedPosition: 0
+                property bool selectedTaskStarted: false
                 property bool addMode: false
                 property string addStep: "priority"
                 property int addDueDayOffset: 0
@@ -283,6 +284,7 @@ Scope {
                 function selectTask(uuid) {
                     selectedUuid = uuid;
                     selectedPosition = Math.max(0, taskRows.findIndex(row => row.task.uuid === uuid));
+                    selectedTaskStarted = Boolean(taskRows[selectedPosition]?.task.start);
                     const index = rows.findIndex(row => row.type === "task" && row.task.uuid === uuid);
                     taskList.currentIndex = index;
                     if (index >= 0)
@@ -296,7 +298,10 @@ Scope {
                         return;
                     }
                     const matching = taskRows.find(row => row.task.uuid === selectedUuid);
-                    selectTask(matching ? selectedUuid : taskRows[Math.min(selectedPosition, taskRows.length - 1)].task.uuid);
+                    // Starting or stopping moves tasks between sections; keep the cursor's row.
+                    const startStateChanged = matching && Boolean(matching.task.start) !== selectedTaskStarted;
+                    selectTask(matching && !startStateChanged ? selectedUuid
+                        : taskRows[Math.min(selectedPosition, taskRows.length - 1)].task.uuid);
                 }
 
                 function moveSelection(delta) {

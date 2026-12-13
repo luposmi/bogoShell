@@ -48,7 +48,7 @@ def main():
         output = result.stdout + result.stderr
         assert result.returncode == 0 and "PASS:" in output and "FAIL:" not in output, output
         assert not (work / "collision").exists(), "Task commands overlapped"
-        print("PASS: popup focus, keyboard navigation, search, UUID selection and completion")
+        print("PASS: popup focus, keyboard navigation, search, selection stays on its row after start/stop, and completion")
 
 
 if __name__ == "__main__":
