@@ -63,12 +63,6 @@ ButtonMouseArea {
         else if (mouse.button == Qt.BackButton) 
             toggleSpecial()
     }
-    onWheel: event => {
-        if (event.angleDelta.y < 0)
-            Hyprland.dispatch(`hl.dsp.focus({workspace = "r+1"})`);
-        else if (event.angleDelta.y > 0)
-            Hyprland.dispatch(`hl.dsp.focus({workspace = "r-1"})`);
-    }
 
     // Indications
     Item {
