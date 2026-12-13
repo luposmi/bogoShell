@@ -12,6 +12,72 @@ Scope {
     id: root
 
     property var pathCommands: []
+    property bool stacked: false
+    property var pendingLaunch: null
+    property bool pendingStacked: false
+    property string launchAnchor: ""
+    property string pendingAnchor: ""
+    readonly property var activeWindow: HyprlandData.windowList.find(window => window.focusHistoryID === 0)
+    property int closeChecksLeft: 0
+
+    function open(stackedMode = false) {
+        root.stacked = stackedMode;
+        root.launchAnchor = root.activeWindow?.address || "";
+        GlobalStates.searchOpen = true;
+    }
+
+    function toggle(stackedMode = false) {
+        if (GlobalStates.searchOpen && root.stacked === stackedMode)
+            GlobalStates.searchOpen = false;
+        else
+            root.open(stackedMode);
+    }
+
+    function executePendingLaunch() {
+        const item = root.pendingLaunch;
+        root.pendingLaunch = null;
+        if (item?.data)
+            item.data.execute();
+        else if (item?.command)
+            Quickshell.execDetached(["bash", "-c", `PATH="$HOME/.local/bin:$HOME/.config/scripts:$PATH" ${item.command}`]);
+    }
+
+    Timer {
+        id: retryPopupClose
+        interval: 16
+        onTriggered: popupCloseProbe.running = true
+    }
+
+    Process {
+        id: popupCloseProbe
+        command: ["hyprctl", "-j", "layers"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!root.pendingLaunch)
+                    return;
+                if (!text.includes('"quickshell:launcher"')) {
+                    const className = root.pendingLaunch.data?.startupClass || "";
+                    prepareLaunch.command = ["hyprctl", "repl",
+                        `bogoShellPrepareLaunch(${root.pendingStacked ? JSON.stringify(className) : "false"}, ${JSON.stringify(root.pendingAnchor)})`];
+                    prepareLaunch.running = true;
+                } else if (--root.closeChecksLeft > 0) {
+                    retryPopupClose.restart();
+                } else {
+                    console.warn("[Launcher] Popup did not release its keyboard focus");
+                    root.pendingLaunch = null;
+                }
+            }
+        }
+    }
+
+    Process {
+        id: prepareLaunch
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0)
+                console.warn("[Launcher] Could not prepare stacked placement; using normal placement");
+            root.executePendingLaunch();
+        }
+    }
 
     Process {
         id: loadCommandsProc
@@ -33,6 +99,8 @@ Scope {
         function onSearchOpenChanged() {
             if (GlobalStates.searchOpen && root.pathCommands.length === 0)
                 loadCommandsProc.running = true;
+            if (!GlobalStates.searchOpen)
+                root.stacked = false;
         }
     }
 
@@ -67,10 +135,12 @@ Scope {
 
     CenteredPopupMenu {
         id: menu
+        objectName: "applicationLauncherMenu"
         open: GlobalStates.searchOpen
         layerNamespace: "quickshell:launcher"
-        placeholderText: Translation.tr("Launch app or run command ($cmd)...")
-        headerIcon: menu.searchText.trim().startsWith("$") ? "terminal" : "search"
+        placeholderText: root.stacked ? Translation.tr("Launch app stacked in current column ($cmd)...")
+            : Translation.tr("Launch app or run command ($cmd)...")
+        headerIcon: menu.searchText.trim().startsWith("$") ? "terminal" : root.stacked ? "view_agenda" : "search"
         emptyText: menu.searchText.trim().startsWith("$")
             ? Translation.tr("No matching commands")
             : Translation.tr("No matching applications")
@@ -154,12 +224,14 @@ Scope {
         }
 
         onItemActivated: item => {
+            if (root.pendingLaunch || (!item?.data && !item?.command))
+                return;
+            root.pendingLaunch = item;
+            root.pendingStacked = root.stacked;
+            root.pendingAnchor = root.launchAnchor;
             GlobalStates.searchOpen = false;
-            if (item?.data) {
-                item.data.execute();
-            } else if (item?.command) {
-                Quickshell.execDetached(["bash", "-c", `PATH="$HOME/.local/bin:$HOME/.config/scripts:$PATH" ${item.command}`]);
-            }
+            root.closeChecksLeft = 30;
+            popupCloseProbe.running = true;
         }
 
         onDismissed: {
@@ -171,11 +243,15 @@ Scope {
         target: "launcher"
 
         function toggle(): void {
-            GlobalStates.searchOpen = !GlobalStates.searchOpen;
+            root.toggle();
         }
 
         function open(): void {
-            GlobalStates.searchOpen = true;
+            root.open();
+        }
+
+        function openStacked(): void {
+            root.open(true);
         }
 
         function close(): void {
@@ -187,8 +263,12 @@ Scope {
         name: "launcherToggle"
         description: "Toggles centered application launcher"
 
-        onPressed: {
-            GlobalStates.searchOpen = !GlobalStates.searchOpen;
-        }
+        onPressed: root.toggle()
+    }
+
+    GlobalShortcut {
+        name: "launcherStackToggle"
+        description: "Launch a window stacked in the current scrolling column"
+        onPressed: root.toggle(true)
     }
 }
