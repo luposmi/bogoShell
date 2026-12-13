@@ -83,6 +83,8 @@ Item {
     }
 
     function dismissActiveSubView() {
+        if (bottomWidgetGroup.exitCalendarInspect())
+            return true;
         if (bottomWidgetGroup.dismissActiveTabSubView())
             return true;
         if (root.focusSection === "bottom" && !bottomWidgetGroup.dayViewOpen) {

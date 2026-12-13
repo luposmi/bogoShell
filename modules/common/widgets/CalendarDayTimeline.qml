@@ -7,6 +7,7 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "calendar_inspect.js" as Inspect
 
 /**
  * Reusable 08:00–24:00 Day / Week calendar timeline backed by `services/Calendar.qml`.
@@ -15,6 +16,8 @@ import QtQuick.Layouts
  *   when any visible day has an appointment before 08:00.
  * - Supports Week mode starting Monday: shows Mon–Fri unless Saturday or Sunday
  *   has calendar events or visible due tasks, in which case it shows Mon–Sun.
+ * - Inspect mode (`toggleInspect`): select appointments and due tasks of the selected day,
+ *   move with `inspectMove`, and show their details over the calendar.
  */
 Item {
     id: root
@@ -47,6 +50,114 @@ Item {
 
     function toggleDueTasks() {
         root.showDueTasks = !root.showDueTasks;
+    }
+
+    // Inspect mode: the inspected day is always the selected day; `inspectPos` remembers
+    // the vertical position so moving across days lands on the item at the same height.
+    property bool inspectMode: false
+
+    property string inspectKey: ""
+    property real inspectPos: root.defaultStartHour * 60
+    readonly property var inspectItems: root.inspectMode
+        ? Inspect.dayItems(Calendar.eventsForDate(root.selectedDate), root.dueTasksByDay[root.selectedDateKey] ?? [])
+        : []
+    readonly property var inspectedItem: {
+        const index = Inspect.indexOfKey(root.inspectItems, root.inspectKey);
+        return index === -1 ? null : root.inspectItems[index];
+    }
+    readonly property int inspectedDayIndex: Math.max(0, root.visibleDays.findIndex(day => day.dateKey === root.selectedDateKey))
+
+    function isInspected(key, dateKey) {
+        return root.inspectMode && root.inspectKey === key && dateKey === root.selectedDateKey;
+    }
+
+    function selectInspectKey(key) {
+        root.inspectKey = key;
+        const index = Inspect.indexOfKey(root.inspectItems, key);
+        if (index !== -1)
+            root.inspectPos = root.inspectItems[index].pos;
+        Qt.callLater(() => { if (root) root.scrollInspectedIntoView(); });
+    }
+
+    function toggleInspect() {
+        if (root.inspectMode) {
+            root.exitInspect();
+            return;
+        }
+        root.inspectMode = true;
+        const now = new Date();
+        const nowMin = root.isToday ? now.getHours() * 60 + now.getMinutes() : -1;
+        root.selectInspectKey(Inspect.initialKey(root.inspectItems, nowMin));
+    }
+
+    function exitInspect() {
+        root.inspectMode = false;
+        root.inspectKey = "";
+    }
+
+    // Click on a card: inspect it directly.
+    function inspectAt(date, key) {
+        if (Calendar.dateKey(date) !== root.selectedDateKey) {
+            root.selectedDate = date;
+            root.dateSelected(date);
+        }
+        root.inspectMode = true;
+        root.selectInspectKey(key);
+    }
+
+    function selectDay(date) {
+        root.selectedDate = date;
+        root.dateSelected(date);
+    }
+
+    function inspectMove(dx, dy) {
+        if (!root.inspectMode)
+            return;
+        if (dy !== 0) {
+            root.selectInspectKey(Inspect.moveVertical(root.inspectItems, root.inspectKey, dy));
+            return;
+        }
+        if (!root.weekMode) {
+            root.shiftPeriod(dx);
+            return;
+        }
+        const next = root.inspectedDayIndex + dx;
+        if (next >= 0 && next < root.visibleDays.length) {
+            root.selectDay(root.visibleDays[next].date);
+            return;
+        }
+        // Past the edge of the week: continue at the facing edge of the neighbouring week
+        root.shiftPeriod(dx);
+        const days = root.visibleDays;
+        root.selectDay((dx < 0 ? days[days.length - 1] : days[0]).date);
+    }
+
+    function scrollInspectedDetails(direction) {
+        inspectDetails.scrollBy(direction);
+    }
+
+    function scrollInspectedIntoView() {
+        const item = root.inspectedItem;
+        if (!item || item.kind !== "event" || !root.scrollable)
+            return;
+        const top = root.timelineTopPadding + ((item.data.displayStartMin - root.startHour * 60) / 60) * root.hourHeight;
+        const bottom = root.timelineTopPadding + ((item.data.displayEndMin - root.startHour * 60) / 60) * root.hourHeight;
+        const maxY = Math.max(0, timelineFlickable.contentHeight - timelineFlickable.height);
+        if (top < timelineFlickable.contentY)
+            timelineFlickable.contentY = Math.max(0, top - 8);
+        else if (Math.min(bottom, top + timelineFlickable.height - 16) > timelineFlickable.contentY + timelineFlickable.height)
+            timelineFlickable.contentY = Math.min(maxY, Math.min(bottom, top + timelineFlickable.height - 16) - timelineFlickable.height + 8);
+    }
+
+    // Keep a valid selection when the day, the due tasks or the synced events change
+    onInspectItemsChanged: {
+        if (!root.inspectMode)
+            return;
+        const key = Inspect.resolveKey(root.inspectItems, root.inspectKey, root.inspectPos);
+        if (key !== root.inspectKey) {
+            root.inspectKey = key;
+            Qt.callLater(() => { if (root) root.scrollInspectedIntoView(); });
+        }
     }
 
     readonly property var dueTasksByDay: {
@@ -558,6 +669,7 @@ Item {
 
         // Weekday column headers (Week mode only)
         Row {
+            id: weekHeaderRow
             visible: root.weekMode
             Layout.fillWidth: true
             height: 30
@@ -588,6 +700,8 @@ Item {
                             color: dayHeaderCell.modelData.isToday
                                 ? Appearance.colors.colPrimary
                                 : (dayHeaderMouse.containsMouse ? Appearance.colors.colMenuChromeOverlay : "transparent")
+                            border.width: root.inspectMode && dayHeaderCell.modelData.isSelected ? 2 : 0
+                            border.color: Appearance.colors.colSecondary
 
                             Row {
                                 id: dayHeaderRow
@@ -670,6 +784,16 @@ Item {
                             width: 3
                             radius: 2
                             color: dayAllDayChip.calColor
+                        }
+
+                        InspectOutline {
+                            shown: root.isInspected("event:" + dayAllDayChip.modelData.id, root.selectedDateKey)
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.inspectAt(root.selectedDate, "event:" + dayAllDayChip.modelData.id)
                         }
 
                         RowLayout {
@@ -771,6 +895,20 @@ Item {
                                 width: 3
                                 radius: 2
                                 color: spanBar.calColor
+                            }
+
+                            InspectOutline {
+                                shown: root.inspectMode && root.inspectKey === "event:" + spanBar.ev.id
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: mouse => {
+                                    const column = Math.max(spanBar.modelData.startCol, Math.min(spanBar.modelData.endCol,
+                                        spanBar.modelData.startCol + Math.floor((mouse.x + spanBar.leftInset) / spanBar.colWidth)));
+                                    root.inspectAt(root.visibleDays[column].date, "event:" + spanBar.ev.id);
+                                }
                             }
 
                             RowLayout {
@@ -927,6 +1065,25 @@ Item {
                                         )
                                         border.width: 1
                                         border.color: ColorUtils.transparentize(accent, 0.50)
+                                        readonly property bool inspected: root.isInspected("task:" + modelData.uuid, taskDay.modelData.dateKey)
+                                        onInspectedChanged: {
+                                            if (!inspected)
+                                                return;
+                                            if (y < taskList.contentY)
+                                                taskList.contentY = y;
+                                            else if (y + height > taskList.contentY + taskList.height)
+                                                taskList.contentY = Math.max(0, y + height - taskList.height);
+                                        }
+
+                                        InspectOutline {
+                                            shown: taskCard.inspected
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.inspectAt(taskDay.modelData.date, "task:" + taskCard.modelData.uuid)
+                                        }
 
                                         StyledText {
                                             id: taskDescription
@@ -1069,6 +1226,13 @@ Item {
                                 color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.94)
                             }
 
+                            // The inspected day in Week mode
+                            Rectangle {
+                                visible: root.inspectMode && root.weekMode && dayCol.modelData.isSelected
+                                anchors.fill: parent
+                                color: ColorUtils.transparentize(Appearance.colors.colSecondary, 0.94)
+                            }
+
                             // Vertical day column divider (Week mode)
                             Rectangle {
                                 visible: root.weekMode && dayCol.index > 0
@@ -1100,6 +1264,8 @@ Item {
                                         readonly property int colIdx: modelData.column || 0
                                         readonly property real colGap: colCount > 1 ? 3 : 0
                                         readonly property real rawHeight: ((modelData.displayEndMin - modelData.displayStartMin) / 60) * root.hourHeight - 2
+                                        readonly property bool inspected: root.isInspected("event:" + modelData.id, dayCol.modelData.dateKey)
+                                        z: inspected ? 5 : 0
 
                                         x: (dayEventsArea.width / colCount) * colIdx
                                         y: ((modelData.displayStartMin - root.startHour * 60) / 60) * root.hourHeight + 1
@@ -1124,6 +1290,16 @@ Item {
                                             width: 3
                                             radius: 2
                                             color: eventCard.calColor
+                                        }
+
+                                        InspectOutline {
+                                            shown: eventCard.inspected
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.inspectAt(dayCol.modelData.date, "event:" + eventCard.modelData.id)
                                         }
 
                                         ColumnLayout {
@@ -1200,5 +1376,75 @@ Item {
                 }
             }
         }
+    }
+
+    // Details of the inspected item. Day mode: over the timeline, away from the selection.
+    // Week mode: over the days on the far side of the inspected day.
+    CalendarItemDetails {
+        id: inspectDetails
+        visible: root.inspectMode
+        z: 200
+        item: root.inspectedItem
+        dayDate: root.selectedDate
+        nowDate: root.nowDate
+
+        readonly property point flickPos: {
+            void root.width;
+            void root.height;
+            void timelineFlickable.y;
+            void timelineFlickable.height;
+            void root.anyAllDayEvents;
+            void root.weekMode;
+            return timelineFlickable.mapToItem(root, 0, 0);
+        }
+        readonly property real weekTop: {
+            void root.height;
+            void weekHeaderRow.y;
+            void root.weekMode;
+            return weekHeaderRow.mapToItem(root, 0, 0).y;
+        }
+        readonly property real trackX: flickPos.x + root.timeGutterWidth + 4
+        readonly property real trackWidth: Math.max(40, timelineFlickable.width - root.timeGutterWidth - 10)
+        readonly property real colWidth: trackWidth / Math.max(1, root.visibleDayCount)
+        readonly property int dayIndex: root.inspectedDayIndex
+        readonly property bool onRightSide: (root.visibleDayCount - 1 - dayIndex) >= dayIndex
+        readonly property real selectedTop: {
+            const item = root.inspectedItem;
+            if (!item || item.kind !== "event")
+                return 0;
+            return flickPos.y + root.timelineTopPadding - timelineFlickable.contentY
+                + ((item.data.displayStartMin - root.startHour * 60) / 60) * root.hourHeight;
+        }
+        readonly property bool selectionInLowerHalf: selectedTop > flickPos.y + timelineFlickable.height / 2
+
+        // Week mode: the free area beside the inspected day; the card keeps a readable
+        // width next to that day and sits in the vertical middle of the area.
+        readonly property real freeLeft: onRightSide ? trackX + (dayIndex + 1) * colWidth + 2 : flickPos.x
+        readonly property real freeRight: onRightSide ? trackX + trackWidth : trackX + dayIndex * colWidth - 2
+        readonly property real freeBottom: flickPos.y + timelineFlickable.height
+        readonly property real weekMaxWidth: 380
+
+        x: !root.weekMode ? flickPos.x + 4
+            : onRightSide ? freeLeft
+            : freeRight - width
+        width: !root.weekMode ? timelineFlickable.width - 8
+            : Math.min(weekMaxWidth, freeRight - freeLeft)
+        maxHeight: root.weekMode
+            ? (freeBottom - weekTop) * 0.85
+            : timelineFlickable.height * 0.62
+        y: root.weekMode ? weekTop + (freeBottom - weekTop - height) / 2
+            : selectionInLowerHalf ? flickPos.y + 4
+            : flickPos.y + timelineFlickable.height - height - 4
+    }
+
+    component InspectOutline: Rectangle {
+        property bool shown: false
+        visible: shown
+        anchors.fill: parent
+        z: 10
+        radius: Appearance.rounding.verysmall
+        color: "transparent"
+        border.width: 2
+        border.color: Appearance.colors.colOnLayer0
     }
 }

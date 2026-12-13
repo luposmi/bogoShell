@@ -91,6 +91,34 @@ Rectangle {
         const timeline = dayViewLoader.item;
         if (!timeline || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
             return false;
+        if (event.key === Qt.Key_S && event.modifiers === Qt.NoModifier) {
+            if (!event.isAutoRepeat)
+                timeline.toggleInspect();
+            return true;
+        }
+        if (timeline.inspectMode) {
+            const shift = Boolean(event.modifiers & Qt.ShiftModifier);
+            switch (event.key) {
+                case Qt.Key_J:
+                case Qt.Key_Down:
+                    if (shift)
+                        timeline.scrollInspectedDetails(1);
+                    else
+                        timeline.inspectMove(0, 1);
+                    return true;
+                case Qt.Key_K:
+                case Qt.Key_Up:
+                    if (shift)
+                        timeline.scrollInspectedDetails(-1);
+                    else
+                        timeline.inspectMove(0, -1);
+                    return true;
+                case Qt.Key_H:
+                case Qt.Key_Left: timeline.inspectMove(-1, 0); return true;
+                case Qt.Key_L:
+                case Qt.Key_Right: timeline.inspectMove(1, 0); return true;
+            }
+        }
         switch (event.key) {
             case Qt.Key_H:
             case Qt.Key_Left: timeline.shiftDay(-1); return true;
@@ -104,6 +132,15 @@ Rectangle {
                 return true;
             default: return false;
         }
+    }
+
+    // Esc leaves the calendar's inspect mode before closing the calendar itself
+    function exitCalendarInspect() {
+        const timeline = dayViewLoader.item;
+        if (!root.dayViewOpen || !timeline || !timeline.inspectMode)
+            return false;
+        timeline.exitInspect();
+        return true;
     }
 
     function dismissActiveTabSubView() {
@@ -379,6 +416,7 @@ Rectangle {
             margins: 12
         }
         sourceComponent: CalendarDayTimeline {
+            objectName: "expandedCalendarTimeline"
             selectedDate: root.selectedDay
             showBackButton: true
             showWeekToggle: true

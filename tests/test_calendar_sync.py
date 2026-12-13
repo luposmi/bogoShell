@@ -80,6 +80,39 @@ END:VCALENDAR
 """
 
 
+SAMPLE_ICS_DETAILS = """BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Test//Details//EN
+BEGIN:VEVENT
+UID:meeting-1@work
+DTSTART;TZID=Europe/Berlin:20261207T090000
+DTEND;TZID=Europe/Berlin:20261207T093000
+RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;COUNT=3
+SUMMARY:Standup
+STATUS:TENTATIVE
+URL:https://example.com/standup
+X-GOOGLE-CONFERENCE:https://meet.example.com/abc
+ORGANIZER;CN="Doe\\, Jane":mailto:jane@example.com
+ATTENDEE;CN=Ben;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED:mailto:ben@example.com
+ATTENDEE;ROLE=OPT-PARTICIPANT;PARTSTAT=NEEDS-ACTION:mailto:opt@example.com
+END:VEVENT
+BEGIN:VEVENT
+UID:meeting-1@work
+RECURRENCE-ID;TZID=Europe/Berlin:20261221T090000
+DTSTART;TZID=Europe/Berlin:20261221T100000
+DTEND;TZID=Europe/Berlin:20261221T103000
+SUMMARY:Standup (Moved)
+END:VEVENT
+BEGIN:VEVENT
+UID:plain-1@work
+DTSTART;TZID=Europe/Berlin:20261208T120000
+DTEND;TZID=Europe/Berlin:20261208T130000
+SUMMARY:Lunch
+END:VEVENT
+END:VCALENDAR
+"""
+
+
 class TestCalendarSync(unittest.TestCase):
     def test_normalize_url(self):
         self.assertEqual(sync_mod.normalize_url("webcal://example.com/a.ics"), "https://example.com/a.ics")
@@ -158,6 +191,45 @@ class TestCalendarSync(unittest.TestCase):
             self.assertTrue(trip["allDay"])
             self.assertEqual(trip["startDate"], "2026-12-10")
             self.assertEqual(trip["endDate"], "2026-12-11")
+
+    def test_describe_rrule(self):
+        self.assertEqual(sync_mod.describe_rrule("FREQ=DAILY"), "Daily")
+        self.assertEqual(sync_mod.describe_rrule("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4"), "Weekly on Mon, Wed, 4 times")
+        self.assertEqual(sync_mod.describe_rrule("FREQ=WEEKLY;INTERVAL=2;BYDAY=FR;UNTIL=20270131T000000Z"),
+                         "Every 2 weeks on Fri, until 2027-01-31")
+        self.assertEqual(sync_mod.describe_rrule("FREQ=MONTHLY;BYDAY=-1FR"), "Monthly on the last Fri")
+        self.assertEqual(sync_mod.describe_rrule("FREQ=MONTHLY;BYMONTHDAY=1,15"), "Monthly on day 1, 15")
+
+    def test_event_details_with_both_parsers(self):
+        cal = {"id": "work", "name": "Work", "color": "blue"}
+        tz = sync_mod.ZoneInfo("Europe/Berlin")
+        raw = SAMPLE_ICS_DETAILS.encode("utf-8")
+        parsers = [sync_mod.expand_with_stdlib]
+        if sync_mod.HAS_ICALENDAR:
+            parsers.append(sync_mod.expand_with_icalendar)
+        for parser in parsers:
+            with self.subTest(parser=parser.__name__):
+                events = parser(raw, cal, dt.date(2026, 12, 1), dt.date(2026, 12, 31), tz)
+                by_date = {e["startDate"]: e for e in events}
+                self.assertEqual(sorted(by_date), ["2026-12-07", "2026-12-08", "2026-12-21"])
+
+                standup = by_date["2026-12-07"]
+                self.assertEqual(standup["organizer"], {"name": "Doe, Jane", "email": "jane@example.com", "role": "", "status": ""})
+                self.assertEqual(standup["attendees"], [
+                    {"name": "Ben", "email": "ben@example.com", "role": "REQ-PARTICIPANT", "status": "ACCEPTED"},
+                    {"name": "", "email": "opt@example.com", "role": "OPT-PARTICIPANT", "status": "NEEDS-ACTION"},
+                ])
+                self.assertEqual(standup["url"], "https://example.com/standup")
+                self.assertEqual(standup["conferenceUrl"], "https://meet.example.com/abc")
+                self.assertEqual(standup["status"], "TENTATIVE")
+                self.assertEqual(standup["recurrence"], "Every 2 weeks on Mon, 3 times")
+
+                moved = by_date["2026-12-21"]
+                self.assertEqual(moved["title"], "Standup (Moved)")
+                self.assertEqual(moved["recurrence"], "Every 2 weeks on Mon, 3 times")
+
+                lunch = by_date["2026-12-08"]
+                self.assertEqual((lunch["organizer"], lunch["attendees"], lunch["url"], lunch["recurrence"]), (None, [], "", ""))
 
     def test_http_etag_cache_and_offline_fallback(self):
         state = {"hits": 0, "fail": False}

@@ -193,27 +193,16 @@ Singleton {
             if (endMin <= startMin)
                 endMin = Math.min(1440, startMin + 30);
 
-            timed.push({
-                id: ev.id,
-                uid: ev.uid,
-                calendarId: ev.calendarId,
-                calendarName: ev.calendarName,
-                color: ev.color,
-                title: ev.title,
-                location: ev.location,
-                description: ev.description,
-                startMs: ev.startMs,
-                endMs: ev.endMs,
+            // Keep every synced field (organizer, attendees, links, ...) for the details popup
+            timed.push(Object.assign({}, ev, {
                 allDay: false,
-                startDate: ev.startDate,
-                endDate: ev.endDate,
                 displayStartMin: startMin,
                 displayEndMin: endMin,
                 continuesBefore: ev.startMs < bounds.startMs,
                 continuesAfter: ev.endMs > bounds.endMs,
                 column: 0,
                 columnCount: 1
-            });
+            }));
         }
 
         return {

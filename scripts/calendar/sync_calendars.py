@@ -269,6 +269,95 @@ def resolve_tz(tzid: str | None, fallback_tz: dt.tzinfo) -> dt.tzinfo:
         return fallback_tz
 
 
+# --- Optional event details (organizer, attendees, links, status, recurrence) ---
+
+CONFERENCE_PROPS = ("X-GOOGLE-CONFERENCE", "X-MICROSOFT-SKYPETEAMSMEETINGURL", "X-MICROSOFT-ONLINEMEETINGCONFLINK")
+WEEKDAY_NAMES = {"MO": "Mon", "TU": "Tue", "WE": "Wed", "TH": "Thu", "FR": "Fri", "SA": "Sat", "SU": "Sun"}
+FREQ_UNITS = {"DAILY": ("Daily", "day"), "WEEKLY": ("Weekly", "week"), "MONTHLY": ("Monthly", "month"), "YEARLY": ("Yearly", "year")}
+
+
+def _strip_mailto(value: str) -> str:
+    value = str(value or "").strip()
+    return value[7:] if value.lower().startswith("mailto:") else value
+
+
+def make_person(value: str, params: Any) -> dict[str, str]:
+    """Normalize an ORGANIZER / ATTENDEE address and its parameters."""
+    params = params or {}
+    return {
+        "name": str(params.get("CN", "") or "").strip(),
+        "email": _strip_mailto(value),
+        "role": str(params.get("ROLE", "") or "").upper(),
+        "status": str(params.get("PARTSTAT", "") or "").upper(),
+    }
+
+
+def _ordinal(n: int) -> str:
+    if n == -1:
+        return "last"
+    suffix = "th" if 10 <= abs(n) % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(abs(n) % 10, "th")
+    return f"{n}{suffix}"
+
+
+def describe_rrule(rrule: str) -> str:
+    """Summarize an RRULE in a short phrase, e.g. "Every 2 weeks on Mon, Wed, 4 times"."""
+    parts: dict[str, str] = {}
+    for item in str(rrule or "").split(";"):
+        if "=" in item:
+            key, value = item.split("=", 1)
+            parts[key.strip().upper()] = value.strip()
+    freq = parts.get("FREQ", "").upper()
+    if freq not in FREQ_UNITS:
+        return str(rrule or "").strip()
+    try:
+        interval = max(1, int(parts.get("INTERVAL", "1")))
+    except ValueError:
+        interval = 1
+    adverb, unit = FREQ_UNITS[freq]
+    text = adverb if interval == 1 else f"Every {interval} {unit}s"
+
+    days = []
+    for token in filter(None, parts.get("BYDAY", "").upper().split(",")):
+        match = re.fullmatch(r"([+-]?\d+)?([A-Z]{2})", token)
+        if not match or match.group(2) not in WEEKDAY_NAMES:
+            continue
+        name = WEEKDAY_NAMES[match.group(2)]
+        days.append(f"the {_ordinal(int(match.group(1)))} {name}" if match.group(1) else name)
+    if days:
+        text += " on " + ", ".join(days)
+    elif parts.get("BYMONTHDAY"):
+        text += " on day " + parts["BYMONTHDAY"].replace(",", ", ")
+
+    if parts.get("UNTIL"):
+        until = parts["UNTIL"][:8]
+        if re.fullmatch(r"\d{8}", until):
+            until = f"{until[:4]}-{until[4:6]}-{until[6:]}"
+        text += f", until {until}"
+    elif parts.get("COUNT"):
+        text += f", {parts['COUNT']} times"
+    return text
+
+
+def event_details(
+    organizer: dict[str, str] | None = None,
+    attendees: list[dict[str, str]] | None = None,
+    url: str = "",
+    status: str = "",
+    rrule: str = "",
+    recurring: bool = False,
+    conference_url: str = "",
+) -> dict[str, Any]:
+    organizer = organizer if organizer and (organizer.get("name") or organizer.get("email")) else None
+    return {
+        "organizer": organizer,
+        "attendees": [a for a in (attendees or []) if a.get("name") or a.get("email")],
+        "url": str(url or "").strip(),
+        "conferenceUrl": str(conference_url or "").strip(),
+        "status": str(status or "").strip().upper(),
+        "recurrence": describe_rrule(rrule) if rrule else ("Recurring" if recurring else ""),
+    }
+
+
 def make_event_record(
     cal: dict[str, Any],
     uid: str,
@@ -278,6 +367,7 @@ def make_event_record(
     start_val: dt.datetime | dt.date,
     end_val: dt.datetime | dt.date | None,
     tz: dt.tzinfo,
+    details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     is_all_day = isinstance(start_val, dt.date) and not isinstance(start_val, dt.datetime)
 
@@ -332,6 +422,7 @@ def make_event_record(
         "allDay": is_all_day,
         "startDate": start_date_str,
         "endDate": end_date_str,
+        **(details or event_details()),
     }
 
 
@@ -347,6 +438,12 @@ def expand_with_icalendar(
     range_start = dt.datetime.combine(window_start, dt.time.min, tzinfo=tz)
     range_end = dt.datetime.combine(window_end + dt.timedelta(days=1), dt.time.min, tzinfo=tz)
     occurrences = recurring_ical_events.of(parsed).between(range_start, range_end)
+    # Expanded occurrences drop RRULE; keep each series' rule from its master event.
+    rrules: dict[str, str] = {}
+    for master in parsed.walk("VEVENT"):
+        rule = master.get("RRULE")
+        if rule is not None and master.get("RECURRENCE-ID") is None:
+            rrules[str(master.get("UID", "") or "")] = rule.to_ical().decode("utf-8", errors="replace")
 
     results: list[dict[str, Any]] = []
     for comp in occurrences:
@@ -368,7 +465,20 @@ def expand_with_icalendar(
         title = str(comp.get("SUMMARY", "") or "").strip()
         location = str(comp.get("LOCATION", "") or "").strip()
         description = str(comp.get("DESCRIPTION", "") or "").strip()
-        results.append(make_event_record(cal, uid, title, location, description, start_val, end_val, tz))
+        organizer = comp.get("ORGANIZER")
+        attendees = comp.get("ATTENDEE") or []
+        if not isinstance(attendees, list):
+            attendees = [attendees]
+        conference = next((str(comp.get(p)) for p in CONFERENCE_PROPS if comp.get(p) is not None), "")
+        details = event_details(
+            organizer=make_person(str(organizer), organizer.params) if organizer is not None else None,
+            attendees=[make_person(str(a), a.params) for a in attendees],
+            url=str(comp.get("URL", "") or ""),
+            status=status,
+            rrule=rrules.get(uid, ""),  # RECURRENCE-ID is set on every expanded occurrence, so it says nothing here
+            conference_url=conference,
+        )
+        results.append(make_event_record(cal, uid, title, location, description, start_val, end_val, tz, details))
     return results
 
 
@@ -586,7 +696,7 @@ def expand_with_stdlib(
         upper = line.strip().upper()
         if upper == "BEGIN:VEVENT":
             in_vevent = True
-            cur = {"exdates": []}
+            cur = {"exdates": [], "ATTENDEE": []}
             continue
         if upper == "END:VEVENT":
             if in_vevent:
@@ -607,8 +717,12 @@ def expand_with_stdlib(
                     cur["exdates"].append(parsed_ex)
         elif name in ("DTSTART", "DTEND", "RECURRENCE-ID"):
             cur[name] = _parse_ical_dt(value, params, tz)
-        elif name in ("UID", "SUMMARY", "LOCATION", "DESCRIPTION", "RRULE", "DURATION", "STATUS"):
+        elif name in ("UID", "SUMMARY", "LOCATION", "DESCRIPTION", "RRULE", "DURATION", "STATUS", "URL") or name in CONFERENCE_PROPS:
             cur[name] = value
+        elif name == "ORGANIZER":
+            cur[name] = make_person(value, params)
+        elif name == "ATTENDEE":
+            cur["ATTENDEE"].append(make_person(value, params))
 
     # Track RECURRENCE-ID overrides per UID so master RRULE skips overridden slots.
     overridden: dict[str, set[str]] = {}
@@ -644,6 +758,20 @@ def expand_with_stdlib(
         title = _unescape_ical_text(str(ev.get("SUMMARY", "") or "")).strip()
         location = _unescape_ical_text(str(ev.get("LOCATION", "") or "")).strip()
         description = _unescape_ical_text(str(ev.get("DESCRIPTION", "") or "")).strip()
+        for person in [ev.get("ORGANIZER"), *ev.get("ATTENDEE", [])]:
+            if person:
+                person["name"] = _unescape_ical_text(person["name"])
+        series_rule = ev.get("RRULE") or next(
+            (other.get("RRULE", "") for other in events if other.get("UID") == uid and other.get("RRULE")), "")
+        details = event_details(
+            organizer=ev.get("ORGANIZER"),
+            attendees=ev.get("ATTENDEE", []),
+            url=ev.get("URL", ""),
+            status=ev.get("STATUS", ""),
+            rrule=series_rule,
+            recurring=ev.get("RECURRENCE-ID") is not None,
+            conference_url=next((ev[p] for p in CONFERENCE_PROPS if ev.get(p)), ""),
+        )
 
         rrule = ev.get("RRULE")
         if rrule and ev.get("RECURRENCE-ID") is None:
@@ -654,11 +782,11 @@ def expand_with_stdlib(
                 if _occurrence_key(occ_start, tz) in excluded:
                     continue
                 occ_end = (occ_start + delta) if delta is not None else None
-                rec = make_event_record(cal, uid, title, location, description, occ_start, occ_end, tz)
+                rec = make_event_record(cal, uid, title, location, description, occ_start, occ_end, tz, details)
                 if rec["endMs"] > int(win_start_dt.timestamp() * 1000) and rec["startMs"] < int(win_end_dt.timestamp() * 1000):
                     results.append(rec)
         else:
-            rec = make_event_record(cal, uid, title, location, description, start_val, end_val, tz)
+            rec = make_event_record(cal, uid, title, location, description, start_val, end_val, tz, details)
             if rec["endMs"] > int(win_start_dt.timestamp() * 1000) and rec["startMs"] < int(win_end_dt.timestamp() * 1000):
                 results.append(rec)
     return results
