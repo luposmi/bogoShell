@@ -29,16 +29,20 @@ Scope {
             id: "gamma",
             sourceUrl: "indicators/GammaIndicator.qml"
         },
+        {
+            id: "screenshot",
+            sourceUrl: "indicators/ScreenshotIndicator.qml"
+        },
     ]
 
-    function triggerOsd() {
+    function triggerOsd(duration) {
+        osdTimeout.interval = duration ?? Config.options.osd.timeout;
         GlobalStates.osdVolumeOpen = true;
         osdTimeout.restart();
     }
 
     Timer {
         id: osdTimeout
-        interval: Config.options.osd.timeout
         repeat: false
         running: false
         onTriggered: {
@@ -53,6 +57,16 @@ Scope {
             root.protectionMessage = "";
             root.currentIndicator = "brightness";
             root.triggerOsd();
+        }
+    }
+
+    Connections {
+        // Selection-free screenshots: show long enough to read what was captured
+        target: Screenshot
+        function onTaken() {
+            root.protectionMessage = "";
+            root.currentIndicator = "screenshot";
+            root.triggerOsd(2500);
         }
     }
 
