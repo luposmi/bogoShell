@@ -15,14 +15,21 @@ Rectangle {
     required property string dueText
     property bool showTags: false
     property bool selected: false
+    property bool dependsPickerMode: false
+    property bool dependsChecked: false
+    property bool finishedMode: false
     property string searchQuery: ""
     property string pendingState: ""
     signal selectedByPointer()
     signal completeRequested()
+    signal restoreRequested()
     signal toggleStartRequested()
     readonly property string pendingLabel: pendingState === "finishing" ? Translation.tr("Finishing…")
         : pendingState === "starting" ? Translation.tr("Starting…")
-        : pendingState === "stopping" ? Translation.tr("Stopping…") : ""
+        : pendingState === "stopping" ? Translation.tr("Stopping…")
+        : pendingState === "postponing" ? Translation.tr("Pushing back…")
+        : pendingState === "restoring" ? Translation.tr("Restoring…")
+        : pendingState === "undoing" ? Translation.tr("Undoing…") : ""
 
     implicitHeight: content.implicitHeight + 8
     radius: Appearance.rounding.small
@@ -31,8 +38,10 @@ Rectangle {
     ToolTip.visible: rowMouse.containsMouse && !actionsHover.hovered
     ToolTip.delay: 600
     ToolTip.text: [root.task.description, root.task.project, (root.task.tags || []).map(tag => "#" + tag).join(" "),
-        root.task.due ? Qt.formatDateTime(Taskwarrior.parseTaskDate(root.task.due), "ddd, d MMM yyyy HH:mm") : "",
-        root.task.isOverdue ? Translation.tr("Overdue") : "", root.pendingLabel].filter(value => value).join("\n")
+        root.finishedMode
+            ? ((root.task.end || root.task.modified) ? Translation.tr("Finished") + ": " + Qt.formatDateTime(Taskwarrior.parseTaskDate(root.task.end || root.task.modified), "ddd, d MMM yyyy HH:mm") : "")
+            : (root.task.due ? Qt.formatDateTime(Taskwarrior.parseTaskDate(root.task.due), "ddd, d MMM yyyy HH:mm") : ""),
+        !root.finishedMode && root.task.isOverdue ? Translation.tr("Overdue") : "", root.pendingLabel].filter(value => value).join("\n")
 
     function highlightedText(value) {
         const text = String(value || "");
@@ -80,6 +89,12 @@ Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             spacing: 6
+            MaterialSymbol {
+                visible: root.dependsPickerMode
+                text: root.dependsChecked ? "check_box" : "check_box_outline_blank"
+                iconSize: 16
+                color: root.dependsChecked ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+            }
             StyledText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -108,7 +123,7 @@ Rectangle {
             columnWidth: root.columns.due
             text: root.dueText
             horizontalAlignment: Text.AlignRight
-            color: root.task.isOverdue ? Appearance.colors.colError : Appearance.colors.colSubtext
+            color: !root.finishedMode && root.task.isOverdue ? Appearance.colors.colError : Appearance.colors.colSubtext
         }
         ClockTaskColumn {
             visible: root.showTags
@@ -125,10 +140,11 @@ Rectangle {
             Layout.minimumWidth: root.columns.actions
             Layout.maximumWidth: root.columns.actions
             spacing: 2
-            opacity: root.selected || rowMouse.containsMouse || actionsHover.hovered ? 1 : 0
+            opacity: !root.dependsPickerMode && (root.selected || rowMouse.containsMouse || actionsHover.hovered) ? 1 : 0
             enabled: opacity > 0 && !root.pendingState
             HoverHandler { id: actionsHover }
             Rectangle {
+                visible: !root.finishedMode
                 implicitWidth: 22
                 implicitHeight: 22
                 radius: Appearance.rounding.small
@@ -150,6 +166,11 @@ Rectangle {
                     onClicked: { root.selectedByPointer(); root.toggleStartRequested(); }
                 }
             }
+            Item {
+                visible: root.finishedMode
+                implicitWidth: 22
+                implicitHeight: 22
+            }
             Rectangle {
                 implicitWidth: 22
                 implicitHeight: 22
@@ -157,10 +178,10 @@ Rectangle {
                 color: doneMouse.pressed ? Appearance.colors.colLayer1Active
                     : doneMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                 ToolTip.visible: doneMouse.containsMouse
-                ToolTip.text: Translation.tr("Complete task")
+                ToolTip.text: root.finishedMode ? Translation.tr("Restore task") : Translation.tr("Complete task")
                 MaterialSymbol {
                     anchors.centerIn: parent
-                    text: "check_circle"
+                    text: root.finishedMode ? "undo" : "check_circle"
                     iconSize: 18
                     color: Appearance.colors.colPrimary
                 }
@@ -169,7 +190,10 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { root.selectedByPointer(); root.completeRequested(); }
+                    onClicked: {
+                        root.selectedByPointer();
+                        root.finishedMode ? root.restoreRequested() : root.completeRequested();
+                    }
                 }
             }
         }

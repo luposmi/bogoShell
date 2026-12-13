@@ -30,14 +30,17 @@ try:
     time.sleep(0.04)
     state = json.loads((root / "state.json").read_text())
     if args[-1] == "export":
-        if state.get("malformed_next"):
-            state.pop("malformed_next")
-            print("invalid JSON")
+        if "status:completed" in args:
+            print(json.dumps([t for t in state["tasks"] if t.get("status") == "completed"]))
         else:
-            print(json.dumps([t for t in state["tasks"] if t.get("status") != "completed"]))
-        if state.get("synced"):
-            state.pop("synced")
-            state["malformed_next"] = True
+            if state.get("malformed_next"):
+                state.pop("malformed_next")
+                print("invalid JSON")
+            else:
+                print(json.dumps([t for t in state["tasks"] if t.get("status") not in ("completed", "deleted")]))
+            if state.get("synced"):
+                state.pop("synced")
+                state["malformed_next"] = True
     elif args[-1] == "_projects":
         if "rc.list.all.projects=yes" in args:
             projects = sorted({t["project"] for t in state["tasks"] if t.get("project")} | set(state.get("extra_projects", [])))
@@ -53,23 +56,87 @@ try:
         task = {"uuid": f"eeeeeeee-eeee-eeee-eeee-{len(state['tasks']) + 1:012d}",
                 "id": len(state["tasks"]) + 1, "description": desc, "status": "pending", "urgency": 10.0}
         for m in mods:
-            if m.startswith("priority:"):
+            if m.startswith("+"):
+                task.setdefault("tags", []).append(m[1:])
+            elif m.startswith("priority:"):
                 task["priority"] = m.split(":", 1)[1]
             elif m.startswith("project:"):
                 task["project"] = m.split(":", 1)[1]
             elif m.startswith("due:"):
-                import datetime
+                import datetime, re
                 raw_due = m.split(":", 1)[1]
+                task["due_raw"] = raw_due
                 local_tz = datetime.datetime.now().astimezone().tzinfo
+                now_local = datetime.datetime.now(local_tz)
+                dur = re.fullmatch(r"([1-9][0-9]*)([hdwmy])", raw_due)
                 if raw_due == "eod":
-                    dt_local = datetime.datetime.now(local_tz).replace(hour=23, minute=59, second=59, microsecond=0)
+                    dt_local = now_local.replace(hour=23, minute=59, second=59, microsecond=0)
+                elif dur:
+                    n = int(dur.group(1))
+                    unit = dur.group(2)
+                    days = n * {"h": 0, "d": 1, "w": 7, "m": 30, "y": 365}[unit]
+                    hours = n if unit == "h" else 0
+                    dt_local = now_local + datetime.timedelta(days=days, hours=hours)
                 else:
-                    dt_local = datetime.datetime.fromisoformat(raw_due).replace(tzinfo=local_tz)
+                    try:
+                        dt_local = datetime.datetime.fromisoformat(raw_due).replace(tzinfo=local_tz)
+                    except ValueError:
+                        dt_local = now_local + datetime.timedelta(days=1)
                 task["due"] = dt_local.astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            elif ":" in m:
+                k, v = m.split(":", 1)
+                task[k] = v
         state["tasks"].append(task)
+        if "rc.verbose=new-uuid" in args:
+            print(f"Created task {task['uuid']}.")
     elif args[-1] == "sync":
         state["tasks"].append({"uuid": "remote", "description": "Remote task", "urgency": 1})
         state["synced"] = True
+    elif "modify" in args:
+        import datetime, re
+        idx = args.index("modify")
+        uuid = args[idx - 1]
+        mods = args[idx + 1:]
+        task = next(t for t in state["tasks"] if t["uuid"] == uuid)
+        local_tz = datetime.datetime.now().astimezone().tzinfo
+        now_local = datetime.datetime.now(local_tz)
+        for m in mods:
+            if m.startswith("due:"):
+                raw_due = m.split(":", 1)[1]
+                if not raw_due:
+                    task.pop("due", None)
+                    task.pop("due_raw", None)
+                elif re.fullmatch(r"\d{8}T\d{6}Z", raw_due):
+                    task["due"] = raw_due
+                    task["due_raw"] = raw_due
+                else:
+                    task["due_raw"] = raw_due
+                    rel = re.fullmatch(r"(?:(due|eod)\+)?([1-9][0-9]*)([hdwmy])", raw_due)
+                    if rel:
+                        base_kind, n_str, unit = rel.group(1), rel.group(2), rel.group(3)
+                        n = int(n_str)
+                        days = n * {"h": 0, "d": 1, "w": 7, "m": 30, "y": 365}[unit]
+                        hours = n if unit == "h" else 0
+                        if base_kind == "due" and task.get("due"):
+                            base_dt = datetime.datetime.strptime(task["due"], "%Y%m%dT%H%M%SZ").replace(tzinfo=datetime.timezone.utc).astimezone(local_tz)
+                        elif base_kind == "eod":
+                            base_dt = now_local.replace(hour=23, minute=59, second=59, microsecond=0)
+                        else:
+                            base_dt = now_local
+                        dt_local = base_dt + datetime.timedelta(days=days, hours=hours)
+                    else:
+                        dt_local = now_local + datetime.timedelta(days=1)
+                    task["due"] = dt_local.astimezone(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            elif m.startswith("status:"):
+                task["status"] = m.split(":", 1)[1]
+                if task["status"] == "pending":
+                    task.pop("end", None)
+            elif m.startswith("start:"):
+                val = m.split(":", 1)[1]
+                if val:
+                    task["start"] = val
+                else:
+                    task.pop("start", None)
     else:
         uuid, action = args[-2:]
         if uuid.startswith("dddd"):
@@ -77,7 +144,12 @@ try:
             sys.exit(1)
         task = next(t for t in state["tasks"] if t["uuid"] == uuid)
         if action == "done":
+            import datetime
             task["status"] = "completed"
+            task["end"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            task.pop("start", None)
+        elif action == "delete":
+            task["status"] = "deleted"
         elif action == "start":
             task["start"] = "20261129T100000Z"
         elif action == "stop":
@@ -154,15 +226,30 @@ def run_real_cli():
             return subprocess.run([executable, *arguments], env=environment, check=True,
                                   capture_output=True, text=True, timeout=10).stdout
 
-        task("rc.verbose=nothing", "add", "Popup integration test", "due:tomorrow")
+        created = task("rc.verbose=new-uuid", "add", "Popup integration test", "due:tomorrow")
         exported = json.loads(task("rc.verbose=nothing", "status:pending", "export"))
         assert len(exported) == 1 and exported[0]["due"].endswith("Z"), exported
         uuid = exported[0]["uuid"]
+        assert uuid in created, created
+        orig_due = exported[0]["due"]
+        task("rc.confirmation=off", "rc.verbose=nothing", uuid, "modify", "due:due+3d")
+        task("rc.confirmation=off", "rc.verbose=nothing", uuid, "modify", f"due:{orig_due}")
+        assert json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]["due"] == orig_due
+        task("rc.confirmation=off", "rc.verbose=nothing", uuid, "modify", "due:")
+        assert "due" not in json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]
         task("rc.confirmation=off", "rc.verbose=nothing", uuid, "start")
-        assert json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]["start"]
+        orig_start = json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]["start"]
+        assert orig_start
         task("rc.confirmation=off", "rc.verbose=nothing", uuid, "stop")
         assert "start" not in json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]
+        task("rc.confirmation=off", "rc.verbose=nothing", uuid, "modify", f"start:{orig_start}")
+        assert json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]["start"] == orig_start
         task("rc.confirmation=off", "rc.verbose=nothing", uuid, "done")
+        assert json.loads(task("rc.verbose=nothing", "status:pending", "export")) == []
+        task("rc.confirmation=off", "rc.verbose=nothing", uuid, "modify", "status:pending", f"start:{orig_start}")
+        restored = json.loads(task("rc.verbose=nothing", "status:pending", "export"))
+        assert len(restored) == 1 and restored[0]["start"] == orig_start, restored
+        task("rc.confirmation=off", "rc.verbose=nothing", uuid, "delete")
         assert json.loads(task("rc.verbose=nothing", "status:pending", "export")) == []
         print("PASS: real Taskwarrior CLI with isolated SQLite data")
 

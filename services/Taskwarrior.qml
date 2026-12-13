@@ -9,14 +9,20 @@ Singleton {
     id: root
 
     property var tasks: []
+    property var completedTasks: []
     property var pendingStates: ({})
     property string loadError: ""
     property string mutationError: ""
     property string syncError: ""
     readonly property string error: mutationError || loadError || syncError
-    readonly property bool loading: currentJob !== null && currentJob.kind === "refresh"
+    readonly property bool loading: currentJob !== null && (currentJob.kind === "refresh" || currentJob.kind === "completed")
+    readonly property bool loadingCompleted: currentJob !== null && currentJob.kind === "completed"
     readonly property bool adding: currentJob !== null && currentJob.kind === "add"
     readonly property bool syncing: currentJob !== null && currentJob.kind === "sync"
+    readonly property bool undoing: currentJob !== null && currentJob.isUndo === true
+    property bool trackCompleted: false
+    property var lastAction: null
+    readonly property bool canUndo: lastAction !== null
     property date now: new Date()
     property var extraProjects: []
     readonly property var projects: collectProjects(tasks, extraProjects)
@@ -32,6 +38,7 @@ Singleton {
     property string output: ""
     property string diagnostic: ""
     property string lastExportOutput: ""
+    property string lastCompletedExportOutput: ""
     property bool syncNeeded: false
 
     function parseTaskDate(value) {
@@ -127,6 +134,13 @@ Singleton {
         runNext();
     }
 
+    function refreshCompleted() {
+        if ((root.currentJob && root.currentJob.kind === "completed") || root.jobs.some(job => job.kind === "completed"))
+            return;
+        root.jobs = root.jobs.concat([{ kind: "completed" }]);
+        runNext();
+    }
+
     function setPending(uuid, state) {
         const next = Object.assign({}, root.pendingStates);
         if (state)
@@ -136,23 +150,132 @@ Singleton {
         root.pendingStates = next;
     }
 
-    function enqueueMutation(uuid, action, state) {
+    function findTask(uuid) {
+        return (root.tasks || []).find(t => t && t.uuid === uuid) || null;
+    }
+
+    function enqueueMutation(uuid, action, state, extraArgs, undoRecord, refreshCompletedAfter) {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid) || root.pendingStates[uuid])
             return;
         root.mutationError = "";
         setPending(uuid, state);
         syncDebounce.stop();
         // A sync that has not started yet must wait for the new mutations.
-        root.jobs = root.jobs.filter(job => job.kind !== "sync").concat([{ kind: "mutation", uuid: uuid, action: action }]);
+        root.jobs = root.jobs.filter(job => job.kind !== "sync").concat([{
+            kind: "mutation",
+            uuid: uuid,
+            action: action,
+            extraArgs: extraArgs || [],
+            undoRecord: undoRecord || null,
+            refreshCompleted: Boolean(refreshCompletedAfter)
+        }]);
         runNext();
     }
 
-    function completeTask(uuid) { enqueueMutation(uuid, "done", "finishing"); }
-    function startTask(uuid) { enqueueMutation(uuid, "start", "starting"); }
-    function stopTask(uuid) { enqueueMutation(uuid, "stop", "stopping"); }
+    function completeTask(uuid) {
+        const prev = findTask(uuid);
+        enqueueMutation(uuid, "done", "finishing", [], {
+            kind: "done",
+            uuid: uuid,
+            prevStart: prev && prev.start ? String(prev.start) : ""
+        });
+    }
+    function restoreTask(uuid) {
+        enqueueMutation(uuid, "modify", "restoring", ["status:pending"], {
+            kind: "restore",
+            uuid: uuid
+        }, true);
+    }
+    function startTask(uuid) {
+        enqueueMutation(uuid, "start", "starting", [], {
+            kind: "start",
+            uuid: uuid
+        });
+    }
+    function stopTask(uuid) {
+        const prev = findTask(uuid);
+        enqueueMutation(uuid, "stop", "stopping", [], {
+            kind: "stop",
+            uuid: uuid,
+            prevStart: prev && prev.start ? String(prev.start) : ""
+        });
+    }
     function toggleStartTask(task) {
         if (task)
             task.start ? stopTask(task.uuid) : startTask(task.uuid);
+    }
+
+    function postponeTask(task, rawAmount) {
+        if (!task || !task.uuid)
+            return;
+        let val = String(rawAmount || "").trim();
+        if (!val)
+            return;
+        if (/^[hdwmy]$/.test(val))
+            val = "1" + val;
+        let dueExpr = val;
+        if (/^[1-9][0-9]*[hdwmy]$/.test(val)) {
+            if (task.due && !task.isOverdue)
+                dueExpr = "due+" + val;
+            else if (val.charAt(val.length - 1) === "h")
+                dueExpr = val;
+            else
+                dueExpr = "eod+" + val;
+        }
+        enqueueMutation(task.uuid, "modify", "postponing", ["due:" + dueExpr], {
+            kind: "postpone",
+            uuid: task.uuid,
+            prevDue: task.due ? String(task.due) : ""
+        });
+    }
+
+    function undoLastAction() {
+        const action = root.lastAction;
+        if (!action || !action.uuid)
+            return false;
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(action.uuid) || root.pendingStates[action.uuid])
+            return false;
+        let taskAction = "";
+        let extraArgs = [];
+        if (action.kind === "add") {
+            taskAction = "delete";
+        } else if (action.kind === "postpone") {
+            taskAction = "modify";
+            extraArgs = ["due:" + (action.prevDue || "")];
+        } else if (action.kind === "start") {
+            taskAction = "stop";
+        } else if (action.kind === "stop") {
+            if (action.prevStart) {
+                taskAction = "modify";
+                extraArgs = ["start:" + action.prevStart];
+            } else {
+                taskAction = "start";
+            }
+        } else if (action.kind === "done") {
+            taskAction = "modify";
+            extraArgs = ["status:pending"];
+            if (action.prevStart)
+                extraArgs.push("start:" + action.prevStart);
+        } else if (action.kind === "restore") {
+            taskAction = "done";
+        } else {
+            return false;
+        }
+        root.lastAction = null;
+        root.mutationError = "";
+        setPending(action.uuid, "undoing");
+        syncDebounce.stop();
+        root.jobs = root.jobs.filter(job => job.kind !== "sync").concat([{
+            kind: "mutation",
+            uuid: action.uuid,
+            action: taskAction,
+            extraArgs: extraArgs,
+            isUndo: true,
+            restoreUndo: action,
+            refreshCompleted: action.kind === "done" || action.kind === "restore"
+        }]);
+        runNext();
+        return true;
     }
 
     function refreshProjects() {
@@ -162,20 +285,38 @@ Singleton {
         runNext();
     }
 
-    function addTask(description, priority, project, due) {
+    function addTask(description, priorityOrOptions, project, due) {
         const cleanDesc = String(description || "").trim();
         if (!cleanDesc)
             return;
-        const args = ["task", "rc.confirmation=off", "rc.verbose=nothing", "add"];
-        const prio = String(priority || "").trim().toUpperCase();
-        if (prio === "L" || prio === "M" || prio === "H")
-            args.push("priority:" + prio);
-        const cleanProject = String(project || "").trim();
-        if (cleanProject)
-            args.push("project:" + cleanProject);
-        const cleanDue = String(due || "").trim();
-        if (cleanDue)
-            args.push("due:" + cleanDue);
+        const opts = (priorityOrOptions !== null && typeof priorityOrOptions === "object")
+            ? priorityOrOptions
+            : { priority: priorityOrOptions, project: project, due: due };
+        const args = ["task", "rc.confirmation=off", "rc.verbose=new-uuid", "add"];
+        const attrNames = ["depends", "due", "end", "entry", "priority", "project", "recur", "scheduled", "start", "until", "wait"];
+        for (let i = 0; i < attrNames.length; i++) {
+            const name = attrNames[i];
+            let val = String(opts[name] || "").trim();
+            if (!val)
+                continue;
+            if (name === "priority") {
+                val = val.toUpperCase();
+                if (val !== "L" && val !== "M" && val !== "H")
+                    continue;
+            }
+            args.push(name + ":" + val);
+        }
+        const rawTags = Array.isArray(opts.tags)
+            ? opts.tags
+            : String(opts.tags || "").split(/\s+/);
+        const seenTags = {};
+        for (let i = 0; i < rawTags.length; i++) {
+            const cleaned = String(rawTags[i] || "").trim().replace(/^\++/, "");
+            if (cleaned && !seenTags[cleaned]) {
+                seenTags[cleaned] = true;
+                args.push("+" + cleaned);
+            }
+        }
         args.push("--", cleanDesc);
         root.mutationError = "";
         syncDebounce.stop();
@@ -192,11 +333,13 @@ Singleton {
         root.diagnostic = "";
         const job = root.currentJob;
         if (job.kind === "mutation")
-            taskProcess.command = ["task", "rc.confirmation=off", "rc.verbose=nothing", job.uuid, job.action];
+            taskProcess.command = ["task", "rc.confirmation=off", "rc.verbose=nothing", job.uuid, job.action].concat(job.extraArgs || []);
         else if (job.kind === "add")
             taskProcess.command = job.args;
         else if (job.kind === "projects")
             taskProcess.command = ["task", "rc.verbose=nothing", "rc.list.all.projects=yes", "_projects"];
+        else if (job.kind === "completed")
+            taskProcess.command = ["task", "rc.verbose=nothing", "status:completed", "export"];
         else if (job.kind === "sync")
             taskProcess.command = ["task", "rc.verbose=nothing", "sync"];
         else
@@ -228,6 +371,34 @@ Singleton {
             } else {
                 root.loadError = failure;
             }
+        } else if (job.kind === "completed") {
+            if (exitCode === 0) {
+                try {
+                    if (root.output !== root.lastCompletedExportOutput) {
+                        const exported = JSON.parse(root.output);
+                        if (!Array.isArray(exported))
+                            throw new Error("Expected a task array");
+                        root.lastCompletedExportOutput = root.output;
+                        root.completedTasks = exported
+                            .filter(task => task && task.uuid && task.status === "completed")
+                            .sort((a, b) => {
+                                const aTime = parseTaskDate(a.end || a.modified).getTime();
+                                const bTime = parseTaskDate(b.end || b.modified).getTime();
+                                const aVal = isNaN(aTime) ? 0 : aTime;
+                                const bVal = isNaN(bTime) ? 0 : bTime;
+                                if (bVal !== aVal)
+                                    return bVal - aVal;
+                                return String(a.uuid).localeCompare(String(b.uuid));
+                            })
+                            .slice(0, 15);
+                    }
+                    root.loadError = "";
+                } catch (e) {
+                    root.loadError = "Cannot read completed tasks: " + e.message;
+                }
+            } else {
+                root.loadError = failure;
+            }
         } else if (job.kind === "projects") {
             if (exitCode === 0) {
                 const parsed = root.output.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
@@ -237,18 +408,31 @@ Singleton {
         } else if (job.kind === "mutation" || job.kind === "add") {
             if (job.kind === "mutation")
                 setPending(job.uuid, "");
-            if (exitCode !== 0)
+            if (exitCode !== 0) {
                 root.mutationError = failure;
-            else
+                if (job.isUndo && job.restoreUndo && root.lastAction === null)
+                    root.lastAction = job.restoreUndo;
+            } else {
                 root.syncNeeded = true;
+                if (job.kind === "add") {
+                    const uuidMatch = root.output.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+                    if (uuidMatch)
+                        root.lastAction = { kind: "add", uuid: uuidMatch[0].toLowerCase() };
+                } else if (!job.isUndo && job.undoRecord) {
+                    root.lastAction = job.undoRecord;
+                }
+            }
             if (root.syncNeeded)
                 syncDebounce.restart();
             // Put the post-mutation export before the next mutation.
-            root.jobs = [{ kind: "refresh" }].concat(root.jobs.filter(next => next.kind !== "refresh"));
+            const needCompleted = root.trackCompleted || Boolean(job.refreshCompleted);
+            const followUp = needCompleted ? [{ kind: "refresh" }, { kind: "completed" }] : [{ kind: "refresh" }];
+            root.jobs = followUp.concat(root.jobs.filter(next => next.kind !== "refresh" && (!needCompleted || next.kind !== "completed")));
         } else {
             root.syncNeeded = false;
             root.syncError = exitCode === 0 ? "" : "Sync failed: " + failure;
-            root.jobs = [{ kind: "refresh" }].concat(root.jobs.filter(next => next.kind !== "refresh"));
+            const followUp = root.trackCompleted ? [{ kind: "refresh" }, { kind: "completed" }] : [{ kind: "refresh" }];
+            root.jobs = followUp.concat(root.jobs.filter(next => next.kind !== "refresh" && (!root.trackCompleted || next.kind !== "completed")));
         }
         root.currentJob = null;
         Qt.callLater(root.runNext);

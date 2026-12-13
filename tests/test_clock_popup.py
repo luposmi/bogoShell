@@ -36,7 +36,14 @@ def main():
              **({"tags": ["long-tag-for-checking"]} if letter == "b" else {})}
             for index, letter in enumerate("abcd", start=1)
         ]
-        (work / "state.json").write_text(json.dumps({"tasks": tasks, "extra_projects": ["home", "server.ha", "uni"]}))
+        completed = [
+            {"uuid": f"11111111-1111-1111-1111-{i:012d}",
+             "id": 0, "description": f"done-{i:02d}", "status": "completed",
+             "project": "archive", "end": f"202611{i:02d}T120000Z", "urgency": 0}
+            for i in range(1, 18)
+        ]
+        # Store unsorted to verify newest-first sorting and 15-item cap.
+        (work / "state.json").write_text(json.dumps({"tasks": tasks + completed[::2] + completed[1::2], "extra_projects": ["home", "server.ha", "uni"]}))
         environment = {**os.environ, "TEST_TASK_DIR": str(work),
                        "PATH": str(work / "bin") + os.pathsep + os.environ["PATH"]}
         for key, name in (("XDG_CONFIG_HOME", "config"), ("XDG_CACHE_HOME", "cache"),
