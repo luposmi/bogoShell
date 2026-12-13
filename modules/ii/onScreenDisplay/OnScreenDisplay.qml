@@ -33,6 +33,10 @@ Scope {
             id: "screenshot",
             sourceUrl: "indicators/ScreenshotIndicator.qml"
         },
+        {
+            id: "audioDevice",
+            sourceUrl: "indicators/AudioDeviceIndicator.qml"
+        },
     ]
 
     function triggerOsd(duration) {
@@ -71,6 +75,16 @@ Scope {
     }
 
     Connections {
+        // Audio devices plugged in or removed (headphones, Bluetooth, USB microphones)
+        target: AudioDeviceWatcher
+        function onChanged() {
+            root.protectionMessage = "";
+            root.currentIndicator = "audioDevice";
+            root.triggerOsd(2500);
+        }
+    }
+
+    Connections {
         target: Hyprsunset
         function onGammaChangeAttempt() {
             root.protectionMessage = "";
@@ -79,17 +93,27 @@ Scope {
         }
     }
 
+    // A new default output reports its volume once; that is not a volume change, and it
+    // would cover the audio device popup that explains the switch.
+    property real sinkSwitchedAt: 0
+    Connections {
+        target: Audio
+        function onSinkChanged() {
+            root.sinkSwitchedAt = Date.now();
+        }
+    }
+
     Connections {
         // Listen to volume changes
         target: Audio.sink?.audio ?? null
         function onVolumeChanged() {
-            if (!Audio.ready)
+            if (!Audio.ready || Date.now() - root.sinkSwitchedAt < 1500)
                 return;
             root.currentIndicator = "volume";
             root.triggerOsd();
         }
         function onMutedChanged() {
-            if (!Audio.ready)
+            if (!Audio.ready || Date.now() - root.sinkSwitchedAt < 1500)
                 return;
             root.currentIndicator = "volume";
             root.triggerOsd();
