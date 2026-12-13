@@ -15,9 +15,22 @@ Scope {
     readonly property string workspaceName: root.monitor?.specialWorkspace?.name
         || root.monitor?.activeWorkspace?.name
         || Hyprland.focusedMonitor?.activeWorkspace?.name || ""
+    readonly property bool allWorkspaces: GlobalStates.windowSearchAllWorkspaces
+    // All workspaces: regular ones only (special workspaces have negative ids), by workspace, then position
     readonly property var windows: HyprlandData.windowList
-        .filter(win => win.mapped && !win.hidden && win.workspace?.name === root.workspaceName)
-        .sort((a, b) => (a.at[0] - b.at[0]) || (a.at[1] - b.at[1]))
+        .filter(win => win.mapped && !win.hidden
+            && (root.allWorkspaces ? (win.workspace?.id ?? -1) > 0 : win.workspace?.name === root.workspaceName))
+        .sort((a, b) => (root.allWorkspaces ? (a.workspace.id - b.workspace.id) : 0) || (a.at[0] - b.at[0]) || (a.at[1] - b.at[1]))
+
+    // The same shortcut closes its own mode and switches from the other one
+    function toggleMode(all) {
+        if (GlobalStates.windowSearchOpen && GlobalStates.windowSearchAllWorkspaces === all) {
+            GlobalStates.windowSearchOpen = false;
+            return;
+        }
+        GlobalStates.windowSearchAllWorkspaces = all;
+        GlobalStates.windowSearchOpen = true;
+    }
     property int closeChecksLeft: 0
 
     function normalizeForSearch(value) {
@@ -31,7 +44,7 @@ Scope {
 
     function activateWindow(address) {
         const win = HyprlandData.windowByAddress[address];
-        if (!win?.mapped || win.hidden || win.workspace?.name !== root.workspaceName)
+        if (!win?.mapped || win.hidden || (!root.allWorkspaces && win.workspace?.name !== root.workspaceName))
             return;
         GlobalStates.windowSearchOpen = false;
         focusWindow.command = ["hyprctl", "repl", `
@@ -104,12 +117,13 @@ Scope {
         objectName: "windowSearchMenu"
         open: GlobalStates.windowSearchOpen
         layerNamespace: "quickshell:windowSearch"
-        placeholderText: Translation.tr("Search windows on this workspace...")
+        placeholderText: root.allWorkspaces ? Translation.tr("Search windows on all workspaces...")
+            : Translation.tr("Search windows on this workspace...")
         headerIcon: "window"
         showSelectionIndicator: true
         emptyText: menu.searchText.trim().length > 0
             ? Translation.tr("No matching windows")
-            : Translation.tr("No windows on this workspace")
+            : root.allWorkspaces ? Translation.tr("No windows") : Translation.tr("No windows on this workspace")
 
         items: {
             const query = root.normalizeForSearch(menu.searchText);
@@ -120,7 +134,8 @@ Scope {
                 title: win.title || win.initialTitle || win.class || Translation.tr("Untitled window"),
                 subtitle: win.class || win.initialClass || "",
                 icon: Quickshell.iconPath(AppSearch.guessIcon(win.class || win.initialClass), "application-x-executable"),
-                badge: win.floating ? Translation.tr("Floating") : "",
+                badge: [root.allWorkspaces ? Translation.tr("WS %1").arg(win.workspace?.name ?? "") : "",
+                        win.floating ? Translation.tr("Floating") : ""].filter(part => part).join(" · "),
                 data: win.address
             }));
         }
@@ -136,10 +151,20 @@ Scope {
         target: "windowSearch"
 
         function toggle(): void {
-            GlobalStates.windowSearchOpen = !GlobalStates.windowSearchOpen;
+            root.toggleMode(false);
         }
 
         function open(): void {
+            GlobalStates.windowSearchAllWorkspaces = false;
+            GlobalStates.windowSearchOpen = true;
+        }
+
+        function toggleAll(): void {
+            root.toggleMode(true);
+        }
+
+        function openAll(): void {
+            GlobalStates.windowSearchAllWorkspaces = true;
             GlobalStates.windowSearchOpen = true;
         }
 
@@ -155,6 +180,12 @@ Scope {
     GlobalShortcut {
         name: "windowSearchToggle"
         description: "Search windows on the current workspace"
-        onPressed: GlobalStates.windowSearchOpen = !GlobalStates.windowSearchOpen
+        onPressed: root.toggleMode(false)
+    }
+
+    GlobalShortcut {
+        name: "windowSearchAllToggle"
+        description: "Search windows on all workspaces"
+        onPressed: root.toggleMode(true)
     }
 }

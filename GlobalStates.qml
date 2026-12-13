@@ -24,6 +24,7 @@ Singleton {
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool windowSearchOpen: false
+    property bool windowSearchAllWorkspaces: false // Super+Shift+W: windows of every workspace
     property bool screenLocked: false
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
