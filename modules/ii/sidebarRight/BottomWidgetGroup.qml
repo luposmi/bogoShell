@@ -171,6 +171,13 @@ Rectangle {
             "icon": "schedule",
             "widget": "timer/TimerWidget.qml"
         },
+        {
+            "type": "home",
+            "name": Translation.tr("Home"),
+            "shortcutKey": "h",
+            "icon": "home",
+            "widget": "home/HomeWidget.qml"
+        },
     ]
 
     Behavior on implicitHeight {

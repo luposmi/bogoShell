@@ -436,6 +436,14 @@ Singleton {
                 property string savePath: "" // only copy to clipboard when empty
             }
 
+            property JsonObject homeAssistant: JsonObject {
+                property string url: "" // e.g. https://homeassistant.example.com:8123; the token is kept in the keyring
+                property list<string> lights: [] // light entity ids shown in the Home widget, in this order
+                // entity id -> ms without changes before brightness is sent, e.g. {"light.x": 300}.
+                // For lights that cannot keep up with many commands (some Zigbee setups).
+                property var brightnessDelays: ({})
+            }
+
             property JsonObject sounds: JsonObject {
                 property bool battery: false
                 property bool timer: false
