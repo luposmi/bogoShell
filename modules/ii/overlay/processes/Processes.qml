@@ -177,7 +177,7 @@ StyledOverlayWidget {
     }
     Process {
         id: probe
-        command: ["sh", "-c", 'ps -u "$(id -u)" -o pid=,ppid=,comm=; echo "--- $$"; top -b -n 2 -d 1 -e k -w 512 -u "$(id -u)" -o %CPU']
+        command: ["sh", "-c", 'ps -u "$(id -u)" -o pid=,ppid=,comm=; echo "--- $$"; exec top -b -n 2 -d 1 -e k -w 512 -u "$(id -u)" -o %CPU']
         environment: ({ LC_ALL: "C" })
         stdout: StdioCollector {
             onStreamFinished: {

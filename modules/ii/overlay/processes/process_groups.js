@@ -41,7 +41,9 @@ function parse(text) {
         }
         if (!inTable || fields.length < 12 || !/^\d+$/.test(fields[0]))
             continue;
-        if (Number(fields[0]) === probe || parents[fields[0]] === probe)
+        // Not the probe, and only what ps listed: what started since (another top, short commands)
+        // is unknown to the grouping and shows up at the next refresh if it is still there
+        if (Number(fields[0]) === probe || parents[fields[0]] === probe || parents[fields[0]] === undefined)
             continue;
         processes.push({
             pid: Number(fields[0]),

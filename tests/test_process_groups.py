@@ -113,7 +113,7 @@ class ProcessGroupsTest(unittest.TestCase):
 
     def test_live_output(self):
         """The real ps and top of this machine parse into a sane list"""
-        text = subprocess.run(["sh", "-c", 'ps -u "$(id -u)" -o pid=,ppid=,comm=; echo "--- $$"; '
+        text = subprocess.run(["sh", "-c", 'ps -u "$(id -u)" -o pid=,ppid=,comm=; echo "--- $$"; exec '
                                'top -b -n 2 -d 0.2 -e k -w 512 -u "$(id -u)" -o %CPU'],
                               capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout
         out = run(text, [])
