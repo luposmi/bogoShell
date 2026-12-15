@@ -87,6 +87,7 @@ Singleton {
                     property real width: 350
                     property real height: 200
                     property int tabIndex: 0
+                    property bool expanded: false // All graphs instead of one with tabs
                 }
                 property JsonObject volumeMixer: JsonObject {
                     property bool pinned: false
@@ -97,6 +98,32 @@ Singleton {
                     property real height: 600
                     property int tabIndex: 0
                 }
+                property JsonObject processes: JsonObject {
+                    property bool pinned: false
+                    property bool clickthrough: false
+                    property real x: 480
+                    property real y: 160
+                    property real width: 420
+                    property real height: 440
+                    property string sortBy: "cpu" // Or "memory"
+                }
+                property JsonObject clipboard: JsonObject {
+                    property bool pinned: false
+                    property bool clickthrough: false
+                    property real x: 940
+                    property real y: 160
+                    property real width: 420
+                    property real height: 440
+                }
+                property JsonObject displays: JsonObject {
+                    property bool pinned: false
+                    property bool clickthrough: false
+                    property real x: 700
+                    property real y: 300
+                    property real width: 520
+                    property real height: 420
+                }
+                property bool showHints: true // Keyboard hint bar at the bottom of the overlay
             }
 
             property JsonObject timer: JsonObject {

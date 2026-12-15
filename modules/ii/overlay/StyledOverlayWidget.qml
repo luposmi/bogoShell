@@ -25,6 +25,15 @@ AbstractOverlayWidget {
     property bool showCenterButton: false
     property bool showClickabilityButton: true
 
+    // Keyboard: the overlay passes keys to the focused widget first; a handler that uses a key
+    // sets event.accepted. keyHints ({ keys, label }) are shown in the overlay's hint bar.
+    signal keyPressed(var event)
+    property var keyHints: []
+    // Why the widget should not close now (unapplied changes, an armed action); empty when it can.
+    // Pressing its number again while it has the keyboard closes it only when this is empty.
+    property string closeBlocker: ""
+    readonly property bool keyboardFocused: GlobalStates.overlayOpen && OverlayContext.focusedWidget === identifier
+
     // Defaults n stuff
     required property var modelData
     readonly property string identifier: modelData.identifier
@@ -102,7 +111,9 @@ AbstractOverlayWidget {
     Component.onCompleted: {
         reportPinnedState();
         reportClickableState();
+        OverlayContext.registerWidget(root);
     }
+    Component.onDestruction: OverlayContext.unregisterWidget(root)
 
     Connections {
         target: OverlayContext
@@ -115,6 +126,10 @@ AbstractOverlayWidget {
 
     // Hooks
     onPressed: (event) => {
+        if (GlobalStates.overlayOpen) { // A click also gives the widget the keyboard
+            OverlayContext.focusedWidget = root.identifier;
+            OverlayContext.requestKeyFocus();
+        }
         // We're only interested in handling resize here
         // Early returns
         if (!root.resizable) return;
@@ -153,6 +168,13 @@ AbstractOverlayWidget {
             if (!active) {
                 root.resizing = false;
                 root.savePosition();
+                if (root.parent && root.parent.width >= root.width && root.parent.height >= root.height) {
+                    const place = root.placement(); // Dropped on the hint bar: just above it is the new place
+                    if (place.x !== root.x || place.y !== root.y) {
+                        root.savePosition(place.x, place.y);
+                        root.keepOnScreen();
+                    }
+                }
             }
         }
         xAxis.minimum: 0
@@ -165,19 +187,66 @@ AbstractOverlayWidget {
         Persistent.states.overlay.open = Persistent.states.overlay.open.filter(type => type !== root.identifier);
     }
 
+    // Writes go to the current state object: the cached persistentStateEntry can be a replaced one
+    // (the state file is reloaded after it is first written)
     function togglePinned() {
-        persistentStateEntry.pinned = !persistentStateEntry.pinned;
+        const entry = Persistent.states.overlay[root.identifier];
+        entry.pinned = !entry.pinned;
     }
 
     function toggleClickthrough() {
-        persistentStateEntry.clickthrough = !persistentStateEntry.clickthrough;
+        const entry = Persistent.states.overlay[root.identifier];
+        entry.clickthrough = !entry.clickthrough;
     }
 
     function savePosition(xPos = root.x, yPos = root.y, width = contentContainer.implicitWidth, height = contentContainer.implicitHeight) {
-        persistentStateEntry.x = Math.round(xPos);
-        persistentStateEntry.y = Math.round(yPos);
-        persistentStateEntry.width = Math.round(width);
-        persistentStateEntry.height = Math.round(height);
+        const entry = Persistent.states.overlay[root.identifier];
+        entry.x = Math.round(xPos);
+        entry.y = Math.round(yPos);
+        entry.width = Math.round(width);
+        entry.height = Math.round(height);
+    }
+
+    // Where the widget is shown: its saved place, moved onto the screen when it grew past an edge
+    // and above the keyboard hint bar when it would cover it. The saved place stays, so the widget
+    // goes back there when it fits again (x and y are animated: the saved place, not the current x
+    // and y, is the reference).
+    function placement(): var {
+        const saved = Persistent.states.overlay[root.identifier];
+        const x = Math.max(0, Math.min(Math.round(saved.x), root.parent.width - root.width));
+        let y = Math.max(0, Math.min(Math.round(saved.y), root.parent.height - root.height));
+        const reserved = OverlayContext.reservedArea;
+        const inset = root.resizeMargin; // The widget's visible edge is inside its item
+        if (reserved.width > 0 && x + inset < reserved.x + reserved.width && x + root.width - inset > reserved.x
+                && y + root.height - inset > reserved.y && y + inset < reserved.y + reserved.height)
+            y = Math.max(0, reserved.y - root.height + inset);
+        return { x: x, y: y };
+    }
+    function keepOnScreen() {
+        // Not before the overlay has its size, and not for a widget larger than the screen
+        if (!root.parent || root.resizing || dragHandler.active || root.width <= 0
+                || root.parent.width < root.width || root.parent.height < root.height)
+            return;
+        const place = root.placement();
+        root.x = place.x;
+        root.y = place.y;
+    }
+    onWidthChanged: Qt.callLater(root.keepOnScreen)
+    onHeightChanged: Qt.callLater(root.keepOnScreen)
+    Connections {
+        target: OverlayContext
+        function onReservedAreaChanged() {
+            Qt.callLater(root.keepOnScreen);
+        }
+    }
+    Connections {
+        target: root.parent
+        function onWidthChanged() {
+            Qt.callLater(root.keepOnScreen);
+        }
+        function onHeightChanged() {
+            Qt.callLater(root.keepOnScreen);
+        }
     }
 
     function center() {
@@ -200,8 +269,9 @@ AbstractOverlayWidget {
         }
         color: (root.fancyBorders && GlobalStates.overlayOpen) ? Appearance.colors.colMenuBackground : "transparent"
         radius: root.radius
-        border.color: ColorUtils.transparentize(Appearance.colors.colMenuBorder, GlobalStates.overlayOpen ? 0 : 1)
-        border.width: 1
+        border.color: root.keyboardFocused ? Appearance.colors.colPrimary
+            : ColorUtils.transparentize(Appearance.colors.colMenuBorder, GlobalStates.overlayOpen ? 0 : 1)
+        border.width: root.keyboardFocused ? 2 : 1
 
         ColumnLayout {
             id: contentColumn
@@ -242,6 +312,14 @@ AbstractOverlayWidget {
                         margins: root.padding
                     }
                     spacing: 2
+
+                    KeyboardKey { // The number key that focuses this widget
+                        Layout.leftMargin: 4
+                        Layout.alignment: Qt.AlignVCenter
+                        visible: OverlayContext.keyNumber(root.identifier) > 0 && OverlayContext.keyNumber(root.identifier) < 10
+                        key: String(OverlayContext.keyNumber(root.identifier))
+                        pixelSize: Appearance.font.pixelSize.smallest
+                    }
 
                     MaterialSymbol {
                         text: root.materialSymbol
