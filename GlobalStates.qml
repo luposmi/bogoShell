@@ -10,6 +10,9 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
     signal lockRequested()
+    // Open the application launcher (Super+D) from another menu, e.g. the overview, which stays open.
+    // anchor: address of the window a stacked launch joins
+    signal launcherRequested(bool stacked, string anchor)
 
     property bool barOpen: true
     property bool clockPopupOpen: false

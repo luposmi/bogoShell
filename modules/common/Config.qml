@@ -354,9 +354,11 @@ Singleton {
                 property bool enable: true
                 property real scale: 0.18 // Relative to screen size
                 property real rows: 2
-                property real columns: 5
-                property bool orderRightLeft: false
-                property bool orderBottomUp: false
+                property real columns: 5 // rows * columns = workspaces per overview page
+                property int tilesPerRow: 2 // Wide tiles side by side, for workspaces wider than the screen; each scrolls sideways
+                property int smallTilesPerRow: 5 // Screen-shaped tiles side by side, for all other workspaces
+                property real widthRatio: 0.9 // Overview width relative to the screen
+                property real heightRatio: 0.85 // Height before the overview scrolls vertically
                 property bool centerIcons: true
             }
 

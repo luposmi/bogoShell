@@ -27,13 +27,9 @@ Item { // Window
         const monitorHeight = monitorData.transform & 1 ? monitorData.width : monitorData.height;
         return (widgetHeight * monitorData.scale) / (monitorHeight * widgetMonitor.scale);
     }
-    property real initX: {
-        return Math.max((windowData?.at[0] - (monitorData?.x ?? 0) - monitorData?.reserved[0]) * widthRatio * root.scale, 0) + xOffset;
-    }
-
-    property real initY: {
-        return Math.max((windowData?.at[1] - (monitorData?.y ?? 0) - monitorData?.reserved[1]) * heightRatio * root.scale, 0) + yOffset;
-    }
+    // Not clamped: windows of a scrolling workspace lie left and right of the screen, and the tile scrolls to them
+    property real initX: (windowData?.at[0] - (monitorData?.x ?? 0) - monitorData?.reserved[0]) * widthRatio * root.scale + xOffset
+    property real initY: (windowData?.at[1] - (monitorData?.y ?? 0) - monitorData?.reserved[1]) * heightRatio * root.scale + yOffset
     property real xOffset: 0
     property real yOffset: 0
     property var widgetMonitor
@@ -158,6 +154,21 @@ Item { // Window
         interval: 300
         repeat: false
         onTriggered: root.finishSwap()
+    }
+
+    // Windows Hyprland does not render (e.g. columns scrolled off screen) give no picture:
+    // a dark card keeps them recognisable as windows
+    readonly property bool hasPreview: (root.activeSlot === 0 ? previewSlotA.item?.hasContent : previewSlotB.item?.hasContent) ?? false
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.hasPreview
+        color: ColorUtils.mix(Appearance.m3colors.m3surfaceContainerLowest, "black", 0.45)
+        border.width: 1
+        border.color: Appearance.m3colors.m3outlineVariant
+        topLeftRadius: root.topLeftRadius
+        topRightRadius: root.topRightRadius
+        bottomRightRadius: root.bottomRightRadius
+        bottomLeftRadius: root.bottomLeftRadius
     }
 
     Item {

@@ -102,6 +102,11 @@ Scope {
             if (!GlobalStates.searchOpen)
                 root.stacked = false;
         }
+        function onLauncherRequested(stacked, anchor) {
+            root.stacked = stacked;
+            root.launchAnchor = anchor;
+            GlobalStates.searchOpen = true;
+        }
     }
 
     readonly property var sortedApps: {

@@ -68,6 +68,14 @@ Scope {
         }
     }
 
+    Connections {
+        target: GlobalStates
+        function onOverviewOpenChanged() {
+            if (GlobalStates.overviewOpen)
+                WindowFocus.cancel(); // Reopened before a picked window got focus
+        }
+    }
+
     IpcHandler {
         target: "overview"
 
