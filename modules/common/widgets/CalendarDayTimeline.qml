@@ -1449,8 +1449,10 @@ Item {
         }
     }
 
-    // Details of the inspected item. Day mode: over the timeline, away from the selection.
-    // Week mode: over the days on the far side of the inspected day.
+    // Details of the inspected item. Week mode: over the days on the far side of the inspected
+    // day, level with the appointment's top. Day mode: over the timeline, directly beneath the
+    // appointment (above it when there is no room below). Items without a time (tasks, all-day)
+    // use the old placement.
     CalendarItemDetails {
         id: inspectDetails
         visible: root.inspectMode
@@ -1503,7 +1505,8 @@ Item {
         maxHeight: root.weekMode
             ? (freeBottom - weekTop) * 0.85
             : timelineFlickable.height * 0.62
-        y: root.weekMode ? weekTop + (freeBottom - weekTop - height) / 2
+        y: timed && (root.weekMode || fitsBelow || fitsAbove) ? anchoredY
+            : root.weekMode ? weekTop + (freeBottom - weekTop - height) / 2
             : selectionInLowerHalf ? flickPos.y + 4
             : flickPos.y + timelineFlickable.height - height - 4
     }
@@ -1519,3 +1522,22 @@ Item {
         border.color: Appearance.colors.colOnLayer0
     }
 }
+        readonly property real selectedBottom: {
+            const item = root.inspectedItem;
+            if (!item || item.kind !== "event")
+                return 0;
+            return flickPos.y + root.timelineTopPadding - timelineFlickable.contentY
+                + ((item.data.displayEndMin - root.startHour * 60) / 60) * root.hourHeight;
+        }
+        readonly property bool timed: root.inspectedItem?.kind === "event" && isFinite(selectedTop) && isFinite(selectedBottom)
+        // Room for the card: the timeline (day) or the area beside the day (week)
+        readonly property real areaTop: (root.weekMode ? weekTop : flickPos.y) + 4
+        readonly property real areaBottom: flickPos.y + timelineFlickable.height - 4
+        readonly property real gap: 4
+        readonly property bool fitsBelow: selectedBottom + gap + height <= areaBottom
+        readonly property bool fitsAbove: selectedTop - gap - height >= areaTop
+        readonly property real anchoredY: root.weekMode
+            // Beside the day: level with the appointment, moved up as far as needed to fit
+            ? Math.max(areaTop, Math.min(selectedTop, areaBottom - height))
+            : fitsBelow ? selectedBottom + gap
+            : selectedTop - gap - height

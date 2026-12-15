@@ -120,7 +120,7 @@ ShellRoot {
                 root.check(d.visible && d.x >= d.trackX + d.colWidth, "week popup right of Monday: x=" + d.x);
                 root.check(d.x + d.width <= d.trackX + 5 * d.colWidth + 1, "week popup stays inside the week");
                 root.check(d.width <= d.weekMaxWidth, "week popup width is limited: " + d.width);
-                root.check(Math.abs((d.y + d.height / 2) - (d.weekTop + d.freeBottom) / 2) < 1, "week popup is vertically centred");
+                root.checkAnchored(d, "week, Monday review");
                 root.key(Qt.Key_L);
                 root.check(root.title() === "Lunch talk", "l keeps the height (14:00 -> 13:30): " + root.title());
                 root.key(Qt.Key_L);
@@ -136,6 +136,7 @@ ShellRoot {
                 const d = root.findDetails();
                 const fridayLeft = d.trackX + 4 * d.colWidth;
                 root.check(d.x + d.width <= fridayLeft, "week popup left of Friday: right=" + (d.x + d.width) + " friday=" + fridayLeft);
+                root.checkAnchored(d, "week, Friday retro");
                 root.key(Qt.Key_L);
                 root.check(Calendar.dateKey(t.selectedDate) === Calendar.dateKey(Calendar.addDays(root.monday, 7)),
                     "l past Friday opens next Monday: " + Calendar.dateKey(t.selectedDate));
@@ -159,7 +160,8 @@ ShellRoot {
                 root.phase = 71;
             } else if (root.phase === 71) {
                 const d = root.findDetails();
-                root.check(d.y > d.flickPos.y + 8, "day popup at the bottom, away from a morning appointment: y=" + d.y);
+                root.checkAnchored(d, "day, Friday retro");
+                root.check(d.y >= d.selectedBottom, "day popup beneath the morning retro, not over it: y=" + d.y);
                 root.key(Qt.Key_S);
                 root.check(!t.inspectMode && !d.visible, "s leaves inspect mode");
                 root.phase = 8;
@@ -185,3 +187,13 @@ ShellRoot {
         return found[0];
     }
 }
+    // Week: the details popup is level with the inspected appointment's top (moved up only to fit).
+    // Day: directly beneath the appointment, or directly above it.
+    function checkAnchored(d, label) {
+        const level = Math.abs(d.y - d.selectedTop) < 1 || Math.abs(d.y + d.height - d.areaBottom) < 1;
+        const below = Math.abs(d.y - (d.selectedBottom + d.gap)) < 1;
+        const above = Math.abs(d.y + d.height - (d.selectedTop - d.gap)) < 1;
+        root.check(d.visible && d.timed && (root.timeline.weekMode ? level : (below || above)),
+            `${label}: popup next to the appointment (y=${d.y}, h=${d.height}, appointment ${d.selectedTop}..${d.selectedBottom})`);
+    }
+
