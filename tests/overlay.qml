@@ -55,7 +55,7 @@ ShellRoot {
     }
 
     Component.onCompleted: {
-        Persistent.states.overlay.open = ["recorder", "resources", "volumeMixer", "processes", "clipboard"];
+        Persistent.states.overlay.open = ["recorder", "resources", "processes", "clipboard"];
         Persistent.states.overlay.processes.x = 480;
         Persistent.states.overlay.clipboard.x = 940;
         Persistent.states.overlay.resources.x = 1440;
@@ -88,8 +88,8 @@ ShellRoot {
                 root.phase = 1;
             } else if (root.phase === 1) {
                 // Number keys focus widgets; the widget gets its keys
-                root.key(Qt.Key_4);
-                root.check(OverlayContext.focusedWidget === "processes" && processes.keyboardFocused, "4 focuses the task killer");
+                root.key(Qt.Key_3);
+                root.check(OverlayContext.focusedWidget === "processes" && processes.keyboardFocused, "3 focuses the task killer");
                 processes.select(0);
                 const first = processes.selectedKey;
                 root.key(Qt.Key_J);
@@ -137,8 +137,8 @@ ShellRoot {
                 processes.endSearch(false);
 
                 // Clipboard: j, search, d armed and cancelled
-                root.key(Qt.Key_5);
-                root.check(OverlayContext.focusedWidget === "clipboard", "5 focuses the clipboard");
+                root.key(Qt.Key_4);
+                root.check(OverlayContext.focusedWidget === "clipboard", "4 focuses the clipboard");
                 root.key(Qt.Key_J);
                 root.check(clipboard.selectedIndex === Math.min(1, clipboard.shown.length - 1), "j in the clipboard");
                 root.key(Qt.Key_D);
@@ -195,29 +195,29 @@ ShellRoot {
                     `going back to one graph returns it to the corner: ${resources2.x},${resources2.y} vs ${root.home.x},${root.home.y}`);
 
                 // The number of the focused widget again closes it, unless something is armed
-                root.key(Qt.Key_4);
+                root.key(Qt.Key_3);
                 const killer = root.widget("processes");
                 killer.select(killer.groups.findIndex(g => !g.protected));
                 root.key(Qt.Key_D);
-                root.key(Qt.Key_4);
+                root.key(Qt.Key_3);
                 root.check(Persistent.states.overlay.open.includes("processes") && content.notice.includes("first"),
                     "an armed d keeps it open and says why: " + content.notice);
                 root.key(Qt.Key_Escape);
                 root.check(GlobalStates.overlayOpen && killer.armedSignal === "", "Esc cancels");
-                root.key(Qt.Key_4);
-                root.check(!Persistent.states.overlay.open.includes("processes"), "4 again closes the task killer");
+                root.key(Qt.Key_3);
+                root.check(!Persistent.states.overlay.open.includes("processes"), "3 again closes the task killer");
                 root.check(OverlayContext.focusedWidget !== "processes", "the keyboard moves on");
-                root.key(Qt.Key_4);
-                root.check(Persistent.states.overlay.open.includes("processes") && OverlayContext.focusedWidget === "processes", "4 opens it again");
+                root.key(Qt.Key_3);
+                root.check(Persistent.states.overlay.open.includes("processes") && OverlayContext.focusedWidget === "processes", "3 opens it again");
                 root.key(Qt.Key_2);
 
                 // Overlay keys: Tab, p, x, ?
                 root.key(Qt.Key_Tab);
-                root.check(OverlayContext.focusedWidget === "volumeMixer", "Tab goes to the next open widget: " + OverlayContext.focusedWidget);
+                root.check(OverlayContext.focusedWidget === "processes", "Tab goes to the next open widget: " + OverlayContext.focusedWidget);
                 root.key(Qt.Key_P);
-                root.check(Persistent.states.overlay.volumeMixer.pinned && root.widget("volumeMixer").pinned, "p pins the focused widget");
+                root.check(Persistent.states.overlay.processes.pinned && root.widget("processes").pinned, "p pins the focused widget");
                 root.key(Qt.Key_P);
-                root.check(!Persistent.states.overlay.volumeMixer.pinned, "p unpins");
+                root.check(!Persistent.states.overlay.processes.pinned, "p unpins");
                 root.key(Qt.Key_1);
                 root.key(Qt.Key_X);
                 root.check(!Persistent.states.overlay.open.includes("recorder"), "x closes the widget");
@@ -243,7 +243,7 @@ ShellRoot {
                 resources.keepOnScreen();
                 root.check(place.y + resources.height - resources.resizeMargin <= area.y, `a widget on the hint bar moves above it: ${place.y}+${resources.height} vs ${area.y}`);
                 const width = area.width;
-                root.key(Qt.Key_5);
+                root.key(Qt.Key_4);
                 root.check(OverlayContext.reservedArea.width === width, "the bar keeps its width when another widget gets the keyboard");
                 root.key(Qt.Key_Question);
                 root.check(!Persistent.states.overlay.showHints, "? hides the hints");

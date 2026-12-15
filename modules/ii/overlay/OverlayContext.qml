@@ -11,7 +11,6 @@ Singleton {
     readonly property list<var> availableWidgets: [
         { identifier: "recorder", materialSymbol: "screen_record" },
         { identifier: "resources", materialSymbol: "browse_activity" },
-        { identifier: "volumeMixer", materialSymbol: "volume_up" },
         { identifier: "processes", materialSymbol: "monitor_heart" },
         { identifier: "clipboard", materialSymbol: "content_paste" },
         { identifier: "displays", materialSymbol: "desktop_windows" },

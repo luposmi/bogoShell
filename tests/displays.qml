@@ -89,8 +89,8 @@ ShellRoot {
                 root.key(Qt.Key_S);
                 root.check(root.drafted(root.testName).scale === 1.25, "s scales the selected monitor");
                 root.check(root.widget.edited && root.live(root.testName).scale === 1, "the draft is not applied");
-                root.key(Qt.Key_6);
-                root.check(Persistent.states.overlay.open.includes("displays") && content.notice !== "", "6 again does not close it with changes: " + content.notice);
+                root.key(Qt.Key_5);
+                root.check(Persistent.states.overlay.open.includes("displays") && content.notice !== "", "5 again does not close it with changes: " + content.notice);
                 root.key(Qt.Key_Escape);
                 root.check(!root.widget.edited && root.drafted(root.testName).scale === 1, "Esc discards the draft");
                 root.check(GlobalStates.overlayOpen, "and keeps the overlay open");

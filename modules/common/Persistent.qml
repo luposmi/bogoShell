@@ -70,7 +70,7 @@ Singleton {
             }
 
             property JsonObject overlay: JsonObject {
-                property list<string> open: ["recorder", "volumeMixer", "resources"]
+                property list<string> open: ["recorder", "resources"]
                 property JsonObject recorder: JsonObject {
                     property bool pinned: false
                     property bool clickthrough: false
@@ -88,15 +88,6 @@ Singleton {
                     property real height: 200
                     property int tabIndex: 0
                     property bool expanded: false // All graphs instead of one with tabs
-                }
-                property JsonObject volumeMixer: JsonObject {
-                    property bool pinned: false
-                    property bool clickthrough: false
-                    property real x: 80
-                    property real y: 280
-                    property real width: 350
-                    property real height: 600
-                    property int tabIndex: 0
                 }
                 property JsonObject processes: JsonObject {
                     property bool pinned: false
