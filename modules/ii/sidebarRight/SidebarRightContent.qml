@@ -190,10 +190,6 @@ Item {
                 root.focusSection = "bottom";
             return true;
         }
-        if (letter === "m" && shifted) {
-            root.showAudioInputDialog = true;
-            return true;
-        }
         if (letter === "n") {
             Notifications.silent = !Notifications.silent;
             return true;

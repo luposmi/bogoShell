@@ -98,10 +98,11 @@ Rectangle {
                 if (!btn || !btn.visible || !btn.shortcutKey)
                     continue;
                 if (String(btn.shortcutKey).toLowerCase() === letter) {
+                    // The letter opens the toggle's panel if it has one (whatever its size), Shift toggles
                     if (shifted) {
                         if (btn.mainAction)
                             btn.mainAction();
-                    } else if (btn.expandedSize && btn.altAction) {
+                    } else if (btn.altAction) {
                         btn.altAction();
                     } else if (btn.mainAction) {
                         btn.mainAction();
