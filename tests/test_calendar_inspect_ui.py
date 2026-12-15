@@ -84,7 +84,8 @@ def main():
                                 env=environment, capture_output=True, text=True, timeout=60)
         output = result.stdout + result.stderr
         assert result.returncode == 0 and "PASS:" in output and "FAIL:" not in output, output
-        print("PASS: calendar inspect navigation, details data and popup placement")
+        assert "go to day" in output, "the go-to-day phase did not run"
+        print("PASS: calendar inspect navigation, details data, popup placement and go to day")
 
 
 if __name__ == "__main__":

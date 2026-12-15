@@ -166,10 +166,66 @@ ShellRoot {
                 root.check(!t.inspectMode && !d.visible, "s leaves inspect mode");
                 root.phase = 8;
             } else if (root.phase === 8) {
-                console.log("PASS: calendar inspect navigation, details data and popup placement");
+                // G, then MMDD: Wednesday of the fixture week, typed through the real key routing
+                const target = Calendar.addDays(root.monday, 2);
+                const mm = String(target.getMonth() + 1).padStart(2, "0");
+                const digits = mm + String(target.getDate()).padStart(2, "0");
+                root.key(Qt.Key_G);
+                root.check(t.gotoMode, "g starts go-to-day");
+                for (const c of digits.slice(0, -1))
+                    root.key(Qt.Key_0 + Number(c));
+                root.check(t.gotoMode && t.gotoDigits === digits.slice(0, -1), "digits are collected: " + t.gotoDigits);
+                root.key(Qt.Key_Backspace);
+                root.shot("goto");
+                root.phase = 81;
+            } else if (root.phase === 81) {
+                const target = Calendar.addDays(root.monday, 2);
+                const digits = String(target.getMonth() + 1).padStart(2, "0") + String(target.getDate()).padStart(2, "0");
+                root.key(Qt.Key_0 + Number(digits[digits.length - 2]));
+                root.key(Qt.Key_0 + Number(digits[digits.length - 1]));
+                root.check(!t.gotoMode && Calendar.dateKey(t.selectedDate) === Calendar.dateKey(target),
+                    "g" + digits + " goes to " + Calendar.dateKey(target) + ": " + Calendar.dateKey(t.selectedDate));
+                // Not a day: stays, shows an error
+                root.key(Qt.Key_G);
+                for (const c of "231")
+                    root.key(Qt.Key_0 + Number(c));
+                root.check(!t.gotoMode && t.gotoError !== "" && Calendar.dateKey(t.selectedDate) === Calendar.dateKey(target),
+                    "g231 is no day: " + t.gotoError);
+                // Esc cancels before it closes anything
+                root.key(Qt.Key_G);
+                root.key(Qt.Key_1);
+                root.check(group.exitCalendarInspect() && !t.gotoMode && group.dayViewOpen, "Esc cancels go-to-day");
+                // G, today's day of month, Enter: today (the next day with that number)
+                const today = new Date();
+                root.key(Qt.Key_G);
+                for (const c of String(today.getDate()))
+                    root.key(Qt.Key_0 + Number(c));
+                root.key(Qt.Key_Return);
+                root.check(!t.gotoMode && Calendar.dateKey(t.selectedDate) === Calendar.dateKey(today),
+                    "g" + today.getDate() + " Enter goes to today: " + Calendar.dateKey(t.selectedDate));
+                // gt: today, without toggling the due tasks
+                t.selectedDate = Calendar.addDays(today, 40);
+                const tasksShown = t.showDueTasks;
+                root.key(Qt.Key_G);
+                root.key(Qt.Key_T);
+                root.check(!t.gotoMode && Calendar.dateKey(t.selectedDate) === Calendar.dateKey(today) && t.showDueTasks === tasksShown,
+                    "gt goes to today and leaves the due tasks alone: " + Calendar.dateKey(t.selectedDate));
+                root.phase = 9;
+            } else if (root.phase === 9) {
+                console.log("PASS: calendar inspect navigation, details data, popup placement and go to day");
                 Qt.quit();
             }
         }
+    }
+
+    // Week: the details popup is level with the inspected appointment's top (moved up only to fit).
+    // Day: directly beneath the appointment, or directly above it.
+    function checkAnchored(d, label) {
+        const level = Math.abs(d.y - d.selectedTop) < 1 || Math.abs(d.y + d.height - d.areaBottom) < 1;
+        const below = Math.abs(d.y - (d.selectedBottom + d.gap)) < 1;
+        const above = Math.abs(d.y + d.height - (d.selectedTop - d.gap)) < 1;
+        root.check(d.visible && d.timed && (root.timeline.weekMode ? level : (below || above)),
+            `${label}: popup next to the appointment (y=${d.y}, h=${d.height}, appointment ${d.selectedTop}..${d.selectedBottom})`);
     }
 
     function findDetails() {
@@ -187,13 +243,3 @@ ShellRoot {
         return found[0];
     }
 }
-    // Week: the details popup is level with the inspected appointment's top (moved up only to fit).
-    // Day: directly beneath the appointment, or directly above it.
-    function checkAnchored(d, label) {
-        const level = Math.abs(d.y - d.selectedTop) < 1 || Math.abs(d.y + d.height - d.areaBottom) < 1;
-        const below = Math.abs(d.y - (d.selectedBottom + d.gap)) < 1;
-        const above = Math.abs(d.y + d.height - (d.selectedTop - d.gap)) < 1;
-        root.check(d.visible && d.timed && (root.timeline.weekMode ? level : (below || above)),
-            `${label}: popup next to the appointment (y=${d.y}, h=${d.height}, appointment ${d.selectedTop}..${d.selectedBottom})`);
-    }
-

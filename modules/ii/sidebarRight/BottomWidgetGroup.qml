@@ -92,6 +92,34 @@ Rectangle {
         const timeline = dayViewLoader.item;
         if (!timeline || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
             return false;
+        // G, then MMDD (or MDD): go to a day; GT: today. Any other key cancels and then does its usual thing.
+        if (timeline.gotoMode) {
+            if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9 && !(event.modifiers & Qt.ShiftModifier)) {
+                timeline.gotoDigit(String(event.key - Qt.Key_0));
+                return true;
+            }
+            if (event.key === Qt.Key_Backspace) {
+                timeline.gotoBackspace();
+                return true;
+            }
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                timeline.gotoConfirm();
+                return true;
+            }
+            if (event.key === Qt.Key_T && event.modifiers === Qt.NoModifier) { // gt: go to today
+                timeline.cancelGoto();
+                timeline.jumpToToday();
+                return true;
+            }
+            if (event.key === Qt.Key_Shift)
+                return true;
+            timeline.cancelGoto();
+        }
+        if (event.key === Qt.Key_G && event.modifiers === Qt.NoModifier) {
+            if (!event.isAutoRepeat)
+                timeline.startGoto();
+            return true;
+        }
         if (event.key === Qt.Key_S && event.modifiers === Qt.NoModifier) {
             if (!event.isAutoRepeat)
                 timeline.toggleInspect();
@@ -135,9 +163,13 @@ Rectangle {
         }
     }
 
-    // Esc leaves the calendar's inspect mode before closing the calendar itself
+    // Esc cancels a started "go to day" and leaves the calendar's inspect mode before closing the calendar itself
     function exitCalendarInspect() {
         const timeline = dayViewLoader.item;
+        if (root.dayViewOpen && timeline?.gotoMode) {
+            timeline.cancelGoto();
+            return true;
+        }
         if (!root.dayViewOpen || !timeline || !timeline.inspectMode)
             return false;
         timeline.exitInspect();

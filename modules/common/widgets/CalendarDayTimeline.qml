@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "calendar_inspect.js" as Inspect
+import "calendar_goto.js" as Goto
 
 /**
  * Reusable 08:00–24:00 Day / Week calendar timeline backed by `services/Calendar.qml`.
@@ -58,14 +59,22 @@ Item {
 
     // Shortcut hints ("?" in the sidebar): the keys that work right now
     property bool showShortcutHints: false
-    readonly property var shortcutHints: root.inspectMode ? [
+    readonly property var shortcutHints: root.gotoMode ? [
+        { keys: ["0-9"], label: Translation.tr("Month and day (MMDD, or MDD for months 2-9)") },
+        { keys: ["↵"], label: Translation.tr("After 1-2 digits: next day with that number") },
+        { keys: ["T"], label: Translation.tr("Today") },
+        { keys: ["⌫"], label: Translation.tr("Delete digit") },
+        { keys: ["Esc"], label: Translation.tr("Cancel") },
+    ] : root.inspectMode ? [
         { keys: ["J", "K"], label: Translation.tr("Previous / next item") },
         { keys: ["H", "L"], label: root.weekMode ? Translation.tr("Day left / right") : Translation.tr("Previous / next day") },
         { keys: ["⇧J", "⇧K"], label: Translation.tr("Scroll details") },
         { keys: ["S", "Esc"], label: Translation.tr("Stop inspecting") },
+        { keys: ["G"], label: Translation.tr("Go to day") },
     ] : [
         { keys: ["H", "L"], label: root.weekMode ? Translation.tr("Previous / next week") : Translation.tr("Previous / next day") },
         { keys: ["S"], label: Translation.tr("Inspect appointments") },
+        { keys: ["G"], label: Translation.tr("Go to day (MMDD)") },
         { keys: ["T"], label: root.showDueTasks ? Translation.tr("Hide due tasks") : Translation.tr("Show due tasks") },
         { keys: ["Esc"], label: Translation.tr("Close calendar") },
     ]
@@ -399,6 +408,59 @@ Item {
         shiftPeriod(delta);
     }
 
+    // G, then MMDD (or MDD for months 2-9): jump to that day within two months back and nine ahead
+    property bool gotoMode: false
+    property string gotoDigits: ""
+    property string gotoError: ""
+    function startGoto() {
+        root.gotoMode = true;
+        root.gotoDigits = "";
+        root.gotoError = "";
+    }
+    function cancelGoto() {
+        root.gotoMode = false;
+        root.gotoDigits = "";
+    }
+    function gotoBackspace() {
+        root.gotoDigits = root.gotoDigits.slice(0, -1);
+    }
+    // Enter/Space after one or two digits: the next day with that day of month
+    function gotoConfirm() {
+        const digits = root.gotoDigits;
+        if (digits.length === 0 || digits.length > 2)
+            return;
+        root.cancelGoto();
+        const date = Goto.nextDayOfMonth(digits, new Date());
+        if (!date) {
+            root.gotoError = Translation.tr("No such day: %1").arg(digits);
+            gotoErrorTimer.restart();
+            return;
+        }
+        root.selectedDate = date;
+        root.dateSelected(date);
+    }
+    function gotoDigit(digit) {
+        const digits = root.gotoDigits + digit;
+        const result = Goto.parse(digits, new Date());
+        if (!result.complete) {
+            root.gotoDigits = digits;
+            return;
+        }
+        root.cancelGoto();
+        if (!result.date) {
+            root.gotoError = Translation.tr("No such day: %1").arg(digits);
+            gotoErrorTimer.restart();
+            return;
+        }
+        root.selectedDate = result.date;
+        root.dateSelected(result.date);
+    }
+    Timer {
+        id: gotoErrorTimer
+        interval: 2500
+        onTriggered: root.gotoError = ""
+    }
+
     function jumpToToday() {
         const today = new Date();
         root.selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -494,11 +556,56 @@ Item {
                     color: Appearance.colors.colOnLayer0
                     text: root.headerTitleText()
                 }
+                Row { // Go to day: one underlined position per digit, grey M/D until it is typed
+                    visible: root.gotoMode
+                    spacing: 3
+                    StyledText {
+                        id: gotoLabel
+                        rightPadding: 3
+                        text: Translation.tr("Go to")
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colPrimary
+                    }
+                    Repeater {
+                        model: Goto.fields(root.gotoDigits)
+                        delegate: Item {
+                            required property var modelData
+                            required property int index
+                            readonly property bool current: index === root.gotoDigits.length
+                            // On the baseline of "Go to" (the monospace font sits differently);
+                            // the underscore hangs just below it
+                            anchors.baseline: gotoLabel.baseline
+                            baselineOffset: fieldText.baselineOffset
+                            implicitWidth: fieldText.implicitWidth + 2
+                            implicitHeight: fieldText.implicitHeight
+                            StyledText {
+                                id: fieldText
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.digit || modelData.placeholder
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                font.family: Appearance.font.family.monospace
+                                color: modelData.digit ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+                                opacity: modelData.digit ? 1 : 0.6
+                            }
+                            Rectangle { // Underscore; coloured where the next digit goes
+                                y: fieldText.baselineOffset + 2
+                                width: parent.width
+                                height: parent.current ? 2 : 1
+                                radius: height / 2
+                                color: parent.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                                opacity: parent.current ? 1 : 0.5
+                            }
+                        }
+                    }
+                }
                 StyledText {
-                    visible: root.weekMode || root.selectedDate.getFullYear() !== root.nowDate.getFullYear() || root.isToday
+                    visible: !root.gotoMode && (root.gotoError !== "" || root.weekMode
+                        || root.selectedDate.getFullYear() !== root.nowDate.getFullYear() || root.isToday)
                     font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: (!root.weekMode && root.isToday) ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                    text: root.weekMode
+                    color: root.gotoError !== "" ? Appearance.m3colors.m3error
+                        : (!root.weekMode && root.isToday) ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                    text: root.gotoError !== "" ? root.gotoError
+                        : root.weekMode
                         ? (root.showSevenDays ? Translation.tr("Mon – Sun") : Translation.tr("Mon – Fri"))
                         : (root.isToday ? Translation.tr("Today") : String(root.selectedDate.getFullYear()))
                 }
@@ -1488,7 +1595,26 @@ Item {
             return flickPos.y + root.timelineTopPadding - timelineFlickable.contentY
                 + ((item.data.displayStartMin - root.startHour * 60) / 60) * root.hourHeight;
         }
+        readonly property real selectedBottom: {
+            const item = root.inspectedItem;
+            if (!item || item.kind !== "event")
+                return 0;
+            return flickPos.y + root.timelineTopPadding - timelineFlickable.contentY
+                + ((item.data.displayEndMin - root.startHour * 60) / 60) * root.hourHeight;
+        }
         readonly property bool selectionInLowerHalf: selectedTop > flickPos.y + timelineFlickable.height / 2
+        readonly property bool timed: root.inspectedItem?.kind === "event" && isFinite(selectedTop) && isFinite(selectedBottom)
+        // Room for the card: the timeline (day) or the area beside the day (week)
+        readonly property real areaTop: (root.weekMode ? weekTop : flickPos.y) + 4
+        readonly property real areaBottom: flickPos.y + timelineFlickable.height - 4
+        readonly property real gap: 4
+        readonly property bool fitsBelow: selectedBottom + gap + height <= areaBottom
+        readonly property bool fitsAbove: selectedTop - gap - height >= areaTop
+        readonly property real anchoredY: root.weekMode
+            // Beside the day: level with the appointment, moved up as far as needed to fit
+            ? Math.max(areaTop, Math.min(selectedTop, areaBottom - height))
+            : fitsBelow ? selectedBottom + gap
+            : selectedTop - gap - height
 
         // Week mode: the free area beside the inspected day; the card keeps a readable
         // width next to that day and sits in the vertical middle of the area.
@@ -1522,22 +1648,3 @@ Item {
         border.color: Appearance.colors.colOnLayer0
     }
 }
-        readonly property real selectedBottom: {
-            const item = root.inspectedItem;
-            if (!item || item.kind !== "event")
-                return 0;
-            return flickPos.y + root.timelineTopPadding - timelineFlickable.contentY
-                + ((item.data.displayEndMin - root.startHour * 60) / 60) * root.hourHeight;
-        }
-        readonly property bool timed: root.inspectedItem?.kind === "event" && isFinite(selectedTop) && isFinite(selectedBottom)
-        // Room for the card: the timeline (day) or the area beside the day (week)
-        readonly property real areaTop: (root.weekMode ? weekTop : flickPos.y) + 4
-        readonly property real areaBottom: flickPos.y + timelineFlickable.height - 4
-        readonly property real gap: 4
-        readonly property bool fitsBelow: selectedBottom + gap + height <= areaBottom
-        readonly property bool fitsAbove: selectedTop - gap - height >= areaTop
-        readonly property real anchoredY: root.weekMode
-            // Beside the day: level with the appointment, moved up as far as needed to fit
-            ? Math.max(areaTop, Math.min(selectedTop, areaBottom - height))
-            : fitsBelow ? selectedBottom + gap
-            : selectedTop - gap - height
