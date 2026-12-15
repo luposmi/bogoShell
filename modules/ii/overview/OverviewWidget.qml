@@ -47,21 +47,12 @@ Item {
     readonly property real smallTileHeight: areaHeight * smallTileWidth / areaWidth
     readonly property real gridHeight: tileLayout.height
 
-    // Workspaces wider than the screen get a wide, scrolling tile
+    // Workspaces on the scrolling layout get a wide, scrolling tile, also while they fit on the
+    // screen or are empty, so the arrangement only changes with the layout (HyprlandData.tiledLayout)
     readonly property var workspaceWide: {
         const wide = [];
-        for (let i = 0; i < root.workspacesShown; i++) {
-            let minX = 0;
-            let maxX = root.areaWidth;
-            for (const w of (HyprlandData.windowList ?? [])) {
-                if (w?.workspace?.id !== root.firstWorkspace + i)
-                    continue;
-                const r = windowRect(w);
-                minX = Math.min(minX, r.x);
-                maxX = Math.max(maxX, r.x + r.w);
-            }
-            wide.push(maxX - minX > root.areaWidth + 1);
-        }
+        for (let i = 0; i < root.workspacesShown; i++)
+            wide.push(HyprlandData.tiledLayout(root.firstWorkspace + i) === "scrolling");
         return wide;
     }
     function isWide(ws) {

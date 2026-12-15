@@ -68,6 +68,15 @@ Singleton {
         getActiveWorkspace.running = true;
     }
 
+    // Workspaces that do not exist (no windows, not shown) are not reported by Hyprland; their
+    // layout comes from the config: bogoShellScrollingWorkspaces in hyprland.lua, else general:layout
+    property list<int> configScrollingWorkspaces: []
+    property string defaultLayout: "dwindle"
+    function tiledLayout(workspaceId) {
+        return root.workspaceById[workspaceId]?.tiledLayout
+            ?? (root.configScrollingWorkspaces.includes(workspaceId) ? "scrolling" : root.defaultLayout);
+    }
+
     function updateAll() {
         updateWindowList();
         updateMonitors();
@@ -132,6 +141,8 @@ Singleton {
         function onRawEvent(event) {
             // console.log("Hyprland raw event:", event.name);
             if (["openlayer", "closelayer", "screencast"].includes(event.name)) return;
+            if (event.name === "configreloaded")
+                getLayoutConfig.running = true;
             updateAll()
         }
     }
@@ -198,6 +209,20 @@ Singleton {
                 }
                 root.workspaceById = tempWorkspaceById;
                 root.workspaceIds = root.workspaces.map(ws => ws.id);
+            }
+        }
+    }
+
+    Process {
+        id: getLayoutConfig
+        running: true
+        command: ["hyprctl", "repl", `return table.concat(bogoShellScrollingWorkspaces or {}, ",") .. ";" .. tostring(hl.get_config("general:layout"))`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const [list, layout] = text.trim().split(";");
+                root.configScrollingWorkspaces = (list ?? "").split(",").filter(id => id !== "").map(Number);
+                if (layout && layout !== "nil")
+                    root.defaultLayout = layout;
             }
         }
     }
