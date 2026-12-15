@@ -4,11 +4,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 /**
  * Focuses a window picked in a menu (window search, overview) and scrolls it into view.
  * The menu's layer holds exclusive keyboard focus until the compositor has unmapped it, and a
  * focus change before that is lost. So this waits until the layer is gone, then focuses.
+ * The right sidebar holds exclusive keyboard focus as well and would keep the window from
+ * getting it, so picking a window closes the sidebar too.
  */
 Singleton {
     id: root
@@ -23,6 +26,7 @@ Singleton {
             return;
         root.pendingAddress = address;
         root.pendingLayer = layerNamespace;
+        GlobalStates.sidebarRightOpen = false;
         root.checksLeft = 30;
         layerProbe.running = true;
     }
