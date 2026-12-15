@@ -36,8 +36,19 @@ Singleton {
 
     // Also when the window is hidden but kept (such as a sidebar that stays loaded)
     function remove(window) {
-        if (root.stack.includes(window))
-            root.stack = root.stack.filter(w => w !== window);
+        if (!root.stack.includes(window))
+            return;
+        root.stack = root.stack.filter(w => w !== window);
+        root.closing = [...root.closing.filter(w => w !== window), window];
+        closingTimer.restart();
+    }
+
+    // Menus just closed, for keyboardFocus(): longer than any menu takes to slide out
+    property list<var> closing: []
+    Timer {
+        id: closingTimer
+        interval: 500
+        onTriggered: root.closing = []
     }
 
     function track(window, open) {
@@ -51,8 +62,15 @@ Singleton {
         return !root.yielding && root.top === window;
     }
 
+    // A menu that just closed and is still on screen (sliding out) has on-demand focus until it is gone.
+    // When a focused layer goes to none, Hyprland refocuses the last focused window if the mouse is over
+    // the layer, which switches back to that window's workspace (menu opened on 2, closed on 5).
     function keyboardFocus(window) {
-        return root.isTop(window) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None;
+        if (root.isTop(window))
+            return WlrKeyboardFocus.Exclusive;
+        if (!root.yielding && root.closing.includes(window) && !root.stack.includes(window))
+            return WlrKeyboardFocus.OnDemand;
+        return WlrKeyboardFocus.None;
     }
 
     function yieldKeyboard() {
