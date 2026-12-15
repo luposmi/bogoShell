@@ -40,7 +40,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: root.layerNamespace
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
             color: "transparent"
 
             implicitWidth: root.popupWidth
@@ -52,6 +52,7 @@ Scope {
 
             Component.onCompleted: {
                 root.searchText = "";
+                MenuFocus.push(panelWindow);
                 GlobalFocusGrab.addDismissable(panelWindow);
                 Qt.callLater(() => {
                     searchInput.forceActiveFocus();
@@ -59,6 +60,7 @@ Scope {
             }
 
             Component.onDestruction: {
+                MenuFocus.remove(panelWindow);
                 GlobalFocusGrab.removeDismissable(panelWindow);
                 root.searchText = "";
             }

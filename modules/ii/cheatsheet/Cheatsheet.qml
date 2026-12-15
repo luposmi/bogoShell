@@ -91,7 +91,7 @@ Scope { // Scope
             implicitWidth: cheatsheetBackground.width + Appearance.sizes.elevationMargin * 2
             implicitHeight: cheatsheetBackground.height + Appearance.sizes.elevationMargin * 2
             WlrLayershell.namespace: "quickshell:cheatsheet"
-            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(cheatsheetRoot)
             color: "transparent"
 
             mask: Region {
@@ -101,6 +101,7 @@ Scope { // Scope
             function syncVisibilityState() {
                 highlightedKeyId = "";
                 highlightedKeyLabel = "";
+                MenuFocus.track(cheatsheetRoot, visible);
                 if (visible) {
                     GlobalFocusGrab.addDismissable(cheatsheetRoot);
                     Qt.callLater(() => cheatsheetBackground.forceActiveFocus());
@@ -112,6 +113,7 @@ Scope { // Scope
             Component.onCompleted: syncVisibilityState()
             onVisibleChanged: syncVisibilityState()
             Component.onDestruction: {
+                MenuFocus.remove(cheatsheetRoot);
                 GlobalFocusGrab.removeDismissable(cheatsheetRoot);
             }
             Connections {

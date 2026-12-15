@@ -22,7 +22,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:overview"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
             color: "transparent"
 
             implicitWidth: overviewWidget.implicitWidth
@@ -33,6 +33,7 @@ Scope {
             }
 
             Component.onCompleted: {
+                MenuFocus.push(panelWindow);
                 GlobalFocusGrab.addDismissable(panelWindow);
                 Qt.callLater(() => {
                     keyTarget.forceActiveFocus();
@@ -40,6 +41,7 @@ Scope {
             }
 
             Component.onDestruction: {
+                MenuFocus.remove(panelWindow);
                 GlobalFocusGrab.removeDismissable(panelWindow);
             }
 

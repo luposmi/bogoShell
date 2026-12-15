@@ -65,9 +65,11 @@ Scope {
                     sidebarContentLoader.slideOffset = root.instantOpen ? 0 : (root.targetContentWidth + Appearance.sizes.hyprlandGapsOut + 24);
                     root.suppressSlideAnim = false;
                 }
+                MenuFocus.push(panelWindow);
                 GlobalFocusGrab.addDismissable(panelWindow);
             } else {
                 root.pendingOpenWeek = false;
+                MenuFocus.remove(panelWindow);
                 GlobalFocusGrab.removeDismissable(panelWindow);
                 if (root.instantOpen) {
                     root.windowVisible = false;
@@ -102,9 +104,7 @@ Scope {
         // animated content so expanding/collapsing Week view never moves the right edge.
         implicitWidth: root.maxSidebarWidth
         WlrLayershell.namespace: root.instantOpen ? "quickshell:sidebarRightInstant" : "quickshell:sidebarRight"
-        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen
-            ? WlrKeyboardFocus.Exclusive
-            : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
         color: "transparent"
 
         mask: Region {

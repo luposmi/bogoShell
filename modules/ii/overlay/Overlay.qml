@@ -26,9 +26,11 @@ Scope {
             WlrLayershell.namespace: "quickshell:overlay"
             WlrLayershell.layer: WlrLayer.Overlay
             // Use OnDemand for pinned widgets to allow focus switching with mouse clicks
-            WlrLayershell.keyboardFocus: GlobalStates.overlayOpen ? WlrKeyboardFocus.Exclusive : (OverlayContext.clickableWidgets.length > 0 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+            WlrLayershell.keyboardFocus: GlobalStates.overlayOpen ? MenuFocus.keyboardFocus(overlayWindow) : (OverlayContext.clickableWidgets.length > 0 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
             visible: true
             color: "transparent"
+            Component.onCompleted: MenuFocus.track(overlayWindow, GlobalStates.overlayOpen)
+            Component.onDestruction: MenuFocus.remove(overlayWindow)
 
             mask: Region {
                 item: GlobalStates.overlayOpen ? overlayContent : null
@@ -56,6 +58,7 @@ Scope {
             Connections {
                 target: GlobalStates
                 function onOverlayOpenChanged() {
+                    MenuFocus.track(overlayWindow, GlobalStates.overlayOpen);
                     delayedGrabTimer.restart();
                 }
             }

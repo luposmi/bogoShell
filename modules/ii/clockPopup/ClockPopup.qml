@@ -117,7 +117,7 @@ Scope {
             implicitHeight: Math.min(680, (screen?.height || 1200) - 40)
             WlrLayershell.namespace: "quickshell:clockPopup"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
             anchors {
                 top: true
                 left: !Config.options.bar.bottom
@@ -130,6 +130,7 @@ Scope {
             }
 
             function syncVisibilityState() {
+                MenuFocus.track(panelWindow, visible);
                 if (visible) {
                     GlobalFocusGrab.addDismissable(panelWindow);
                     controller.cancelAddMode();
@@ -152,7 +153,10 @@ Scope {
 
             Component.onCompleted: syncVisibilityState()
             onVisibleChanged: syncVisibilityState()
-            Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
+            Component.onDestruction: {
+                MenuFocus.remove(panelWindow);
+                GlobalFocusGrab.removeDismissable(panelWindow);
+            }
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() { GlobalStates.clockPopupOpen = false; }

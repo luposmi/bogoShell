@@ -76,7 +76,9 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "quickshell:sessionControls"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(sessionRoot)
+            Component.onCompleted: MenuFocus.push(sessionRoot)
+            Component.onDestruction: MenuFocus.remove(sessionRoot)
             anchors {
                 top: true
                 bottom: true

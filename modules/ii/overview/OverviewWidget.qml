@@ -379,8 +379,8 @@ Item {
     property var launchKnownAddresses: []
     function openLauncher(stacked) {
         const win = windowByAddress[root.selectedWindowAddress];
-        if (win)
-            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${win.address}" })`);
+        if (win) // New windows open next to the focused one; the overview stays open
+            WindowFocus.focus(win.address);
         root.launchWorkspace = win?.workspace?.id ?? root.effectiveActiveWorkspaceId;
         root.launchKnownAddresses = (HyprlandData.windowList ?? []).map(w => w.address);
         launchSelectTimeout.restart();

@@ -60,10 +60,45 @@ Singleton {
         );
     }
 
+    // Paused while the keyboard changes hands: while a window is focused with the menus open
+    // (MenuFocus.yieldKeyboard), and when the top menu changes (a menu closing hands the keyboard
+    // to the one below a frame later; Hyprland gives it to a window in between). Hyprland clears
+    // a grab when a window outside it has the focus, which would close every menu. The grab
+    // resumes a little after the top menu has the keyboard.
+    property bool paused: false
+    function pauseForHandover() {
+        root.paused = true;
+        if (MenuFocus.yielding)
+            resumeTimer.stop();
+        else
+            resumeTimer.restart();
+    }
+    Connections {
+        target: MenuFocus
+        function onYieldingChanged() {
+            root.pauseForHandover();
+        }
+        function onTopChanged() {
+            root.pauseForHandover();
+        }
+    }
+    Timer {
+        id: resumeTimer
+        interval: 150
+        onTriggered: root.paused = false
+    }
+
+    // Of the menus on the MenuFocus stack only the top one is in the grab. When the keyboard is not
+    // on a grabbed surface (the grab starting, the mouse moving), Hyprland gives it to the grabbed
+    // surface under the mouse, whatever its keyboard focus setting: with all menus grabbed, an
+    // overview under the mouse took the keyboard from the launcher opened above it. Clicking a menu
+    // below the top one now counts as clicking outside. Popups outside the stack stay grabbed.
+    readonly property list<var> grabbed: root.dismissable.filter(w => w === MenuFocus.top || !MenuFocus.stack.includes(w))
+
     HyprlandFocusGrab {
         id: grab
-        windows: root.dismissable.every(w => !w?.focusable) || root.dismissable.some(w => hasActive(w?.contentItem)) ? [...root.dismissable, ...root.persistent] : [...root.dismissable]
-        active: root.dismissable.length > 0
+        windows: root.grabbed.every(w => !w?.focusable) || root.grabbed.some(w => hasActive(w?.contentItem)) ? [...root.grabbed, ...root.persistent] : [...root.grabbed]
+        active: root.dismissable.length > 0 && !root.paused
         onCleared: () => {
             root.dismiss();
         }

@@ -4,14 +4,16 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs
+import qs.services
 
 /**
- * Focuses a window picked in a menu (window search, overview) and scrolls it into view.
- * The menu's layer holds exclusive keyboard focus until the compositor has unmapped it, and a
- * focus change before that is lost. So this waits until the layer is gone, then focuses.
- * The right sidebar holds exclusive keyboard focus as well and would keep the window from
- * getting it, so picking a window closes the sidebar too.
+ * Focuses a window picked in a menu (window search, overview) and scrolls it into view, while
+ * the other open menus (such as the right sidebar) stay open.
+ *
+ * Hyprland ignores focus changes while a layer holds exclusive keyboard focus. So the open menus
+ * yield the keyboard (MenuFocus), the menu that was picked from is waited for until its layer is
+ * gone, and the focus is checked and retried until Hyprland took it. Then the top menu that is
+ * still open gets the keyboard back; the window stays the active one beneath it.
  */
 Singleton {
     id: root
@@ -26,21 +28,46 @@ Singleton {
             return;
         root.pendingAddress = address;
         root.pendingLayer = layerNamespace;
-        GlobalStates.sidebarRightOpen = false;
         root.checksLeft = 30;
-        layerProbe.running = true;
+        MenuFocus.yieldKeyboard();
+        retry.restart();
     }
 
-    // The menu opened again before the focus happened
+    // Focus a window while the menu stays open (the menu gets the keyboard back afterwards)
+    function focus(address) {
+        root.focusAfterClose(address, "");
+    }
+
+    // A menu opened again before the focus happened
     function cancel() {
+        if (root.pendingAddress)
+            root.finish();
+    }
+
+    function finish() {
         root.pendingAddress = "";
         retry.stop();
+        MenuFocus.restoreKeyboard();
     }
 
-    Timer {
+    function tryAgain(reason) {
+        if (--root.checksLeft > 0) {
+            retry.restart();
+        } else {
+            console.warn(`[WindowFocus] Could not focus ${root.pendingAddress}: ${reason}`);
+            root.finish();
+        }
+    }
+
+    Timer { // Also gives the menus a frame to drop their keyboard focus
         id: retry
         interval: 16
-        onTriggered: layerProbe.running = true
+        onTriggered: {
+            if (root.pendingLayer)
+                layerProbe.running = true;
+            else
+                focusWindow.focus();
+        }
     }
 
     Process {
@@ -50,36 +77,45 @@ Singleton {
             onStreamFinished: {
                 if (!root.pendingAddress)
                     return;
-                if (!text.includes(`"${root.pendingLayer}"`)) {
-                    const address = root.pendingAddress;
-                    root.pendingAddress = "";
-                    focusWindow.command = ["hyprctl", "repl", `
-                        hl.dispatch(hl.dsp.focus({ window = "address:${address}" }))
-                        local window = hl.get_active_window()
-                        if window and window.address == "${address}" and not window.floating
-                            and window.workspace.tiled_layout == "scrolling" then
-                            hl.dispatch(hl.dsp.layout("fit_into_view"))
-                        end
-                    `];
-                    focusWindow.running = true;
-                } else if (--root.checksLeft > 0) {
-                    retry.restart();
-                } else {
-                    console.warn(`[WindowFocus] ${root.pendingLayer} did not release its keyboard focus`);
-                    root.pendingAddress = "";
+                if (text.includes(`"${root.pendingLayer}"`)) {
+                    root.tryAgain(`${root.pendingLayer} stayed open`);
+                    return;
                 }
+                root.pendingLayer = "";
+                focusWindow.focus();
             }
         }
     }
 
     Process {
         id: focusWindow
+        function focus() {
+            const address = root.pendingAddress;
+            focusWindow.command = ["hyprctl", "repl", `
+                hl.dispatch(hl.dsp.focus({ window = "address:${address}" }))
+                local window = hl.get_active_window()
+                if not window or window.address ~= "${address}" then
+                    return "unfocused"
+                end
+                if not window.floating and window.workspace.tiled_layout == "scrolling" then
+                    hl.dispatch(hl.dsp.layout("fit_into_view"))
+                end
+                return "focused"
+            `];
+            focusWindow.running = true;
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!root.pendingAddress)
+                    return;
+                if (text.trim() === "focused")
+                    root.finish();
+                else
+                    root.tryAgain(text.trim() || "no answer from hyprctl");
+            }
+        }
         stderr: StdioCollector {
             onStreamFinished: if (text.trim()) console.warn("[WindowFocus]", text.trim())
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
-                console.warn("[WindowFocus] Could not focus the window (exit " + exitCode + ")");
         }
     }
 }
