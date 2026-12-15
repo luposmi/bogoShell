@@ -31,7 +31,6 @@ Scope {
         GlobalStates.windowSearchAllWorkspaces = all;
         GlobalStates.windowSearchOpen = true;
     }
-    property int closeChecksLeft: 0
 
     function normalizeForSearch(value) {
         return (value || "").replace(/\s+/g, "").toLowerCase();
@@ -46,53 +45,8 @@ Scope {
         const win = HyprlandData.windowByAddress[address];
         if (!win?.mapped || win.hidden || (!root.allWorkspaces && win.workspace?.name !== root.workspaceName))
             return;
+        WindowFocus.focusAfterClose(address, "quickshell:windowSearch");
         GlobalStates.windowSearchOpen = false;
-        focusWindow.command = ["hyprctl", "repl", `
-            hl.dispatch(hl.dsp.focus({ window = "address:${address}" }))
-            local window = hl.get_active_window()
-            if window and window.address == "${address}" and not window.floating
-                and window.workspace.tiled_layout == "scrolling" then
-                hl.dispatch(hl.dsp.layout("fit_into_view"))
-            end
-        `];
-        // Closing the QML window precedes the compositor releasing its exclusive focus.
-        root.closeChecksLeft = 30;
-        popupCloseProbe.running = true;
-    }
-
-    Timer {
-        id: retryPopupClose
-        interval: 16
-        onTriggered: popupCloseProbe.running = true
-    }
-
-    Process {
-        id: popupCloseProbe
-        command: ["hyprctl", "-j", "layers"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (GlobalStates.windowSearchOpen)
-                    return;
-                if (!text.includes('"quickshell:windowSearch"')) {
-                    focusWindow.running = true;
-                } else if (--root.closeChecksLeft > 0) {
-                    retryPopupClose.restart();
-                } else {
-                    console.warn("[WindowSearch] Popup did not release its keyboard focus");
-                }
-            }
-        }
-    }
-
-    Process {
-        id: focusWindow
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim()) console.warn("[WindowSearch]", text.trim())
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
-                console.warn("[WindowSearch] Could not focus the selected window (exit " + exitCode + ")");
-        }
     }
 
     Connections {
@@ -100,6 +54,7 @@ Scope {
 
         function onWindowSearchOpenChanged() {
             if (GlobalStates.windowSearchOpen) {
+                WindowFocus.cancel();
                 GlobalStates.searchOpen = false;
                 HyprlandData.updateWindowList();
                 HyprlandData.updateMonitors();
