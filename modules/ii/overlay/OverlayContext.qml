@@ -15,6 +15,7 @@ Singleton {
         { identifier: "processes", materialSymbol: "monitor_heart" },
         { identifier: "clipboard", materialSymbol: "content_paste" },
         { identifier: "displays", materialSymbol: "desktop_windows" },
+        { identifier: "departures", materialSymbol: "train" },
     ]
 
     // The widget that gets the keyboard while the overlay is open, and the open widgets' items.

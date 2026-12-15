@@ -123,6 +123,15 @@ Singleton {
                     property real width: 520
                     property real height: 420
                 }
+                property JsonObject departures: JsonObject {
+                    property bool pinned: false
+                    property bool clickthrough: false
+                    property real x: 1300
+                    property real y: 160
+                    property real width: 480
+                    property real height: 560
+                    property int tab: 0 // 0 connections, 1 stations
+                }
                 property bool showHints: true // Keyboard hint bar at the bottom of the overlay
             }
 

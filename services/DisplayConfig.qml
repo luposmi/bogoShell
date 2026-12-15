@@ -172,6 +172,7 @@ Singleton {
     FileView {
         id: profileFile
         path: root.profilesPath
+        printErrors: false // Missing until something is saved
         onLoaded: {
             try {
                 const parsed = JSON.parse(profileFile.text() || "{}");

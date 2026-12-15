@@ -1,0 +1,148 @@
+{
+ "version": "11.0.6.72",
+ "systemMessages": [
+  {
+   "type": "error",
+   "module": "BROKER",
+   "code": -8011,
+   "text": ""
+  }
+ ],
+ "locations": [
+  {
+   "id": "de:08212:801",
+   "isGlobalId": true,
+   "name": "Durlach, Karlsruhe-Durlach",
+   "disassembledName": "Karlsruhe-Durlach",
+   "coord": [
+    5724757.0,
+    942070.0
+   ],
+   "type": "stop",
+   "matchQuality": 1000,
+   "isBest": true,
+   "productClasses": [
+    0,
+    1,
+    13,
+    14
+   ],
+   "parent": {
+    "id": "placeID:8212000:6",
+    "name": "Durlach",
+    "type": "locality"
+   },
+   "properties": {
+    "stopId": "7000801",
+    "mainLocality": "Karlsruhe"
+   }
+  },
+  {
+   "id": "de:08212:802",
+   "isGlobalId": true,
+   "name": "Durlach, Bahnhof",
+   "disassembledName": "Bahnhof",
+   "coord": [
+    5724825.0,
+    942055.0
+   ],
+   "type": "stop",
+   "matchQuality": 1000,
+   "isBest": false,
+   "productClasses": [
+    1,
+    4,
+    5,
+    6,
+    10,
+    14,
+    17
+   ],
+   "parent": {
+    "id": "placeID:8212000:6",
+    "name": "Durlach",
+    "type": "locality"
+   },
+   "properties": {
+    "stopId": "7000802",
+    "mainLocality": "Karlsruhe"
+   }
+  },
+  {
+   "id": "streetID:1500000174::8212000:-1:Bahnhofstraße:Karlsruhe:Bahnhofstraße::Bahnhofstraße: 76137:ANY:DIVA_STREET:934648:5725103:MRCV:b_w:0",
+   "name": "Karlsruhe, Bahnhofstraße",
+   "disassembledName": "Bahnhofstraße",
+   "coord": [
+    5725103.0,
+    934648.0
+   ],
+   "streetName": "Bahnhofstraße",
+   "postCode": " 76137",
+   "type": "street",
+   "matchQuality": 977,
+   "isBest": false,
+   "parent": {
+    "id": "placeID:8212000:-1",
+    "name": "Karlsruhe",
+    "type": "locality"
+   }
+  },
+  {
+   "id": "streetID:1500000035::8212000:-1:Am Alten Bahnhof:Karlsruhe:Am Alten Bahnhof::Am Alten Bahnhof: 76149:ANY:DIVA_STREET:932603:5717170:MRCV:b_w:0",
+   "name": "Karlsruhe, Am Alten Bahnhof",
+   "disassembledName": "Am Alten Bahnhof",
+   "coord": [
+    5717170.0,
+    932603.0
+   ],
+   "streetName": "Am Alten Bahnhof",
+   "postCode": " 76149",
+   "type": "street",
+   "matchQuality": 961,
+   "isBest": false,
+   "parent": {
+    "id": "placeID:8212000:-1",
+    "name": "Karlsruhe",
+    "type": "locality"
+   }
+  },
+  {
+   "id": "streetID:1500000728::8212000:-1:Hinterm Hauptbahnhof:Karlsruhe:Hinterm Hauptbahnhof::Hinterm Hauptbahnhof: 76137:ANY:DIVA_STREET:934999:5726591:MRCV:b_w:0",
+   "name": "Karlsruhe, Hinterm Hauptbahnhof",
+   "disassembledName": "Hinterm Hauptbahnhof",
+   "coord": [
+    5726591.0,
+    934999.0
+   ],
+   "streetName": "Hinterm Hauptbahnhof",
+   "postCode": " 76137",
+   "type": "street",
+   "matchQuality": 953,
+   "isBest": false,
+   "parent": {
+    "id": "placeID:8212000:-1",
+    "name": "Karlsruhe",
+    "type": "locality"
+   }
+  },
+  {
+   "id": "streetID:1500000075::8212000:-1:Am Mühlburger Bahnhof:Karlsruhe:Am Mühlburger Bahnhof::Am Mühlburger Bahnhof: 76189:ANY:DIVA_STREET:929657:5722500:MRCV:b_w:0",
+   "name": "Karlsruhe, Am Mühlburger Bahnhof",
+   "disassembledName": "Am Mühlburger Bahnhof",
+   "coord": [
+    5722500.0,
+    929657.0
+   ],
+   "streetName": "Am Mühlburger Bahnhof",
+   "postCode": " 76189",
+   "type": "street",
+   "matchQuality": 952,
+   "isBest": false,
+   "parent": {
+    "id": "placeID:8212000:-1",
+    "name": "Karlsruhe",
+    "type": "locality"
+   }
+  }
+ ]
+}

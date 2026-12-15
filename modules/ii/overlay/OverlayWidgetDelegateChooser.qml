@@ -12,6 +12,7 @@ import qs.modules.ii.overlay.resources
 import qs.modules.ii.overlay.processes
 import qs.modules.ii.overlay.clipboard
 import qs.modules.ii.overlay.displays
+import qs.modules.ii.overlay.transit
 
 DelegateChooser {
     id: root
@@ -23,4 +24,5 @@ DelegateChooser {
     DelegateChoice { roleValue: "processes"; Processes {} }
     DelegateChoice { roleValue: "clipboard"; Clipboard {} }
     DelegateChoice { roleValue: "displays"; Displays {} }
+    DelegateChoice { roleValue: "departures"; Departures {} }
 }

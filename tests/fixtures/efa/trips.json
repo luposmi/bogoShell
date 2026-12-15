@@ -1,0 +1,840 @@
+{
+ "version": "11.0.6.72",
+ "systemMessages": [
+  {
+   "type": "warning",
+   "module": "BROKER",
+   "code": -10015,
+   "text": "itp",
+   "subType": "itp-monomodal"
+  }
+ ],
+ "journeys": [
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 240,
+     "isRealtimeControlled": true,
+     "realtimeStatus": [
+      "MONITORED"
+     ],
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:90:4:6",
+      "name": "Karlsruhe Hauptbahnhof",
+      "disassembledName": "6",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5726264.0,
+       935226.0
+      ],
+      "niveau": 1,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:90",
+       "name": "Karlsruhe Hauptbahnhof",
+       "disassembledName": "Hauptbahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000090"
+       },
+       "coord": [
+        5726267.0,
+        935199.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13,
+       16
+      ],
+      "departureTimeBaseTimetable": "2026-12-15T14:56:00Z",
+      "departureTimePlanned": "2026-12-15T14:56:00Z",
+      "departureTimeEstimated": "2026-12-15T14:57:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC1_0ORIG_KarlsruheHauptbahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "1",
+       "AREA_NIVEAU_GIS": "1.00",
+       "stoppingPointPlanned": "6",
+       "areaGid": "de:08212:90:4",
+       "area": "4",
+       "platform": "6",
+       "platformName": "6",
+       "plannedPlatformName": "6",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:801:4:52",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "5b",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5724762.0,
+       942054.0
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        5724757.0,
+        942070.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-15T15:00:00Z",
+      "arrivalTimePlanned": "2026-12-15T15:00:00Z",
+      "arrivalTimeEstimated": "2026-12-15T15:01:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC2_0DEST_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "5b",
+       "areaGid": "de:08212:801:4",
+       "area": "4",
+       "platform": "5b",
+       "platformName": "5b",
+       "plannedPlatformName": "5b",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "ddb:920S3:D:R:j27",
+      "name": "S-Bahn S3",
+      "number": "S3",
+      "product": {
+       "id": 3,
+       "class": 1,
+       "name": "S-Bahn",
+       "iconId": 2
+      },
+      "operator": {
+       "code": "DB",
+       "id": "00",
+       "name": "DB AG"
+      },
+      "destination": {
+       "id": "6009085",
+       "name": "Germersheim, Bahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "S-Bahn",
+       "trainType": "S",
+       "trainNumber": "38344",
+       "tripCode": 1037,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:rlp:s3:",
+       "AVMSTripID": "38344-801539-8000191-155600",
+       "RealtimeTripId": "de:rlp:s3::38344|1556",
+       "OperatorURL": "https://www.bahn.de",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "infos": [],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "00000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 240,
+     "isRealtimeControlled": true,
+     "realtimeStatus": [
+      "EXTRA_STOPS",
+      "MONITORED"
+     ],
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:90:6:10",
+      "name": "Karlsruhe Hauptbahnhof",
+      "disassembledName": "10",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5726322.0,
+       935258.0
+      ],
+      "niveau": 1,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:90",
+       "name": "Karlsruhe Hauptbahnhof",
+       "disassembledName": "Hauptbahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000090"
+       },
+       "coord": [
+        5726267.0,
+        935199.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13,
+       16
+      ],
+      "departureTimeBaseTimetable": "2026-12-15T15:05:00Z",
+      "departureTimePlanned": "2026-12-15T15:05:00Z",
+      "departureTimeEstimated": "2026-12-15T15:05:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC4_0ORIG_KarlsruheHauptbahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "1",
+       "AREA_NIVEAU_GIS": "1.00",
+       "stoppingPointPlanned": "10",
+       "areaGid": "de:08212:90:6",
+       "area": "6",
+       "platform": "10",
+       "platformName": "10",
+       "plannedPlatformName": "10",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:801:2:1",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "1",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5724763.0,
+       942102.0
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        5724757.0,
+        942070.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-15T15:09:00Z",
+      "arrivalTimePlanned": "2026-12-15T15:09:00Z",
+      "arrivalTimeEstimated": "2026-12-15T15:09:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC5_0DEST_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "1",
+       "areaGid": "de:08212:801:2",
+       "area": "2",
+       "platform": "1",
+       "platformName": "1",
+       "plannedPlatformName": "1",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "ddb:90T01: :H:j27",
+      "name": "R-Bahn RE 1",
+      "disassembledName": "RE1",
+      "number": "RE 1",
+      "description": "Karlsruhe - Mühlacker - Stuttgart - Aalen",
+      "product": {
+       "id": 8,
+       "class": 13,
+       "name": "R-Bahn",
+       "iconId": 6
+      },
+      "operator": {
+       "code": "GA",
+       "id": "GA",
+       "name": "Arverio Baden-Württemberg"
+      },
+      "destination": {
+       "id": "9421001",
+       "name": "Crailsheim",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "Regional-Express",
+       "trainType": "RE",
+       "trainNumber": "19685",
+       "tripCode": 228,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "AVMSTripID": "19685-GARE-8000191-160500",
+       "RealtimeTripId": "ddb-90-T01-_-j27-1-120-TA",
+       "OperatorURL": "https://www.arverio-bw.de/"
+      }
+     },
+     "infos": [],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "00000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 300,
+     "isRealtimeControlled": true,
+     "realtimeStatus": [
+      "MONITORED"
+     ],
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:90:4:5",
+      "name": "Karlsruhe Hauptbahnhof",
+      "disassembledName": "5",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5726246.0,
+       935215.0
+      ],
+      "niveau": 1,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:90",
+       "name": "Karlsruhe Hauptbahnhof",
+       "disassembledName": "Hauptbahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000090"
+       },
+       "coord": [
+        5726267.0,
+        935199.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13,
+       16
+      ],
+      "departureTimeBaseTimetable": "2026-12-15T15:12:00Z",
+      "departureTimePlanned": "2026-12-15T15:12:00Z",
+      "departureTimeEstimated": "2026-12-15T15:12:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC7_0ORIG_KarlsruheHauptbahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "1",
+       "AREA_NIVEAU_GIS": "1.00",
+       "stoppingPointPlanned": "5",
+       "areaGid": "de:08212:90:4",
+       "area": "4",
+       "platform": "5",
+       "platformName": "5",
+       "plannedPlatformName": "5",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:801:4:52",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "5b",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5724762.0,
+       942054.0
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        5724757.0,
+        942070.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-15T15:16:00Z",
+      "arrivalTimePlanned": "2026-12-15T15:16:00Z",
+      "arrivalTimeEstimated": "2026-12-15T15:17:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC8_0DEST_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "5b",
+       "areaGid": "de:08212:801:4",
+       "area": "4",
+       "platform": "5b",
+       "platformName": "5b",
+       "plannedPlatformName": "5b",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "ddb:90RE7:3:R:j27",
+      "name": "R-Bahn RE73",
+      "number": "RE73",
+      "product": {
+       "id": 8,
+       "class": 13,
+       "name": "R-Bahn",
+       "iconId": 6
+      },
+      "operator": {
+       "code": "DB",
+       "id": "00",
+       "name": "DB AG"
+      },
+      "destination": {
+       "id": "6001160",
+       "name": "Heidelberg, Hauptbahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "Regional-Express",
+       "trainType": "NRE",
+       "trainNumber": "15984",
+       "tripCode": 196,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:nvbw:90T73_:",
+       "AVMSTripID": "15984-800572-8000191-161200",
+       "RealtimeTripId": "de:nvbw:90T73_::15984|1612",
+       "OperatorURL": "https://www.bahn.de"
+      }
+     },
+     "infos": [],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 536870912,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ]
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "00000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000"
+   }
+  },
+  {
+   "rating": 0,
+   "isAdditional": false,
+   "interchanges": 0,
+   "legs": [
+    {
+     "duration": 180,
+     "isRealtimeControlled": true,
+     "realtimeStatus": [
+      "MONITORED"
+     ],
+     "origin": {
+      "isGlobalId": true,
+      "id": "de:08212:90:4:6",
+      "name": "Karlsruhe Hauptbahnhof",
+      "disassembledName": "6",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5726264.0,
+       935226.0
+      ],
+      "niveau": 1,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:90",
+       "name": "Karlsruhe Hauptbahnhof",
+       "disassembledName": "Hauptbahnhof",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:15",
+        "name": "Karlsruhe",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000090"
+       },
+       "coord": [
+        5726267.0,
+        935199.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13,
+       16
+      ],
+      "departureTimeBaseTimetable": "2026-12-15T15:17:00Z",
+      "departureTimePlanned": "2026-12-15T15:17:00Z",
+      "departureTimeEstimated": "2026-12-15T15:17:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC1_0ORIG_KarlsruheHauptbahnhof.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "1",
+       "AREA_NIVEAU_GIS": "1.00",
+       "stoppingPointPlanned": "6",
+       "areaGid": "de:08212:90:4",
+       "area": "4",
+       "platform": "6",
+       "platformName": "6",
+       "plannedPlatformName": "6",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "destination": {
+      "isGlobalId": true,
+      "id": "de:08212:801:4:52",
+      "name": "Karlsruhe-Durlach",
+      "disassembledName": "5b",
+      "type": "platform",
+      "pointType": "TRACK",
+      "coord": [
+       5724762.0,
+       942054.0
+      ],
+      "niveau": 0,
+      "parent": {
+       "isGlobalId": true,
+       "id": "de:08212:801",
+       "name": "Karlsruhe-Durlach",
+       "type": "stop",
+       "parent": {
+        "id": "placeID:8212000:6",
+        "name": "Durlach",
+        "type": "locality"
+       },
+       "properties": {
+        "stopId": "7000801"
+       },
+       "coord": [
+        5724757.0,
+        942070.0
+       ],
+       "niveau": 0
+      },
+      "productClasses": [
+       0,
+       1,
+       13
+      ],
+      "arrivalTimeBaseTimetable": "2026-12-15T15:20:00Z",
+      "arrivalTimePlanned": "2026-12-15T15:20:00Z",
+      "arrivalTimeEstimated": "2026-12-15T15:20:00Z",
+      "properties": {
+       "downloads": [
+        {
+         "type": "RM",
+         "url": "FILELOAD?Filename=b_w_6B2156FC2_0DEST_Karlsruhe-Durlach.pdf"
+        }
+       ],
+       "AREA_NIVEAU_DIVA": "0",
+       "AREA_NIVEAU_GIS": "0.00",
+       "stoppingPointPlanned": "5b",
+       "areaGid": "de:08212:801:4",
+       "area": "4",
+       "platform": "5b",
+       "platformName": "5b",
+       "plannedPlatformName": "5b",
+       "accessArray": [
+        {
+         "stoppointAccess": {
+          "equipment": 0,
+          "maxWeight": 0,
+          "distanceTrack": 0,
+          "lengthAvail": 0,
+          "widthAvail": 0,
+          "attributes": 0,
+          "stepFromStreet": 0
+         }
+        }
+       ]
+      }
+     },
+     "transportation": {
+      "id": "ddb:920S3:D:R:j27",
+      "name": "S-Bahn S3",
+      "number": "S3",
+      "product": {
+       "id": 3,
+       "class": 1,
+       "name": "S-Bahn",
+       "iconId": 2
+      },
+      "operator": {
+       "code": "DB",
+       "id": "00",
+       "name": "DB AG"
+      },
+      "destination": {
+       "id": "6009085",
+       "name": "Germersheim, Bahnhof",
+       "type": "stop"
+      },
+      "properties": {
+       "trainName": "S-Bahn",
+       "trainType": "S",
+       "trainNumber": "38348",
+       "tripCode": 1046,
+       "timetablePeriod": "Jahresfahrplan 2027",
+       "lineDisplay": "LINE",
+       "globalId": "de:rlp:s3:",
+       "AVMSTripID": "38348-801539-8000191-161700",
+       "RealtimeTripId": "de:rlp:s3::38348|1617",
+       "OperatorURL": "https://www.bahn.de",
+       "attributes": [
+        "PLAN_LOWFLOORVEHICLE",
+        "PLAN_WHEELCHAIRACCESS"
+       ]
+      }
+     },
+     "infos": [],
+     "properties": {
+      "vehicleAccess": [
+       {
+        "height": 0,
+        "halfWidth": 0,
+        "doorWidth": 0,
+        "attributes": 1073741824,
+        "areaToStay": 0,
+        "areaToMove": 0
+       }
+      ],
+      "PlanLowFloorVehicle": "1",
+      "PlanWheelChairAccess": "1"
+     }
+    }
+   ],
+   "daysOfService": {
+    "rvb": "0000000000000000000000000000000000000000000000007FFFF0007FFFFFDF0000000F00000000000000000000000000000000"
+   }
+  }
+ ]
+}

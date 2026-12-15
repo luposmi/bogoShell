@@ -1,0 +1,1007 @@
+{
+ "version": "11.0.6.72",
+ "systemMessages": [],
+ "locations": [
+  {
+   "id": "de:08212:90",
+   "isGlobalId": true,
+   "name": "Karlsruhe, Hauptbahnhof",
+   "disassembledName": "Hauptbahnhof",
+   "coord": [
+    5726267.0,
+    935199.0
+   ],
+   "type": "stop",
+   "matchQuality": 100000,
+   "isBest": true,
+   "parent": {
+    "id": "placeID:8212000:15",
+    "name": "Karlsruhe",
+    "type": "locality"
+   },
+   "assignedStops": [
+    {
+     "id": "de:08212:90",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof",
+     "disassembledName": "Hauptbahnhof",
+     "type": "stop",
+     "coord": [
+      5726267.0,
+      935199.0
+     ],
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "productClasses": [
+      0,
+      1,
+      13,
+      16
+     ],
+     "connectingMode": 100,
+     "properties": {
+      "stopId": "7000090"
+     }
+    },
+    {
+     "id": "de:08212:89",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+     "disassembledName": "Hauptbahnhof (Vorplatz)",
+     "type": "stop",
+     "coord": [
+      5726094.0,
+      935047.0
+     ],
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "productClasses": [
+      1,
+      4,
+      5,
+      10,
+      17
+     ],
+     "connectingMode": 100,
+     "properties": {
+      "stopId": "7000089"
+     }
+    },
+    {
+     "id": "de:08212:88",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof Süd",
+     "disassembledName": "Hauptbahnhof Süd",
+     "type": "stop",
+     "coord": [
+      5726539.0,
+      935224.0
+     ],
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "productClasses": [
+      5,
+      6,
+      7,
+      17
+     ],
+     "connectingMode": 100,
+     "properties": {
+      "stopId": "7000088"
+     }
+    }
+   ],
+   "properties": {
+    "stopId": "7000090"
+   }
+  }
+ ],
+ "stopEvents": [
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:90:5:8",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof",
+    "disassembledName": "8",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726292.0,
+     935245.0
+    ],
+    "properties": {
+     "stopId": "7000090",
+     "area": "5",
+     "platform": "8",
+     "platformName": "8",
+     "plannedPlatformName": "8"
+    },
+    "parent": {
+     "id": "de:08212:90",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof",
+     "disassembledName": "Hauptbahnhof",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000090"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T14:49:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T14:49:00Z",
+   "departureTimeEstimated": "2026-12-15T15:04:00Z",
+   "transportation": {
+    "id": "ddb:90RB4:L:H:j27",
+    "name": "R-Bahn RB45",
+    "number": "RB45",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "DB",
+     "id": "00",
+     "name": "DB AG"
+    },
+    "destination": {
+     "id": "7433013",
+     "name": "Achern",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regionalbahn",
+     "trainType": "NRB",
+     "trainNumber": "15834",
+     "tripCode": 90,
+     "lineDisplay": "LINE",
+     "OperatorURL": "https://www.bahn.de"
+    },
+    "origin": {
+     "id": "5400026",
+     "name": "Heilbronn Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "ddb-90-RB4-L-j27-1-167-TA",
+    "AVMSTripID": "15834-800571-8000157-143300"
+   },
+   "infos": []
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:89:4:2",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+    "disassembledName": "Gleis 22",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726079.0,
+     935090.0
+    ],
+    "properties": {
+     "stopId": "7000089",
+     "area": "22",
+     "platform": "22",
+     "platformName": "Gleis 22",
+     "plannedPlatformName": "Gleis 22"
+    },
+    "parent": {
+     "id": "de:08212:89",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+     "disassembledName": "Hauptbahnhof (Vorplatz)",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000089"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T14:59:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T14:59:30Z",
+   "departureTimeEstimated": "2026-12-15T15:03:30Z",
+   "transportation": {
+    "id": "kvv:21002:E:R:j27",
+    "name": "Straßenbahn 2",
+    "disassembledName": "2",
+    "number": "2",
+    "description": "Siemensallee - Wolfartsweier",
+    "product": {
+     "id": 0,
+     "class": 4,
+     "name": "Straßenbahn",
+     "iconId": 4
+    },
+    "operator": {
+     "code": "VBK",
+     "id": "02",
+     "name": "Verkehrsbetriebe Karlsruhe GmbH"
+    },
+    "destination": {
+     "id": "7004500",
+     "name": "Wolfartsweier",
+     "type": "stop"
+    },
+    "properties": {
+     "tripCode": 260,
+     "lineDisplay": "LINE",
+     "globalId": "de:kvv:00002_:",
+     "OperatorURL": "https://www.vbk.info"
+    },
+    "origin": {
+     "id": "7000240",
+     "name": "Knielingen Nord",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-30T09:05:00Z"
+     },
+     "priority": "normal",
+     "id": "100004572_KVV_ICSKVV",
+     "version": 2,
+     "type": "lineInfo",
+     "properties": {
+      "infoType": "lineInfo"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Karlsruhe: Bauarbeiten zwischen Weinbrennerplatz und Mathystraße",
+       "subtitle": "Karlsruhe: Bauarbeiten zwischen Weinbrennerplatz und Mathystraße",
+       "title": "Linien: 2, 5, 17, NL2",
+       "htmlText": "<p>(sie)&nbsp;</p>\n<p><span style=\"color: #c30a37;\"><strong>Von Montag, 23. November 2026 (03:30 Uhr) </strong></span><br /><span style=\"color: #c30a37;\"><strong>bis vsl. Montag, 08. M&auml;rz 2027 (03:30 Uhr)</strong> </span></p>\n<p>ist der Streckenabschnitt zwischen Weinbrennerplatz und Mathystra&szlig;e aufgrund von Bauarbeiten gesperrt.<br /><br />Die Linien 2, 5 und 17 werden umgeleitet. Die ",
+       "wapText": "Karlsruhe: Vom 23.11.2026 bis 08.03.2027 Bauarbeiten zwischen Weinbrennerplatz und Mathystraße",
+       "attachments": [
+        {
+         "ID": "1",
+         "path": "\\\\localhost\\mentzdv\\wwwroot\\ICS_Uploads\\100004572_KVV_ICSKVV\\2026-11-23_-_Sperrung_Weinbrennerplatz_-_Mathystrasse.pdf",
+         "fileName": "2026-11-23_-_Sperrung_Weinbrennerplatz_-_Mathystrasse.pdf",
+         "virtPath": "https://projekte.kvv-efa.de/ICS_Uploads/100004572_KVV_ICSKVV/2026-11-23_-_Sperrung_Weinbrennerplatz_-_Mathystrasse.pdf",
+         "linkText": "Umleitungsplan",
+         "linkTarget": "_blank",
+         "size": 293276
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "properties": {
+    "RealtimeTripId": "de:kvv:00002_:.kvv-21-2-E.1.T0.373.j27",
+    "AVMSTripID": "24031#!ADD!#vbk#"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:89:1:4",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+    "disassembledName": "Gleis 24",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726103.0,
+     934991.0
+    ],
+    "properties": {
+     "stopId": "7000089",
+     "area": "24",
+     "platform": "24",
+     "platformName": "Gleis 24",
+     "plannedPlatformName": "Gleis 24"
+    },
+    "parent": {
+     "id": "de:08212:89",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+     "disassembledName": "Hauptbahnhof (Vorplatz)",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000089"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:03:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:03:00Z",
+   "departureTimeEstimated": "2026-12-15T15:05:24Z",
+   "transportation": {
+    "id": "kvv:22311:E:R:j27",
+    "name": "S-Bahn S11",
+    "disassembledName": "S11",
+    "number": "S11",
+    "description": "Hochstetten - Ittersbach",
+    "product": {
+     "id": 11,
+     "class": 1,
+     "name": "S-Bahn",
+     "iconId": 2
+    },
+    "operator": {
+     "code": "AVG",
+     "id": "01",
+     "name": "Albtal-Verkehrs-Gesellschaft mbH"
+    },
+    "destination": {
+     "id": "7001410",
+     "name": "Ittersbach Rathaus",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "S-Bahn",
+     "trainType": "S",
+     "trainNumber": "20048",
+     "tripCode": 63,
+     "lineDisplay": "LINE",
+     "globalId": "de:kvv:00S11_:",
+     "OperatorURL": "https://www.avg.info"
+    },
+    "origin": {
+     "id": "7001157",
+     "name": "Hochstetten",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "de:kvv:00S11_:.kvv-22-311-E.2.T0.478.j27",
+    "AVMSTripID": "20048-27691#!ADD!#vbk#"
+   },
+   "infos": []
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:89:4:2",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+    "disassembledName": "Gleis 22",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726079.0,
+     935090.0
+    ],
+    "properties": {
+     "stopId": "7000089",
+     "area": "22",
+     "platform": "22",
+     "platformName": "Gleis 22",
+     "plannedPlatformName": "Gleis 22"
+    },
+    "parent": {
+     "id": "de:08212:89",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+     "disassembledName": "Hauptbahnhof (Vorplatz)",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000089"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:04:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:04:00Z",
+   "departureTimeEstimated": "2026-12-15T15:06:12Z",
+   "transportation": {
+    "id": "kvv:21003:E:R:j27",
+    "name": "Straßenbahn 3",
+    "disassembledName": "3",
+    "number": "3",
+    "description": "Daxlanden - Rintheim",
+    "product": {
+     "id": 0,
+     "class": 4,
+     "name": "Straßenbahn",
+     "iconId": 4
+    },
+    "operator": {
+     "code": "VBK",
+     "id": "02",
+     "name": "Verkehrsbetriebe Karlsruhe GmbH"
+    },
+    "destination": {
+     "id": "7000314",
+     "name": "Rintheim",
+     "type": "stop"
+    },
+    "properties": {
+     "trainType": "S",
+     "tripCode": 211,
+     "lineDisplay": "LINE",
+     "globalId": "de:kvv:00003_:",
+     "OperatorURL": "https://www.vbk.info"
+    },
+    "origin": {
+     "id": "7000306",
+     "name": "Daxlanden Waidweg",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "de:kvv:00003_:.kvv-21-3-E.1.T0.379.j27",
+    "AVMSTripID": "24226#!ADD!#vbk#"
+   },
+   "infos": []
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:90:6:9",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof",
+    "disassembledName": "9",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726302.0,
+     935251.0
+    ],
+    "properties": {
+     "stopId": "7000090",
+     "area": "6",
+     "platform": "9",
+     "platformName": "9",
+     "plannedPlatformName": "9"
+    },
+    "parent": {
+     "id": "de:08212:90",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof",
+     "disassembledName": "Hauptbahnhof",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000090"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:05:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:05:00Z",
+   "departureTimeEstimated": "2026-12-15T15:05:00Z",
+   "transportation": {
+    "id": "ddb:98X60: :H:j27",
+    "name": "ICE 569 InterCityExpress",
+    "number": "569",
+    "description": "Basel - Stuttgart - München",
+    "product": {
+     "id": 0,
+     "class": 0,
+     "name": "Zug",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "DBFV",
+     "id": "80",
+     "name": "DB Fernverkehr AG"
+    },
+    "destination": {
+     "id": "91000100",
+     "name": "München Hbf",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "InterCityExpress",
+     "trainType": "ICE",
+     "trainNumber": "569",
+     "tripCode": 161,
+     "specialFares": "ICE_ROUTE",
+     "lineDisplay": "TRAIN",
+     "attributes": [
+      "HIGHSPEEDTRAIN",
+      "LONG_DISTANCE_TRAINS",
+      "SUPPLEMENT"
+     ]
+    },
+    "origin": {
+     "id": "7000090",
+     "name": "Karlsruhe Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "ddb-98-X60-_-j27-1-119-TA",
+    "AVMSTripID": "569-80-8000191-160500",
+    "lineType": [
+     "HIGHSPEEDTRAIN",
+     "LONG_DISTANCE_TRAINS",
+     "SUPPLEMENT"
+    ]
+   },
+   "infos": []
+  },
+  {
+   "realtimeStatus": [
+    "EXTRA_STOPS",
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:90:6:10",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof",
+    "disassembledName": "10",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726322.0,
+     935258.0
+    ],
+    "properties": {
+     "stopId": "7000090",
+     "area": "6",
+     "platform": "10",
+     "platformName": "10",
+     "plannedPlatformName": "10"
+    },
+    "parent": {
+     "id": "de:08212:90",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof",
+     "disassembledName": "Hauptbahnhof",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000090"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:05:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:05:00Z",
+   "departureTimeEstimated": "2026-12-15T15:05:00Z",
+   "transportation": {
+    "id": "ddb:90T01: :H:j27",
+    "name": "R-Bahn RE 1",
+    "disassembledName": "RE1",
+    "number": "RE 1",
+    "description": "Karlsruhe - Mühlacker - Stuttgart - Aalen",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "GA",
+     "id": "GA",
+     "name": "Arverio Baden-Württemberg"
+    },
+    "destination": {
+     "id": "9421001",
+     "name": "Crailsheim",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "RE",
+     "trainNumber": "19685",
+     "tripCode": 228,
+     "lineDisplay": "LINE",
+     "OperatorURL": "https://www.arverio-bw.de/"
+    },
+    "origin": {
+     "id": "7000090",
+     "name": "Karlsruhe Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "ddb-90-T01-_-j27-1-120-TA",
+    "AVMSTripID": "19685-GARE-8000191-160500"
+   },
+   "infos": []
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:89:3:1",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+    "disassembledName": "Gleis 21",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726087.0,
+     935094.0
+    ],
+    "properties": {
+     "stopId": "7000089",
+     "area": "21",
+     "platform": "21",
+     "platformName": "Gleis 21",
+     "plannedPlatformName": "Gleis 21"
+    },
+    "parent": {
+     "id": "de:08212:89",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+     "disassembledName": "Hauptbahnhof (Vorplatz)",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000089"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:05:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:05:00Z",
+   "departureTimeEstimated": "2026-12-15T15:05:36Z",
+   "transportation": {
+    "id": "kvv:22311:E:H:j27",
+    "name": "S-Bahn S11",
+    "disassembledName": "S11",
+    "number": "S11",
+    "description": "Ittersbach - Hochstetten",
+    "product": {
+     "id": 11,
+     "class": 1,
+     "name": "S-Bahn",
+     "iconId": 2
+    },
+    "operator": {
+     "code": "AVG",
+     "id": "01",
+     "name": "Albtal-Verkehrs-Gesellschaft mbH"
+    },
+    "destination": {
+     "id": "7001157",
+     "name": "Hochstetten",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "S-Bahn",
+     "trainType": "S",
+     "trainNumber": "20043",
+     "tripCode": 357,
+     "lineDisplay": "LINE",
+     "globalId": "de:kvv:00S11_:",
+     "OperatorURL": "https://www.avg.info"
+    },
+    "origin": {
+     "id": "7001410",
+     "name": "Ittersbach Rathaus",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "de:kvv:00S11_:.kvv-22-311-E.2.T0.1293.j27",
+    "AVMSTripID": "20043-27756#!ADD!#vbk#"
+   },
+   "infos": []
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:90:2:1",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof",
+    "disassembledName": "1",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726182.0,
+     935196.0
+    ],
+    "properties": {
+     "stopId": "7000090",
+     "area": "2",
+     "platform": "1",
+     "platformName": "1",
+     "plannedPlatformName": "1"
+    },
+    "parent": {
+     "id": "de:08212:90",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof",
+     "disassembledName": "Hauptbahnhof",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000090"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:06:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:06:00Z",
+   "departureTimeEstimated": "2026-12-15T15:13:00Z",
+   "transportation": {
+    "id": "ddb:90RE4:O:R:j27",
+    "name": "R-Bahn RE4",
+    "number": "RE4",
+    "product": {
+     "id": 8,
+     "class": 13,
+     "name": "R-Bahn",
+     "iconId": 6
+    },
+    "operator": {
+     "code": "800640",
+     "id": "800640",
+     "name": "DB Regio AG Mitte SÜWEX"
+    },
+    "destination": {
+     "id": "6009037",
+     "name": "Mainz, Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainName": "Regional-Express",
+     "trainType": "NRE",
+     "trainNumber": "4478",
+     "tripCode": 154,
+     "lineDisplay": "LINE",
+     "globalId": "de:rlp:re4:",
+     "OperatorURL": "https://www.bahn.de/suewex/view/index.shtml"
+    },
+    "origin": {
+     "id": "7000090",
+     "name": "Karlsruhe Hauptbahnhof",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "de:rlp:re4::4478|1606",
+    "AVMSTripID": "4478-800640-8000191-160600"
+   },
+   "infos": []
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:89:4:2",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+    "disassembledName": "Gleis 22",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726079.0,
+     935090.0
+    ],
+    "properties": {
+     "stopId": "7000089",
+     "area": "22",
+     "platform": "22",
+     "platformName": "Gleis 22",
+     "plannedPlatformName": "Gleis 22"
+    },
+    "parent": {
+     "id": "de:08212:89",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+     "disassembledName": "Hauptbahnhof (Vorplatz)",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000089"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:06:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:06:30Z",
+   "departureTimeEstimated": "2026-12-15T15:07:00Z",
+   "transportation": {
+    "id": "kvv:21006:E:R:j27",
+    "name": "Straßenbahn 6",
+    "disassembledName": "6",
+    "number": "6",
+    "description": "Wolfartsweier - Aue - Durlach Turmberg",
+    "product": {
+     "id": 0,
+     "class": 4,
+     "name": "Straßenbahn",
+     "iconId": 4
+    },
+    "operator": {
+     "code": "VBK",
+     "id": "02",
+     "name": "Verkehrsbetriebe Karlsruhe GmbH"
+    },
+    "destination": {
+     "id": "7000084",
+     "name": "Tivoli über Hauptbahnhof",
+     "type": "stop"
+    },
+    "properties": {
+     "trainType": "S",
+     "tripCode": 193,
+     "lineDisplay": "LINE",
+     "globalId": "de:kvv:00006_:",
+     "OperatorURL": "https://www.vbk.info"
+    },
+    "origin": {
+     "id": "7000064",
+     "name": "Karlsruhe Arbeitsagentur",
+     "type": "stop"
+    }
+   },
+   "infos": [
+    {
+     "timestamps": {
+      "creation": "2026-11-30T09:05:00Z"
+     },
+     "priority": "normal",
+     "id": "100004572_KVV_ICSKVV",
+     "version": 2,
+     "type": "lineInfo",
+     "properties": {
+      "infoType": "lineInfo"
+     },
+     "infoLinks": [
+      {
+       "urlText": "Karlsruhe: Bauarbeiten zwischen Weinbrennerplatz und Mathystraße",
+       "subtitle": "Karlsruhe: Bauarbeiten zwischen Weinbrennerplatz und Mathystraße",
+       "title": "Linien: 2, 5, 17, NL2",
+       "htmlText": "<p>(sie)&nbsp;</p>\n<p><span style=\"color: #c30a37;\"><strong>Von Montag, 23. November 2026 (03:30 Uhr) </strong></span><br /><span style=\"color: #c30a37;\"><strong>bis vsl. Montag, 08. M&auml;rz 2027 (03:30 Uhr)</strong> </span></p>\n<p>ist der Streckenabschnitt zwischen Weinbrennerplatz und Mathystra&szlig;e aufgrund von Bauarbeiten gesperrt.<br /><br />Die Linien 2, 5 und 17 werden umgeleitet. Die ",
+       "wapText": "Karlsruhe: Vom 23.11.2026 bis 08.03.2027 Bauarbeiten zwischen Weinbrennerplatz und Mathystraße",
+       "attachments": [
+        {
+         "ID": "1",
+         "path": "\\\\localhost\\mentzdv\\wwwroot\\ICS_Uploads\\100004572_KVV_ICSKVV\\2026-11-23_-_Sperrung_Weinbrennerplatz_-_Mathystrasse.pdf",
+         "fileName": "2026-11-23_-_Sperrung_Weinbrennerplatz_-_Mathystrasse.pdf",
+         "virtPath": "https://projekte.kvv-efa.de/ICS_Uploads/100004572_KVV_ICSKVV/2026-11-23_-_Sperrung_Weinbrennerplatz_-_Mathystrasse.pdf",
+         "linkText": "Umleitungsplan",
+         "linkTarget": "_blank",
+         "size": 293276
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "properties": {
+    "RealtimeTripId": "de:kvv:00006_:.kvv-21-6-E.1.T0.379.j27",
+    "AVMSTripID": "24813#!ADD!#vbk#"
+   }
+  },
+  {
+   "realtimeStatus": [
+    "MONITORED"
+   ],
+   "isRealtimeControlled": true,
+   "location": {
+    "id": "de:08212:89:5:3",
+    "isGlobalId": true,
+    "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+    "disassembledName": "Gleis 23",
+    "type": "platform",
+    "pointType": "TRACK",
+    "coord": [
+     5726109.0,
+     935001.0
+    ],
+    "properties": {
+     "stopId": "7000089",
+     "area": "23",
+     "platform": "23",
+     "platformName": "Gleis 23",
+     "plannedPlatformName": "Gleis 23"
+    },
+    "parent": {
+     "id": "de:08212:89",
+     "isGlobalId": true,
+     "name": "Karlsruhe Hauptbahnhof (Vorplatz)",
+     "disassembledName": "Hauptbahnhof (Vorplatz)",
+     "type": "stop",
+     "parent": {
+      "name": "Karlsruhe",
+      "type": "locality"
+     },
+     "properties": {
+      "stopId": "7000089"
+     }
+    }
+   },
+   "departureTimePlanned": "2026-12-15T15:06:00Z",
+   "departureTimeBaseTimetable": "2026-12-15T15:06:30Z",
+   "departureTimeEstimated": "2026-12-15T15:06:24Z",
+   "transportation": {
+    "id": "kvv:21003:E:H:j27",
+    "name": "Straßenbahn 3",
+    "disassembledName": "3",
+    "number": "3",
+    "description": "Rintheim - Daxlanden",
+    "product": {
+     "id": 0,
+     "class": 4,
+     "name": "Straßenbahn",
+     "iconId": 4
+    },
+    "operator": {
+     "code": "VBK",
+     "id": "02",
+     "name": "Verkehrsbetriebe Karlsruhe GmbH"
+    },
+    "destination": {
+     "id": "7000306",
+     "name": "Daxlanden",
+     "type": "stop"
+    },
+    "properties": {
+     "trainType": "S",
+     "tripCode": 1491,
+     "lineDisplay": "LINE",
+     "globalId": "de:kvv:00003_:",
+     "OperatorURL": "https://www.vbk.info"
+    },
+    "origin": {
+     "id": "7000314",
+     "name": "Rintheim",
+     "type": "stop"
+    }
+   },
+   "properties": {
+    "RealtimeTripId": "de:kvv:00003_:.kvv-21-3-E.1.T0.967.j27",
+    "AVMSTripID": "24134#!ADD!#vbk#"
+   },
+   "infos": []
+  }
+ ]
+}

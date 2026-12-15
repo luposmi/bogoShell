@@ -107,6 +107,17 @@ Item { // Bar content region
                 }
             }
 
+            Bar.BarGroup { // The next train of the first starred route
+                visible: transitIndicator.visible
+                Layout.alignment: Qt.AlignHCenter
+                padding: 4
+                VerticalTransit {
+                    id: transitIndicator
+                    Layout.fillWidth: true
+                    Layout.fillHeight: false
+                }
+            }
+
             VerticalUpdateReminder {
                 id: updateReminder
                 Layout.alignment: Qt.AlignHCenter

@@ -438,6 +438,13 @@ Singleton {
                 property string savePath: "" // only copy to clipboard when empty
             }
 
+            property JsonObject transit: JsonObject {
+                // KVV journey planner (EFA, rapidJSON); https://www.efa-bw.de/nvbw works the same for all of BW
+                property string efaUrl: "https://projekte.kvv-efa.de/sl3-alone"
+                property bool barIndicator: true // The next connection of the first favorite route in the bar
+                property int refreshSeconds: 60 // 30 while something leaves within 10 minutes
+            }
+
             property JsonObject homeAssistant: JsonObject {
                 property string url: "" // e.g. https://homeassistant.example.com:8123; the token is kept in the keyring
                 property list<string> lights: [] // light entity ids shown in the Home widget, in this order
