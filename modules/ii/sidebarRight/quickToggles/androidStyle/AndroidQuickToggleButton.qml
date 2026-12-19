@@ -14,6 +14,7 @@ GroupButton {
     required property var buttonData
     required property bool expandedSize
     required property real baseCellWidth
+    property real smallCellWidth: baseCellWidth
     required property real baseCellHeight
     required property real cellSpacing
     required property int cellSize
@@ -31,6 +32,8 @@ GroupButton {
     property bool available: toggleModel?.available ?? true
     property bool useIconFillProgress: false
     property real iconFillValue: 0
+    // Expanded tiles always use the "split" look (neutral tile + coloured icon box)
+    readonly property bool splitStyle: expandedSize
     toggled: toggleModel?.toggled ?? false
     property var mainAction: toggleModel?.mainAction ?? null
     altAction: toggleModel?.hasMenu ? (() => root.openMenu()) : (toggleModel?.altAction ?? null)
@@ -52,10 +55,11 @@ GroupButton {
     property bool showShortcutHints: false
 
     // Sizing shenanigans
-    baseWidth: root.baseCellWidth * cellSize + cellSpacing * (cellSize - 1)
+    bounce: false
+    baseWidth: root.expandedSize ? (root.baseCellWidth * cellSize + cellSpacing * (cellSize - 1)) : root.smallCellWidth
     baseHeight: root.baseCellHeight
-    enableImplicitWidthAnimation: !editMode && root.mouseArea.containsMouse
-    enableImplicitHeightAnimation: !editMode && root.mouseArea.containsMouse
+    enableImplicitWidthAnimation: false
+    enableImplicitHeightAnimation: false
     Behavior on baseWidth {
         enabled: root.editMode
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
@@ -73,19 +77,19 @@ GroupButton {
     }
 
     enabled: available || editMode
-    padding: 6
-    horizontalPadding: padding
-    verticalPadding: padding
+    padding: 3
+    horizontalPadding: 3
+    verticalPadding: 3
 
     colBackground: Appearance.colors.colMenuChromeOverlay
     colBackgroundHover: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25)
     colBackgroundActive: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20)
-    colBackgroundToggled: (altAction && expandedSize) ? Appearance.colors.colMenuChromeOverlay : Appearance.colors.colPrimary
-    colBackgroundToggledHover: (altAction && expandedSize) ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25) : Appearance.colors.colPrimaryHover
-    colBackgroundToggledActive: (altAction && expandedSize) ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20) : Appearance.colors.colPrimaryActive
-    buttonRadius: toggled ? Appearance.rounding.large : height / 2
-    buttonRadiusPressed: Appearance.rounding.normal
-    property color colText: (toggled && !(altAction && expandedSize) && enabled) ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)
+    colBackgroundToggled: splitStyle ? Appearance.colors.colMenuChromeOverlay : Appearance.colors.colPrimary
+    colBackgroundToggledHover: splitStyle ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25) : Appearance.colors.colPrimaryHover
+    colBackgroundToggledActive: splitStyle ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20) : Appearance.colors.colPrimaryActive
+    buttonRadius: Appearance.rounding.verysmall
+    buttonRadiusPressed: Appearance.rounding.unsharpenmore
+    property color colText: (toggled && !splitStyle && enabled) ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)
     property color colIcon: expandedSize ? ((root.toggled) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3) : colText
 
     onClicked: {
@@ -122,13 +126,13 @@ GroupButton {
                 id: iconBackground
                 anchors.fill: parent
                 implicitWidth: height
-                radius: root.radius - root.verticalPadding
+                radius: Appearance.rounding.unsharpenmore
                 readonly property bool showFillProgress: root.useIconFillProgress && root.altAction && root.expandedSize && root.toggled
                 color: {
                     if (showFillProgress)
                         return "transparent";
                     const baseColor = root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colLayer3
-                    const transparentizeAmount = (root.altAction && root.expandedSize) ? 0 : 1
+                    const transparentizeAmount = root.splitStyle ? 0 : 1
                     return ColorUtils.transparentize(baseColor, transparentizeAmount)
                 }
 
@@ -212,7 +216,7 @@ GroupButton {
                         left: parent.left
                         right: parent.right
                     }
-                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    font.pixelSize: Appearance.font.pixelSize.small - 1
                     font.weight: 600
                     color: root.colText
                     elide: Text.ElideRight
@@ -227,7 +231,7 @@ GroupButton {
                         right: parent.right
                     }
                     font {
-                        pixelSize: Appearance.font.pixelSize.smaller
+                        pixelSize: Appearance.font.pixelSize.smallie
                         weight: 100
                     }
                     color: root.colText
@@ -243,8 +247,8 @@ GroupButton {
         anchors {
             right: parent.right
             bottom: parent.bottom
-            rightMargin: 10
-            bottomMargin: 5
+            rightMargin: 7
+            bottomMargin: 3
         }
         font.pixelSize: 10
         font.weight: Font.DemiBold

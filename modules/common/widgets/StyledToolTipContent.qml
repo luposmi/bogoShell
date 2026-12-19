@@ -23,6 +23,8 @@ Item {
             horizontalCenter: root.horizontalCenter
         }
         color: Appearance?.colors.colTooltip ?? "#3C4043"
+        border.width: 1
+        border.color: Appearance?.colors.colOutlineVariant ?? "#5F6368"
         radius: Appearance?.rounding.verysmall ?? 7
         opacity: shown ? 1 : 0
         implicitWidth: shown ? (tooltipTextObject.implicitWidth + 2 * root.horizontalPadding) : 0

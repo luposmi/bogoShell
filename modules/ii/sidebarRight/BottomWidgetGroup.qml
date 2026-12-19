@@ -11,12 +11,12 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
-    radius: Appearance.rounding.normal
+    radius: Appearance.rounding.small
     color: Appearance.colors.colLayer1
     border.width: (root.focused && !root.dayViewOpen) ? 1.5 : 0
     border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
     clip: true
-    implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 350
+    implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 316
     property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
     property int previousIndex: -1
     property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
@@ -184,7 +184,7 @@ Rectangle {
     property var tabs: [
         {
             "type": "calendar",
-            "name": Translation.tr("Calendar"),
+            "name": Translation.tr("Cal"),
             "shortcutKey": "c",
             "icon": "calendar_month",
             "widget": "calendar/CalendarWidget.qml"
@@ -269,12 +269,14 @@ Rectangle {
             }
         }
 
-        spacing: 15
+        spacing: 10
 
         CalendarHeaderButton {
-            Layout.margins: 10
+            Layout.margins: 6
             Layout.rightMargin: 0
-            forceCircle: true
+            implicitWidth: 26
+            implicitHeight: 26
+            buttonRadius: Appearance.rounding.verysmall
             downAction: () => {
                 root.setCollapsed(false);
             }
@@ -288,12 +290,24 @@ Rectangle {
 
         StyledText {
             property int remainingTasks: Taskwarrior.activeTasks.length + Taskwarrior.todayTasks.length
-            Layout.margins: 10
+            Layout.margins: 6
             Layout.leftMargin: 0
             text: Translation.tr("%1   •   %2 tasks").arg(DateTime.collapsedCalendarFormat).arg(remainingTasks)
-            font.pixelSize: Appearance.font.pixelSize.large
+            font.pixelSize: Appearance.font.pixelSize.small
             color: Appearance.colors.colOnLayer1
         }
+    }
+
+    function formattedTabLabel(label, key) {
+        const text = String(label || "");
+        if (!root.showShortcutHints || !key || key.length === 0)
+            return text;
+        const idx = text.toLowerCase().indexOf(key.toLowerCase());
+        if (idx === -1)
+            return StringUtils.escapeHtml(text);
+        return StringUtils.escapeHtml(text.slice(0, idx))
+            + "<u>" + StringUtils.escapeHtml(text.slice(idx, idx + 1)) + "</u>"
+            + StringUtils.escapeHtml(text.slice(idx + 1));
     }
 
     // The thing when expanded
@@ -312,14 +326,13 @@ Rectangle {
         }
 
         anchors.fill: parent
-        // implicitHeight: tabStack.implicitHeight
-        spacing: 10
+        spacing: 8
 
-        // Navigation rail (darker left chrome like HyprFM sidebar)
+        // Compact vertical desktop tab rail
         Rectangle {
             Layout.fillHeight: true
             Layout.fillWidth: false
-            implicitWidth: tabBar.implicitWidth + 16
+            implicitWidth: 58
             topLeftRadius: root.radius
             bottomLeftRadius: root.radius
             topRightRadius: 0
@@ -332,38 +345,18 @@ Rectangle {
                 color: Appearance.colors.colOutlineVariant
             }
 
-            // Navigation rail buttons
-            NavigationRailTabArray {
-                id: tabBar
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.horizontalCenter: parent.horizontalCenter
-                currentIndex: root.selectedTab
-                expanded: false
-                Repeater {
-                    model: root.tabs
-                    NavigationRailButton {
-                        required property int index
-                        required property var modelData
-                        focusPolicy: Qt.NoFocus
-                        showToggledHighlight: false
-                        toggled: root.selectedTab == index
-                        buttonText: modelData.name
-                        shortcutKey: modelData.shortcutKey ?? ""
-                        showShortcutHints: root.showShortcutHints
-                        buttonIcon: modelData.icon
-                        onPressed: {
-                            root.selectedTab = index;
-                            Persistent.states.sidebar.bottomGroup.tab = index;
-                            root.focusRequested();
-                        }
-                    }
-                }
-            }
             // Collapse button
             CalendarHeaderButton {
-                anchors.left: parent.left
-                anchors.top: parent.top
-                forceCircle: true
+                id: collapseButton
+                anchors {
+                    horizontalCenter: parent.horizontalCenter
+                    horizontalCenterOffset: -0.5
+                    top: parent.top
+                    topMargin: 6
+                }
+                implicitWidth: 26
+                implicitHeight: 26
+                buttonRadius: Appearance.rounding.verysmall
                 downAction: () => {
                     root.setCollapsed(true);
                 }
@@ -374,13 +367,94 @@ Rectangle {
                     color: Appearance.colors.colOnLayer1
                 }
             }
+
+            // Vertical tab buttons centered symmetrically below the collapse button
+            Item {
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    rightMargin: 1
+                    top: collapseButton.bottom
+                    bottom: parent.bottom
+                }
+
+                ColumnLayout {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: 5
+                        rightMargin: 5
+                    }
+                    spacing: 4
+
+                    Repeater {
+                        model: root.tabs
+                        delegate: Item {
+                            id: tabButton
+                            required property int index
+                            required property var modelData
+                            readonly property bool active: root.selectedTab === index
+
+                            Layout.fillWidth: true
+                            implicitHeight: 46
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Appearance.rounding.verysmall
+                                color: tabButton.active
+                                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+                                    : tabMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+
+                                Behavior on color {
+                                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                                }
+                            }
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                spacing: 1
+
+                                MaterialSymbol {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: tabButton.modelData.icon
+                                    iconSize: 22
+                                    fill: tabButton.active ? 1 : 0
+                                    color: tabButton.active ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                                }
+
+                                StyledText {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: root.formattedTabLabel(tabButton.modelData.name, tabButton.modelData.shortcutKey ?? "")
+                                    textFormat: (root.showShortcutHints && (tabButton.modelData.shortcutKey ?? "").length > 0) ? Text.StyledText : Text.PlainText
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: tabButton.active ? Font.DemiBold : Font.Normal
+                                    color: tabButton.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                                }
+                            }
+
+                            MouseArea {
+                                id: tabMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onPressed: {
+                                    root.selectedTab = tabButton.index;
+                                    Persistent.states.sidebar.bottomGroup.tab = tabButton.index;
+                                    root.focusRequested();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Content area
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.rightMargin: 10
+            Layout.rightMargin: 8
             // implicitHeight: tabStack.implicitHeight
 
             Loader {

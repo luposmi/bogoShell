@@ -12,11 +12,11 @@ GroupButton {
     property bool showShortcutHints: false
 
     baseHeight: 36
-    baseWidth: content.implicitWidth + 46
-    clickedWidth: baseWidth + 6
+    baseWidth: buttonText !== "" ? content.implicitWidth + 24 : 36
+    clickedWidth: baseWidth
 
-    buttonRadius: baseHeight / 2
-    buttonRadiusPressed: Appearance.rounding.small
+    buttonRadius: Appearance.rounding.verysmall
+    buttonRadiusPressed: Appearance.rounding.unsharpenmore
     colBackground: Appearance.colors.colMenuChromeOverlay
     colBackgroundHover: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25)
     colBackgroundActive: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20)
@@ -51,7 +51,7 @@ GroupButton {
         anchors {
             right: parent.right
             bottom: parent.bottom
-            rightMargin: 9
+            rightMargin: 6
             bottomMargin: 3
         }
         font.pixelSize: 10

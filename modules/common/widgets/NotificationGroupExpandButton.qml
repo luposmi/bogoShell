@@ -10,12 +10,12 @@ RippleButton { // Expand button
     required property bool expanded
     property real fontSize: Appearance?.font.pixelSize.small ?? 12
     property real iconSize: Appearance?.font.pixelSize.normal ?? 16
-    implicitHeight: fontSize + 4 * 2
-    implicitWidth: Math.max(contentItem.implicitWidth + 5 * 2, 30)
+    implicitHeight: fontSize + 6
+    implicitWidth: Math.max(contentItem.implicitWidth + 8, 24)
     Layout.alignment: Qt.AlignVCenter
     Layout.fillHeight: false
 
-    buttonRadius: Appearance.rounding.full
+    buttonRadius: Appearance.rounding.unsharpenmore
     colBackground: ColorUtils.mix(Appearance?.colors.colLayer2, Appearance?.colors.colLayer2Hover, 0.5)
     colBackgroundHover: Appearance?.colors.colLayer2Hover ?? "#E5DFED"
     colRipple: Appearance?.colors.colLayer2Active ?? "#D6CEE2"

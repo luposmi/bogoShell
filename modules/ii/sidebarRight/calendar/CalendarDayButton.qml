@@ -12,13 +12,13 @@ RippleButton {
 
     signal dayClicked(date clickedDate)
 
-    Layout.fillWidth: false
+    Layout.fillWidth: true
     Layout.fillHeight: false
-    implicitWidth: 38; 
-    implicitHeight: 38;
+    implicitWidth: 44
+    implicitHeight: 38
 
     toggled: (isToday == 1)
-    buttonRadius: Appearance.rounding.small
+    buttonRadius: Appearance.rounding.verysmall
 
     onClicked: {
         if (button.cellDate)

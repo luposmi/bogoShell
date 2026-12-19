@@ -12,6 +12,7 @@ DelegateChooser {
     property bool editMode: false
     property bool showShortcutHints: false
     required property real baseCellWidth
+    property real smallCellWidth: baseCellWidth
     required property real baseCellHeight
     required property real spacing
     required property int startingIndex
@@ -32,6 +33,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -49,6 +51,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -66,6 +69,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -80,6 +84,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -94,6 +99,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -108,6 +114,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -122,6 +129,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -136,6 +144,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -153,6 +162,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -170,6 +180,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -187,6 +198,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -201,6 +213,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -215,6 +228,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size
@@ -229,6 +243,7 @@ DelegateChooser {
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
+        smallCellWidth: root.smallCellWidth
         baseCellHeight: root.baseCellHeight
         cellSpacing: root.spacing
         cellSize: modelData.size

@@ -7,15 +7,14 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    // Layout.topMargin: 10
-    anchors.topMargin: 10
     property int monthShift: 0
     property var viewingDate: CalendarLayout.getDateInXMonthsTime(monthShift)
     property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0)
+    readonly property var visibleRows: calendarLayout.filter(row => row.some(cell => cell.today !== -1))
+    readonly property int dayCellHeight: visibleRows.length > 5 ? 32 : 38
     signal daySelected(date selectedDate)
     signal weekSelected(date referenceDate)
-    width: calendarColumn.width
-    implicitHeight: calendarColumn.height + 10 * 2
+    implicitHeight: calendarColumn.implicitHeight + 16
 
     Component.onCompleted: {
         // Pre-warm Calendar singleton so events are cached before a day is clicked.
@@ -64,7 +63,13 @@ Item {
 
     ColumnLayout {
         id: calendarColumn
-        anchors.centerIn: parent
+        anchors {
+            left: parent.left
+            right: parent.right
+            verticalCenter: parent.verticalCenter
+            leftMargin: 4
+            rightMargin: 4
+        }
         spacing: 5
 
         // Calendar header
@@ -117,12 +122,13 @@ Item {
         // Week days row
         RowLayout {
             id: weekDaysRow
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
             Layout.fillHeight: false
-            spacing: 5
+            spacing: 4
             Repeater {
                 model: CalendarLayout.weekDays
                 delegate: CalendarDayButton {
+                    implicitHeight: 26
                     day: Translation.tr(modelData.day)
                     isToday: modelData.today
                     bold: true
@@ -131,21 +137,24 @@ Item {
             }
         }
 
-        // Real week rows
+        // Real week rows (hide 6th row when it contains only next-month days)
         Repeater {
             id: calendarRows
-            // model: calendarLayout
-            model: 6
+            model: root.visibleRows
             delegate: RowLayout {
-                Layout.alignment: Qt.AlignHCenter
+                id: weekRow
+                required property var modelData
+                Layout.fillWidth: true
                 Layout.fillHeight: false
-                spacing: 5
+                spacing: 4
                 Repeater {
-                    model: Array(7).fill(modelData)
+                    model: weekRow.modelData
                     delegate: CalendarDayButton {
-                        day: calendarLayout[modelData][index].day
-                        isToday: calendarLayout[modelData][index].today
-                        cellDate: calendarLayout[modelData][index].date
+                        required property var modelData
+                        implicitHeight: root.dayCellHeight
+                        day: modelData.day
+                        isToday: modelData.today
+                        cellDate: modelData.date
                         onDayClicked: clickedDate => root.daySelected(clickedDate)
                     }
                 }

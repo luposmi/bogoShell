@@ -12,7 +12,7 @@ Rectangle {
     property bool focused: false
     signal focusRequested()
 
-    radius: Appearance.rounding.normal
+    radius: Appearance.rounding.small
     color: Appearance.colors.colLayer1
 
     function resetSelection() {

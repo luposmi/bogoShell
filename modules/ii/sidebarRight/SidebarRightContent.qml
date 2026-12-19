@@ -250,7 +250,7 @@ Item {
             SystemButtonRow {
                 Layout.fillHeight: false
                 Layout.fillWidth: true
-                Layout.topMargin: 5
+                Layout.topMargin: 0
                 Layout.bottomMargin: 0
             }
 
@@ -450,26 +450,26 @@ Item {
                 left: parent.left
             }
             color: Appearance.colors.colMenuChromeOverlay
-            radius: height / 2
-            implicitWidth: uptimeRow.implicitWidth + 24
-            implicitHeight: uptimeRow.implicitHeight + 8
+            radius: Appearance.rounding.verysmall
+            implicitWidth: uptimeRow.implicitWidth + 16
+            implicitHeight: uptimeRow.implicitHeight + 6
             
             Row {
                 id: uptimeRow
                 anchors.centerIn: parent
-                spacing: 8
+                spacing: 6
                 CustomIcon {
                     id: distroIcon
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 25
-                    height: 25
+                    width: 22
+                    height: 22
                     source: SystemInfo.distroIcon
                     colorize: true
                     color: Appearance.colors.colOnLayer0
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: Appearance.font.pixelSize.normal
+                    font.pixelSize: Appearance.font.pixelSize.small
                     color: Appearance.colors.colOnLayer0
                     text: Translation.tr("Up %1").arg(DateTime.uptime)
                     textFormat: Text.MarkdownText
@@ -485,7 +485,7 @@ Item {
                 right: parent.right
             }
             color: Appearance.colors.colMenuChromeOverlay
-            padding: 4
+            padding: 2
 
             SidebarActionButton {
                 toggled: root.showShortcutHints

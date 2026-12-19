@@ -10,7 +10,7 @@ import qs.modules.ii.sidebarRight.quickToggles.androidStyle
 
 Rectangle {
     id: root
-    radius: Appearance.rounding.normal
+    radius: Appearance.rounding.small
     color: Appearance.colors.colLayer1
 
     signal openAudioOutputDialog()
@@ -26,8 +26,8 @@ Rectangle {
     clip: true
 
     // Sizes
-    property real spacing: 6
-    property real padding: 6
+    property real spacing: 4
+    property real padding: 5
     implicitHeight: (editMode ? contentItem.implicitHeight : Math.max(usedRows.implicitHeight, root.extended ? extendedRows.implicitHeight : 0)) + root.padding * 2
     Behavior on implicitHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
@@ -35,13 +35,46 @@ Rectangle {
     readonly property real baseCellWidth: {
         if (root.extended) {
             const totalCols = root.columns * 2;
-            const availableWidth = root.width - (root.padding * 2) - (root.spacing * totalCols) - 1;
+            const availableWidth = root.width - (root.padding * 2) - (root.spacing * (totalCols - 1));
             return Math.max(1, availableWidth / totalCols);
         }
         const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns - 1));
         return Math.max(1, availableWidth / root.columns);
     }
-    readonly property real baseCellHeight: 56
+    readonly property real baseCellHeight: 40
+
+    function rowSmallWidth(rowItems) {
+        if (!rowItems || rowItems.length === 0)
+            return root.baseCellWidth;
+        const hasExpanded = rowItems.some(item => item && item.size > 1);
+        return hasExpanded ? root.baseCellHeight : root.baseCellWidth;
+    }
+
+    function rowBaseCellWidth(rowItems) {
+        if (!rowItems || rowItems.length === 0)
+            return root.baseCellWidth;
+        let smallCount = 0;
+        let expandedSlots = 0;
+        let expandedExtraSpacings = 0;
+        for (let i = 0; i < rowItems.length; i++) {
+            const sz = rowItems[i]?.size ?? 1;
+            if (sz > 1) {
+                expandedSlots += sz;
+                expandedExtraSpacings += (sz - 1);
+            } else {
+                smallCount++;
+            }
+        }
+        if (expandedSlots === 0)
+            return root.baseCellWidth;
+        const avail = root.extended
+            ? (root.width - (root.padding * 2) - root.spacing) / 2
+            : (root.width - (root.padding * 2));
+        const rem = avail - root.spacing * (rowItems.length - 1)
+            - smallCount * root.baseCellHeight
+            - expandedExtraSpacings * root.spacing;
+        return Math.max(1, rem / expandedSlots);
+    }
 
     // Toggles
     readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile"]
@@ -169,7 +202,8 @@ Rectangle {
                                 startingIndex: toggleRow.startingIndex
                                 editMode: root.editMode
                                 showShortcutHints: root.showShortcutHints
-                                baseCellWidth: root.baseCellWidth
+                                baseCellWidth: root.rowBaseCellWidth(toggleRow.modelData)
+                                smallCellWidth: root.rowSmallWidth(toggleRow.modelData)
                                 baseCellHeight: root.baseCellHeight
                                 spacing: root.spacing
                                 onOpenAudioOutputDialog: root.openAudioOutputDialog()
@@ -181,14 +215,6 @@ Rectangle {
                         }
                     }
                 }
-            }
-
-            Rectangle {
-                visible: root.extended
-                width: 1
-                height: Math.max(0, Math.max(usedRows.implicitHeight, extendedRows.implicitHeight) - 12)
-                anchors.verticalCenter: parent.verticalCenter
-                color: Appearance.colors.colOutlineVariant
             }
 
             Column {
@@ -215,7 +241,8 @@ Rectangle {
                                 startingIndex: -1
                                 editMode: false
                                 showShortcutHints: root.showShortcutHints
-                                baseCellWidth: root.baseCellWidth
+                                baseCellWidth: root.rowBaseCellWidth(extendedToggleRow.modelData)
+                                smallCellWidth: root.rowSmallWidth(extendedToggleRow.modelData)
                                 baseCellHeight: root.baseCellHeight
                                 spacing: root.spacing
                                 onOpenAudioOutputDialog: root.openAudioOutputDialog()
@@ -269,6 +296,7 @@ Rectangle {
                                 startingIndex: -1
                                 editMode: root.editMode
                                 baseCellWidth: root.baseCellWidth
+                                smallCellWidth: root.baseCellWidth
                                 baseCellHeight: root.baseCellHeight
                                 spacing: root.spacing
                             }

@@ -3,6 +3,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Services.Notifications
 
@@ -24,7 +25,7 @@ MouseArea { // Notification group area
     signal pointerSelected()
     signal notificationSelected(var item)
     property bool hasActiveReply: root.notifications.some(n => n.notificationId === Notifications.replyingNotificationId)
-    property real padding: 10
+    property real padding: popup ? 10 : 7
     implicitHeight: background.implicitHeight
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
@@ -209,13 +210,11 @@ MouseArea { // Notification group area
         anchors.left: parent.left
         width: parent.width
         color: popup ? Appearance.colors.colMenuChrome
-            : root.groupSelected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colMenuChromeOverlay, 0.14)
+            : root.groupSelected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
             : Appearance.colors.colMenuChromeOverlay
-        border.width: popup ? 1 : (root.groupSelected ? 1 : 0)
-        border.color: popup ? Appearance.colors.colMenuBorder
-            : root.groupSelected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.40)
-            : Appearance.colors.colMenuBorder
-        radius: Appearance.rounding.normal
+        border.width: popup ? 1 : 0
+        border.color: Appearance.colors.colMenuBorder
+        radius: popup ? Appearance.rounding.normal : Appearance.rounding.verysmall
         anchors.leftMargin: root.xOffset
 
         Behavior on anchors.leftMargin {
@@ -230,11 +229,38 @@ MouseArea { // Notification group area
         clip: true
         implicitHeight: root.expanded ? 
             row.implicitHeight + padding * 2 :
-            Math.min(80, row.implicitHeight + padding * 2)
+            Math.min(popup ? 80 : 62, row.implicitHeight + padding * 2)
 
         Behavior on implicitHeight {
             id: implicitHeightAnim
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+
+        Item {
+            visible: !root.popup && root.groupSelected
+            anchors.fill: parent
+            layer.enabled: visible
+            layer.effect: OpacityMask {
+                invert: true
+                maskSource: Rectangle {
+                    width: background.width
+                    height: background.height
+                    color: "transparent"
+                    Rectangle {
+                        x: 3
+                        y: 0
+                        width: Math.max(0, parent.width - 3)
+                        height: parent.height
+                        radius: background.radius
+                        color: "black"
+                    }
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: background.radius
+                color: Appearance.colors.colPrimary
+            }
         }
 
         RowLayout { // Left column for icon, right column for content
@@ -243,11 +269,12 @@ MouseArea { // Notification group area
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: root.padding
-            spacing: 10
+            spacing: root.popup ? 10 : 8
 
             NotificationAppIcon { // Icons
                 Layout.alignment: Qt.AlignTop
                 Layout.fillWidth: false
+                implicitSize: root.popup ? 40 : 34
                 image: root?.multipleNotifications ? "" : notificationGroup?.notifications[0]?.image ?? ""
                 appIcon: root.notificationGroup?.appIcon
                 summary: root.notificationGroup?.notifications[root.notificationCount - 1]?.summary
@@ -323,7 +350,7 @@ MouseArea { // Notification group area
                     id: notificationsColumn
                     implicitHeight: contentHeight
                     Layout.fillWidth: true
-                    spacing: expanded ? 5 : 3
+                    spacing: expanded ? 3 : 1
                     animateRemove: !Notifications.suppressRemoveAnimation
                     // clip: true
                     interactive: false

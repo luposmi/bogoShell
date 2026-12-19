@@ -42,7 +42,7 @@ Item {
             maskSource: Rectangle {
                 width: listview.width
                 height: listview.height
-                radius: Appearance.rounding.normal
+                radius: Appearance.rounding.verysmall
             }
         }
 
@@ -63,10 +63,10 @@ Item {
     ButtonGroup {
         id: statusRow
         anchors {
-            left: parent.left
             right: parent.right
             bottom: parent.bottom
         }
+        spacing: 4
 
         NotificationStatusButton {
             Layout.fillWidth: false
@@ -77,11 +77,6 @@ Item {
             onClicked: () => {
                 Notifications.silent = !Notifications.silent;
             }
-        }
-        NotificationStatusButton {
-            enabled: false
-            Layout.fillWidth: true
-            buttonText: Translation.tr("%1 notifications").arg(Notifications.list.length)
         }
         NotificationStatusButton {
             Layout.fillWidth: false

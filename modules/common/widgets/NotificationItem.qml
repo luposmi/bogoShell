@@ -17,8 +17,8 @@ Item { // Notification item area
     property bool selected: false
     signal pointerSelected()
     property bool onlyNotification: false
-    property real fontSize: Appearance.font.pixelSize.small
-    property real padding: onlyNotification ? 0 : 8
+    property real fontSize: Appearance.font.pixelSize.smallie
+    property real padding: onlyNotification ? 0 : 6
     property real summaryElideRatio: 0.85
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
@@ -134,7 +134,7 @@ Item { // Notification item area
         id: background
         width: parent.width
         anchors.left: parent.left
-        radius: Appearance.rounding.small
+        radius: Appearance.rounding.verysmall
         anchors.leftMargin: root.xOffset
 
         Behavior on anchors.leftMargin {
@@ -146,14 +146,40 @@ Item { // Notification item area
             }
         }
 
-        border.width: root.selected ? 1 : 0
-        border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.40)
-        color: root.selected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colLayer3, 0.14)
+        border.width: 0
+        color: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
             : (expanded && !onlyNotification) ?
             (notificationObject.urgency == NotificationUrgency.Critical) ? 
                 ColorUtils.mix(Appearance.colors.colSecondaryContainer, Appearance.colors.colLayer2, 0.35) :
                 (Appearance.colors.colLayer3) :
             ColorUtils.transparentize(Appearance.colors.colLayer3)
+
+        Item {
+            visible: root.selected
+            anchors.fill: parent
+            layer.enabled: visible
+            layer.effect: OpacityMask {
+                invert: true
+                maskSource: Rectangle {
+                    width: background.width
+                    height: background.height
+                    color: "transparent"
+                    Rectangle {
+                        x: 3
+                        y: 0
+                        width: Math.max(0, parent.width - 3)
+                        height: parent.height
+                        radius: background.radius
+                        color: "black"
+                    }
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: background.radius
+                color: Appearance.colors.colPrimary
+            }
+        }
 
         implicitHeight: expanded ? (contentColumn.implicitHeight + padding * 2) : summaryRow.implicitHeight
         Behavior on implicitHeight {
@@ -164,7 +190,7 @@ Item { // Notification item area
             id: contentColumn
             anchors.fill: parent
             anchors.margins: expanded ? root.padding : 0
-            spacing: 3
+            spacing: 2
 
             Behavior on anchors.margins {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

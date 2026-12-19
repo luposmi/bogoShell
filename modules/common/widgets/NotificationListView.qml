@@ -13,7 +13,7 @@ StyledListView { // Scrollable window
     signal itemInteracted(int index)
     animateRemove: !Notifications.suppressRemoveAnimation
 
-    spacing: 3
+    spacing: root.popup ? 4 : 2
 
     function clampSelection() {
         const len = root.popup ? Notifications.popupAppNameList.length : Notifications.appNameList.length;
