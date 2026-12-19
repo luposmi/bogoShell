@@ -100,7 +100,48 @@ Singleton {
         windows: root.grabbed.every(w => !w?.focusable) || root.grabbed.some(w => hasActive(w?.contentItem)) ? [...root.grabbed, ...root.persistent] : [...root.grabbed]
         active: root.dismissable.length > 0 && !root.paused
         onCleared: () => {
-            root.dismiss();
+            root.afterCleared(() => root.dismiss(), () => root.pauseForHandover());
+        }
+    }
+
+    // A three-finger workspace swipe ends with Hyprland refocusing whatever is under the pointer, and
+    // that ends every focus grab when it is a window (the keys that switch workspaces do not). A grab
+    // that ends around a workspace change is taken again instead of closing the menus. Hyprland reports
+    // the workspace change on its event socket, which can arrive after the grab ended on Wayland, so
+    // the decision waits a moment. For every grab in the shell (also the Super+G overlay's own grab).
+    property real lastWorkspaceChange: 0
+    readonly property int switchWindow: 400 // ms on either side of the change
+    property list<var> pendingClears: []
+
+    function afterCleared(onDismiss, onRegrab) {
+        root.pendingClears = [...root.pendingClears, { at: Date.now(), dismiss: onDismiss, regrab: onRegrab }];
+        clearDecision.restart();
+    }
+
+    function causedBySwitch(at) {
+        return Math.abs(at - root.lastWorkspaceChange) < root.switchWindow;
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "workspacev2" || event.name === "workspace")
+                root.lastWorkspaceChange = Date.now();
+        }
+    }
+
+    Timer {
+        id: clearDecision
+        interval: 150
+        onTriggered: {
+            const pending = root.pendingClears;
+            root.pendingClears = [];
+            for (const clear of pending) {
+                if (root.causedBySwitch(clear.at))
+                    clear.regrab();
+                else
+                    clear.dismiss();
+            }
         }
     }
 

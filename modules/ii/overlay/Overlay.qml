@@ -17,16 +17,36 @@ Scope {
         Region {}
     }
     
+    // After closing, the window stays a little while its keyboard focus goes from exclusive to on demand
+    // (MenuFocus.keyboardFocus): Hyprland then focuses the window under the pointer. Dropping straight to
+    // none, or destroying the window, makes Hyprland refocus the last focused window instead, which is
+    // on the workspace where the overlay was opened.
+    property bool closing: false
+    Connections {
+        target: GlobalStates
+        function onOverlayOpenChanged() {
+            root.closing = !GlobalStates.overlayOpen;
+            if (root.closing)
+                closingTimer.restart();
+        }
+    }
+    Timer {
+        id: closingTimer
+        interval: 600 // Longer than MenuFocus keeps a closed menu on demand
+        onTriggered: root.closing = false
+    }
+
     Loader {
         id: overlayLoader
-        active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets
+        active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets || root.closing
         sourceComponent: PanelWindow {
             id: overlayWindow
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:overlay"
             WlrLayershell.layer: WlrLayer.Overlay
             // Use OnDemand for pinned widgets to allow focus switching with mouse clicks
-            WlrLayershell.keyboardFocus: GlobalStates.overlayOpen ? MenuFocus.keyboardFocus(overlayWindow) : (OverlayContext.clickableWidgets.length > 0 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+            WlrLayershell.keyboardFocus: GlobalStates.overlayOpen || MenuFocus.closing.includes(overlayWindow) ? MenuFocus.keyboardFocus(overlayWindow)
+                : (OverlayContext.clickableWidgets.length > 0 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
             visible: true
             color: "transparent"
             Component.onCompleted: MenuFocus.track(overlayWindow, GlobalStates.overlayOpen)
@@ -51,7 +71,13 @@ Scope {
                 windows: [overlayWindow]
                 active: false
                 onCleared: () => {
-                    if (!active) GlobalStates.overlayOpen = false;
+                    if (active)
+                        return;
+                    GlobalFocusGrab.afterCleared(() => GlobalStates.overlayOpen = false, () => {
+                        // Take the grab again (also when it did not report itself inactive)
+                        grab.active = false;
+                        delayedGrabTimer.restart();
+                    });
                 }
             }
 
