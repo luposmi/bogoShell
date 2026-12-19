@@ -208,6 +208,19 @@ Item { // Bar content region
                         text: Network.materialSymbol
                         iconSize: Appearance.font.pixelSize.larger
                         color: rightSidebarButton.colText
+                        MaterialSymbol { // A VPN is connected
+                            visible: Network.vpnActive
+                            anchors {
+                                right: parent.right
+                                bottom: parent.bottom
+                                rightMargin: -3
+                                bottomMargin: -2
+                            }
+                            text: "lock"
+                            fill: 1
+                            iconSize: Appearance.font.pixelSize.smallest
+                            color: rightSidebarButton.colText
+                        }
                     }
                     MaterialSymbol {
                         Layout.topMargin: indicatorsColumnLayout.realSpacing

@@ -7,7 +7,7 @@ import qs.modules.common.widgets
 QuickToggleModel {
     name: Translation.tr("Internet")
     shortcutKey: "i"
-    statusText: Network.networkName
+    statusText: Network.vpnActive ? `${Network.networkName} · VPN` : Network.networkName
     tooltipText: Translation.tr("%1 | Right-click to configure").arg(Network.networkName)
     icon: Network.materialSymbol
 

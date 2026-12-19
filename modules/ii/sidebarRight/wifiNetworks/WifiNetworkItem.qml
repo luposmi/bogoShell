@@ -10,17 +10,31 @@ import QtQuick.Layouts
 DialogListItem {
     id: root
     required property WifiAccessPoint wifiNetwork
+    property bool selected: false // Keyboard selection in the network panel
+    property bool forgetArmed: false // x was pressed once
+    readonly property var saved: Network.savedWifi(root.wifiNetwork?.ssid ?? "")
     enabled: !(Network.wifiConnectTarget === root.wifiNetwork && !wifiNetwork?.active)
 
     active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
     buttonRadius: Appearance.rounding.small
     horizontalPadding: 10
     verticalPadding: 8
-    colBackground: root.wifiNetwork?.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : "transparent"
+    colBackground: root.forgetArmed ? ColorUtils.transparentize(Appearance.colors.colError, 0.8)
+        : root.wifiNetwork?.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+        : root.selected ? Appearance.colors.colLayer1Hover : "transparent"
     colBackgroundHover: root.wifiNetwork?.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.colors.colLayer1Hover
     colRipple: Appearance.colors.colLayer1Active
     onClicked: {
         Network.connectToWifiNetwork(wifiNetwork);
+    }
+
+    Rectangle { // Keyboard selection
+        anchors.fill: parent
+        visible: root.selected
+        radius: root.buttonRadius
+        color: "transparent"
+        border.width: 2
+        border.color: Appearance.colors.colPrimary
     }
 
     contentItem: ColumnLayout {
@@ -48,6 +62,12 @@ DialogListItem {
                 elide: Text.ElideRight
                 text: root.wifiNetwork?.ssid ?? Translation.tr("Unknown")
                 textFormat: Text.PlainText
+            }
+            StyledText { // Saved, and whether it connects on its own; the band
+                color: Appearance.colors.colSubtext
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                text: [root.saved ? (root.saved.autoconnect ? Translation.tr("saved · auto") : Translation.tr("saved")) : "",
+                    (root.wifiNetwork?.frequency ?? 0) >= 4900 ? "5G" : ""].filter(t => t).join(" · ")
             }
             MaterialSymbol {
                 visible: (root.wifiNetwork?.isSecure || root.wifiNetwork?.active) ?? false

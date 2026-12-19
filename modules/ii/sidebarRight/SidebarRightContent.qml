@@ -378,11 +378,10 @@ Item {
 
     ToggleDialog {
         shownPropertyString: "showWifiDialog"
-        dialog: WifiDialog {}
+        dialog: NetworkDialog {}
         onShownChanged: {
-            if (!shown) return;
-            Network.enableWifi();
-            Network.rescanWifi();
+            if (shown && Network.wifiEnabled)
+                Network.rescanWifi();
         }
     }
 

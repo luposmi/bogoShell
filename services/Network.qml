@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.services.network
+import "network/network_parse.js" as NetworkParse
 
 /**
  * Network service with nmcli.
@@ -52,6 +53,248 @@ Singleton {
                     : (root.wifiStatus === "disabled")
                         ? "signal_wifi_off"
                         : "signal_wifi_bad"
+
+    // ---- Saved connections and VPNs (kept current through nmcli monitor; the bar shows a VPN badge)
+
+    // { name, uuid, type, autoconnect, active, device, state }; type is "802-11-wireless", "vpn", "wireguard", ...
+    property list<var> connections: []
+    readonly property list<var> vpnConnections: root.connections.filter(c => c.type === "vpn" || c.type === "wireguard")
+    readonly property list<var> activeVpns: root.vpnConnections.filter(c => c.active)
+    readonly property bool vpnActive: root.activeVpns.length > 0
+    // uuid -> "connecting" / "disconnecting" while nmcli runs
+    property var vpnBusy: ({})
+    // uuid -> { message, needsLogin } after a failed attempt
+    property var vpnErrors: ({})
+
+    function savedWifi(ssid: string): var {
+        return root.connections.find(c => c.type === "802-11-wireless" && c.name === ssid) ?? null;
+    }
+
+    function refreshConnections(): void {
+        connectionsProc.running = false;
+        connectionsProc.running = true;
+    }
+
+    function setVpnState(uuid, busy, error) {
+        const busyMap = Object.assign({}, root.vpnBusy);
+        if (busy) busyMap[uuid] = busy; else delete busyMap[uuid];
+        root.vpnBusy = busyMap;
+        const errors = Object.assign({}, root.vpnErrors);
+        if (error) errors[uuid] = error; else delete errors[uuid];
+        root.vpnErrors = errors;
+    }
+
+    function toggleVpn(uuid: string): void {
+        const vpn = root.vpnConnections.find(c => c.uuid === uuid);
+        if (!vpn || root.vpnBusy[uuid])
+            return;
+        const up = !vpn.active;
+        root.setVpnState(uuid, up ? "connecting" : "disconnecting", null);
+        vpnProc.createObject(root, { uuid: uuid, command: ["nmcli", "--wait", "40", "connection", up ? "up" : "down", "uuid", uuid] });
+    }
+
+    // Saves the login in NetworkManager (root-only store, like Wi-Fi passwords) and connects. The password
+    // goes through nmcli's editor on stdin, not the command line, so other processes cannot read it.
+    function saveVpnLogin(uuid: string, username: string, password: string): void {
+        root.setVpnState(uuid, "connecting", null);
+        // nmcli reads these as "key = value, ..." lists: a backslash escapes commas and backslashes
+        const escaped = value => String(value).replace(/\\/g, "\\\\").replace(/,/g, "\\,");
+        vpnLoginProc.createObject(root, { uuid: uuid, username: escaped(username), password: escaped(password) });
+    }
+
+    function vpnUsername(uuid: string): string {
+        return root.vpnUsernames[uuid] ?? "";
+    }
+    property var vpnUsernames: ({})
+
+    function forgetWifi(ssid: string): void {
+        const saved = root.savedWifi(ssid);
+        if (saved)
+            actionProc.exec(["nmcli", "connection", "delete", "uuid", saved.uuid]);
+    }
+
+    function setAutoconnect(uuid: string, enabled: bool): void {
+        actionProc.exec(["nmcli", "connection", "modify", "uuid", uuid, "connection.autoconnect", enabled ? "yes" : "no"]);
+    }
+
+    Process {
+        id: actionProc
+        onExited: root.refreshConnections()
+    }
+
+    Process {
+        id: connectionsProc
+        running: true
+        command: ["nmcli", "-t", "-f", "NAME,UUID,TYPE,AUTOCONNECT,ACTIVE,DEVICE,STATE", "connection", "show"]
+        environment: ({ LANG: "C", LC_ALL: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.connections = NetworkParse.connections(text);
+                const vpns = root.vpnConnections.filter(c => c.type === "vpn").map(c => c.uuid);
+                if (vpns.length > 0) {
+                    vpnDataProc.command = ["sh", "-c", 'for u in "$@"; do printf "%s\t%s\n" "$u" "$(nmcli -g vpn.data connection show uuid "$u")"; done', "sh", ...vpns];
+                    vpnDataProc.running = true;
+                }
+            }
+        }
+    }
+
+    Process { // The VPNs' saved usernames (not secret: NetworkManager shows them to the user)
+        id: vpnDataProc
+        environment: ({ LANG: "C", LC_ALL: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: root.vpnUsernames = NetworkParse.vpnUsernames(text)
+        }
+    }
+
+    Component {
+        id: vpnProc
+        Process {
+            id: proc
+            required property string uuid
+            property string errorText: ""
+            running: true
+            environment: ({ LANG: "C", LC_ALL: "C" })
+            stderr: StdioCollector {
+                onStreamFinished: proc.errorText = text
+            }
+            onExited: exitCode => {
+                root.setVpnState(proc.uuid, null, exitCode === 0 ? null : NetworkParse.vpnError(proc.errorText));
+                root.refreshConnections();
+                proc.destroy();
+            }
+        }
+    }
+
+    Component {
+        id: vpnLoginProc
+        Process {
+            id: loginProc
+            required property string uuid
+            required property string username
+            required property string password
+            property string errorText: ""
+            running: true
+            environment: ({ LANG: "C", LC_ALL: "C", NM_UUID: loginProc.uuid, NM_USER: loginProc.username, NM_PASSWORD: loginProc.password })
+            // Username and password-flags=0 (NetworkManager stores the password) via modify; the password via the editor
+            // on stdin; then connect
+            command: ["sh", "-c", 'nmcli connection modify uuid "$NM_UUID" +vpn.data "username=$NM_USER" +vpn.data "password-flags=0" '
+                + '&& printf "set vpn.secrets password = %s\nsave persistent\nquit\n" "$NM_PASSWORD" | nmcli connection edit uuid "$NM_UUID" >/dev/null '
+                + '&& nmcli --wait 40 connection up uuid "$NM_UUID"']
+            stderr: StdioCollector {
+                onStreamFinished: loginProc.errorText = text
+            }
+            onExited: exitCode => {
+                root.setVpnState(loginProc.uuid, null, exitCode === 0 ? null : NetworkParse.vpnError(loginProc.errorText));
+                root.refreshConnections();
+                loginProc.destroy();
+            }
+        }
+    }
+
+    // ---- Details for the network panel: only polled while it is open (detailsWanted)
+
+    property bool detailsWanted: false
+    onDetailsWantedChanged: {
+        if (root.detailsWanted) {
+            root.refreshDetails();
+            root.refreshConnections();
+        }
+        root.rxRate = 0;
+        root.txRate = 0;
+        root.lastBytes = null;
+    }
+    // { device, type, connection, addresses: [], gateway, dns: [], addresses6: [] } of the main device
+    property var details: ({})
+    // { ssid, channel, frequency, signal, security } of the access point in use
+    property var accessPoint: null
+    property string connectivity: "unknown" // none, portal, limited, full, unknown
+    property real rxRate: 0 // bytes per second
+    property real txRate: 0
+    property var lastBytes: null
+    // { running, gateway, internet }: round trip in ms, or -1 when it failed
+    property var check: ({ running: false, gateway: undefined, internet: undefined })
+
+    readonly property string mainAddress: (root.details.addresses ?? [])[0]?.split("/")[0] ?? ""
+
+    function refreshDetails(): void {
+        detailsProc.running = false;
+        detailsProc.running = true;
+    }
+
+    function runCheck(): void {
+        if (root.check.running)
+            return;
+        root.check = { running: true, gateway: undefined, internet: undefined };
+        checkProc.command = ["sh", "-c", 'ping -c 1 -W 2 -q "$1" 2>/dev/null | tail -1; echo ---; ping -c 1 -W 3 -q 1.1.1.1 2>/dev/null | tail -1',
+            "sh", root.details.gateway || "0.0.0.0"];
+        checkProc.running = true;
+    }
+
+    function copyAddress(): void {
+        if (root.mainAddress)
+            Quickshell.execDetached(["wl-copy", root.mainAddress]);
+    }
+
+    Timer { // Details every 3 s, rates every second
+        running: root.detailsWanted
+        interval: 1000
+        repeat: true
+        property int ticks: 0
+        onTriggered: {
+            if (++ticks % 3 === 0)
+                root.refreshDetails();
+            if (root.details.device) {
+                ratesProc.command = ["cat", `/sys/class/net/${root.details.device}/statistics/rx_bytes`, `/sys/class/net/${root.details.device}/statistics/tx_bytes`];
+                ratesProc.running = true;
+            }
+        }
+    }
+
+    Process {
+        id: detailsProc
+        environment: ({ LANG: "C", LC_ALL: "C" })
+        // The device of the first active connection that is not a VPN or loopback, then its details and access point
+        command: ["sh", "-c", 'dev=$(nmcli -t -f DEVICE,TYPE,STATE device | awk -F: \'$3=="connected" && $2!="loopback" && $2!="tun" && $2!="wireguard" {print $1; exit}\'); '
+            + 'nmcli -t -f CONNECTIVITY general; echo "--- device"; '
+            + '[ -n "$dev" ] && nmcli -t -f GENERAL.DEVICE,GENERAL.TYPE,GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS device show "$dev"; '
+            + 'echo "--- wifi"; nmcli -t -f IN-USE,SSID,CHAN,FREQ,SIGNAL,SECURITY device wifi list --rescan no 2>/dev/null | grep "^\\*"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parsed = NetworkParse.details(text);
+                root.connectivity = parsed.connectivity;
+                root.details = parsed.details;
+                root.accessPoint = parsed.accessPoint;
+            }
+        }
+    }
+
+    Process {
+        id: ratesProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const [rx, tx] = text.trim().split("\n").map(Number);
+                const now = Date.now();
+                if (root.lastBytes && Number.isFinite(rx) && Number.isFinite(tx)) {
+                    const seconds = Math.max(0.2, (now - root.lastBytes.time) / 1000);
+                    root.rxRate = Math.max(0, (rx - root.lastBytes.rx) / seconds);
+                    root.txRate = Math.max(0, (tx - root.lastBytes.tx) / seconds);
+                }
+                root.lastBytes = { rx: rx, tx: tx, time: now };
+            }
+        }
+    }
+
+    Process {
+        id: checkProc
+        environment: ({ LANG: "C", LC_ALL: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const [gateway, internet] = text.split("---").map(part => NetworkParse.pingTime(part));
+                root.check = { running: false, gateway: gateway, internet: internet };
+            }
+        }
+    }
 
     // Control
     function enableWifi(enabled = true): void {
@@ -154,6 +397,9 @@ Singleton {
 
     // Status update
     function update() {
+        root.refreshConnections();
+        if (root.detailsWanted)
+            root.refreshDetails();
         updateConnectionType.startCheck();
         wifiStatusProcess.running = true
         updateNetworkName.running = true;
