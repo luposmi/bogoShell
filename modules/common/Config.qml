@@ -117,6 +117,13 @@ Singleton {
                     property string type: "auto" // Allowed: auto, scheme-content, scheme-expressive, scheme-fidelity, scheme-fruit-salad, scheme-monochrome, scheme-neutral, scheme-rainbow, scheme-tonal-spot
                     property string accentColor: ""
                 }
+                property JsonObject occupiedTheme: JsonObject {
+                    property bool enable: true
+                    property string mode: "neutralizeBackground" // "neutralizeBackground" | "palette"
+                    property real strength: 1.0 // 0.0..1.0 blend amount when the active workspace has a window
+                    property int transitionMs: 300
+                    property string palettePath: "" // Optional colors.json-compatible theme override used when mode === "palette"
+                }
             }
 
             property JsonObject audio: JsonObject {
