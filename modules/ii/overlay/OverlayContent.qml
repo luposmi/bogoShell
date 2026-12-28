@@ -209,8 +209,8 @@ Item {
         }
 
         Repeater {
-            // In the fixed order of availableWidgets, so rows are only added and removed: when the
-            // order changed, the model updated rows in place and a widget got another one's identifier
+            // In the fixed order of availableWidgets, so rows are only added and removed. A row that the
+            // model updated in place would keep its widget but get another one's identifier.
             model: ScriptModel {
                 values: OverlayContext.availableWidgets.filter(widget => Persistent.states.overlay.open.includes(widget.identifier))
                 objectProp: "identifier"

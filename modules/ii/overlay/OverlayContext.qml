@@ -8,7 +8,9 @@ Singleton {
     signal requestCenter(string identifier)
     signal requestKeyFocus() // Give the keyboard back to the overlay (after a widget's text field)
 
-    readonly property list<var> availableWidgets: [
+    // A plain array, not list<var>: a list<var> gives new copies of its entries on each read, so the
+    // overlay's model could not tell that the remaining widgets were the same after one closed
+    readonly property var availableWidgets: [
         { identifier: "recorder", materialSymbol: "screen_record" },
         { identifier: "resources", materialSymbol: "browse_activity" },
         { identifier: "processes", materialSymbol: "monitor_heart" },
@@ -17,9 +19,7 @@ Singleton {
         { identifier: "departures", materialSymbol: "train" },
     ]
 
-    // The widget that gets the keyboard while the overlay is open, and the open widgets' items.
-    // Found by their current identifier: the overlay's model reuses a delegate for another widget
-    // when the order of the open widgets changes.
+    // The widget that gets the keyboard while the overlay is open, and the open widgets' items
     property string focusedWidget: ""
     // The area widgets keep out of (the keyboard hint bar while it is shown), in the overlay's
     // coordinates; an empty rect when there is none

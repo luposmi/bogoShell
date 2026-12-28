@@ -50,6 +50,14 @@ ShellRoot {
     function widget(identifier) {
         return OverlayContext.widget(identifier);
     }
+    // Each open widget is still its own type: when the model updated rows in place after a widget in
+    // the middle closed, frames took the next widget's identifier and kept their own content
+    function checkWidgetTypes(when) {
+        for (const item of OverlayContext.widgetItems) {
+            const type = item.identifier.charAt(0).toUpperCase() + item.identifier.slice(1);
+            root.check(String(item).startsWith(type + "_"), `${when}: the ${item.identifier} widget is a ${String(item).split("_")[0]}`);
+        }
+    }
     function shot(name) {
         content.grabToImage(r => r.saveToFile(Quickshell.env("TEST_OUT_DIR") + `/overlay-${name}.png`));
     }
@@ -206,6 +214,7 @@ ShellRoot {
                 root.check(GlobalStates.overlayOpen && killer.armedSignal === "", "Esc cancels");
                 root.key(Qt.Key_3);
                 root.check(!Persistent.states.overlay.open.includes("processes"), "3 again closes the task killer");
+                root.checkWidgetTypes("after closing the third of four widgets");
                 root.check(OverlayContext.focusedWidget !== "processes", "the keyboard moves on");
                 root.key(Qt.Key_3);
                 root.check(Persistent.states.overlay.open.includes("processes") && OverlayContext.focusedWidget === "processes", "3 opens it again");
