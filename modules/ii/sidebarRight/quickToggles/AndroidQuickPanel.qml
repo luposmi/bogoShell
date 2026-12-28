@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Bluetooth
 
 import qs.modules.ii.sidebarRight.quickToggles.androidStyle
+import "../../../common/functions/stable_entries.js" as StableEntries
 
 Rectangle {
     id: root
@@ -80,7 +81,8 @@ Rectangle {
     readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile"]
     readonly property int columns: Config.options.sidebar.quickToggles.android.columns
     readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles : []
-    readonly property list<var> toggleRows: toggleRowsForList(toggles)
+    // Rows are plain arrays of reused entries, for the toggles' ScriptModel: see stable_entries.js
+    readonly property var toggleRows: toggleRowsForList(toggles, toggleCache)
     readonly property list<var> extendedToggles: [
         { type: "notifications", size: 2 },
         { type: "powerProfile", size: 2 },
@@ -89,14 +91,18 @@ Rectangle {
         { type: "gameMode", size: 2 },
         { type: "onScreenKeyboard", size: 1 }
     ]
-    readonly property list<var> extendedToggleRows: toggleRowsForList(extendedToggles)
+    readonly property var extendedToggleRows: toggleRowsForList(extendedToggles, extendedToggleCache)
     readonly property list<var> unusedToggles: {
         const types = availableToggleTypes.filter(type => !toggles.some(toggle => (toggle && toggle.type === type)))
         return types.map(type => { return { type: type, size: 1 } })
     }
-    readonly property list<var> unusedToggleRows: toggleRowsForList(unusedToggles)
+    readonly property var unusedToggleRows: toggleRowsForList(unusedToggles, unusedToggleCache)
+    readonly property var toggleCache: ({})
+    readonly property var extendedToggleCache: ({})
+    readonly property var unusedToggleCache: ({})
 
-    function toggleRowsForList(togglesList) {
+    function toggleRowsForList(allToggles, cache) {
+        const togglesList = StableEntries.reuse(cache, Array.from(allToggles).filter(toggle => !!toggle));
         var rows = [];
         var row = [];
         var totalSize = 0; // Total cols taken in current row

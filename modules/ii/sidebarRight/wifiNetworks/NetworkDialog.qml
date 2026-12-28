@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../../../../services/network/network_parse.js" as NetworkParse
+import "../../../common/functions/stable_entries.js" as StableEntries
 
 /**
  * The right sidebar's network panel (i): the current connection's details, Wi-Fi networks and VPNs.
@@ -40,7 +41,9 @@ WindowDialog {
                 return rank(a) - rank(b) || b.strength - a.strength;
             });
     }
-    readonly property list<var> vpnList: Network.vpnConnections
+    // The same objects while a VPN is unchanged, for the list's ScriptModel: see stable_entries.js
+    readonly property var vpnList: StableEntries.reuse(root.vpnCache, Network.vpnConnections)
+    readonly property var vpnCache: ({})
     readonly property var selectedWifi: root.wifiList[Math.min(root.wifiIndex, root.wifiList.length - 1)] ?? null
     readonly property var selectedVpn: root.vpnList[Math.min(root.vpnIndex, root.vpnList.length - 1)] ?? null
 
