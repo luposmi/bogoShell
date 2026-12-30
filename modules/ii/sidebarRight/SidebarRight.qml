@@ -54,6 +54,9 @@ Scope {
 
     Connections {
         target: GlobalStates
+        function onSidebarDialogRequested(dialog) {
+            root.toggleDialog(dialog);
+        }
         function onSidebarRightOpenChanged() {
             if (GlobalStates.sidebarRightOpen) {
                 closeDelayTimer.stop();
@@ -215,6 +218,8 @@ Scope {
             if (!GlobalStates.sidebarRightOpen) {
                 root.instantOpen = true;
                 root.exclusiveKeyboard = true;
+            } else {
+                MenuFocus.raise(panelWindow); // It may be open without the keyboard
             }
             GlobalStates.sidebarRightOpen = true;
             Qt.callLater(() => {

@@ -13,6 +13,8 @@ Singleton {
     // Open the application launcher (Super+D) from another menu, e.g. the overview, which stays open.
     // anchor: address of the window a stacked launch joins
     signal launcherRequested(bool stacked, string anchor)
+    // Open or close a panel of the right sidebar, by its property in SidebarRightContent ("showNightLightDialog")
+    signal sidebarDialogRequested(string dialog)
 
     property bool barOpen: true
     property bool clockPopupOpen: false
