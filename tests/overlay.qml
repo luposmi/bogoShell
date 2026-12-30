@@ -188,7 +188,24 @@ ShellRoot {
                 root.check(resources2.width >= 620, "the widget is wider: " + resources2.width);
                 root.check(resources2.x + resources2.width <= content.width + 1, "it stays on the screen: " + resources2.x + "+" + resources2.width);
                 root.check(resources2.x < root.home.x && resources2.x + resources2.width <= content.width, `expanding moves it in from the edge: ${resources2.x}`);
+                root.check(ResourceUsage.gpuUsageHistory.length === ResourceUsage.cpuUsageHistory.length
+                    || ResourceUsage.gpuUsageHistory.length >= 2, "the GPU's history is kept with the others: " + ResourceUsage.gpuUsageHistory.length);
+                // Overlapping widgets are not see-through, and the one with the keyboard is on top
+                const clipboard2 = root.widget("clipboard");
+                root.check(!root.widget("recorder").overlapping, "a widget on its own keeps its see-through background");
+                Persistent.states.overlay.clipboard.x = resources2.x - 100;
+                Persistent.states.overlay.clipboard.y = resources2.y + 40;
+                clipboard2.keepOnScreen();
+                root.phase = 13;
+                return;
+            } else if (root.phase === 13) {
+                const resources2 = root.widget("resources");
+                const clipboard2 = root.widget("clipboard");
+                root.check(resources2.overlapping && clipboard2.overlapping && resources2.contentItem.solid, "overlapping widgets are solid");
+                root.check(resources2.z > clipboard2.z, "the focused widget is on top");
                 root.shot("expanded");
+                Persistent.states.overlay.clipboard.x = 940;
+                clipboard2.keepOnScreen();
                 root.phase = 11;
                 return;
             } else if (root.phase === 11) {

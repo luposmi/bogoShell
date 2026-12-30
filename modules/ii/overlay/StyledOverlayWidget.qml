@@ -63,7 +63,19 @@ AbstractOverlayWidget {
     drag.target: undefined
     animateXPos: !dragHandler.active
     animateYPos: !dragHandler.active
-    z: dragHandler.active ? 2 : 1
+    z: dragHandler.active ? 3 : root.keyboardFocused ? 2 : 1
+
+    // Widgets that overlap get a solid background, so the lower one's text does not show through
+    readonly property bool overlapping: OverlayContext.widgetItems.some(other => other && other !== root && other.visible
+        && root.x + root.resizeMargin < other.x + other.width - other.resizeMargin
+        && other.x + other.resizeMargin < root.x + root.width - root.resizeMargin
+        && root.y + root.resizeMargin < other.y + other.height - other.resizeMargin
+        && other.y + other.resizeMargin < root.y + root.height - root.resizeMargin)
+    Binding {
+        target: root.contentItem
+        property: "solid"
+        value: root.overlapping
+    }
     cursorShape: {
         if (dragHandler.active) return root.resizing ? cursorShape : Qt.ArrowCursor;
         if (resizeMargin < mouseX && mouseX < width - resizeMargin &&
@@ -267,7 +279,8 @@ AbstractOverlayWidget {
             fill: parent
             margins: root.resizeMargin
         }
-        color: (root.fancyBorders && GlobalStates.overlayOpen) ? Appearance.colors.colMenuBackground : "transparent"
+        color: (root.fancyBorders && GlobalStates.overlayOpen)
+            ? (root.overlapping ? Appearance.m3colors.m3surfaceContainerLow : Appearance.colors.colMenuBackground) : "transparent"
         radius: root.radius
         border.color: root.keyboardFocused ? Appearance.colors.colPrimary
             : ColorUtils.transparentize(Appearance.colors.colMenuBorder, GlobalStates.overlayOpen ? 0 : 1)

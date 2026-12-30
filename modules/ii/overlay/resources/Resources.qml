@@ -38,7 +38,7 @@ StyledOverlayWidget {
         {
             "icon": "developer_board",
             "name": Translation.tr("GPU"),
-            "history": SystemSensors.gpuBusyHistory,
+            "history": ResourceUsage.gpuUsageHistory,
             "caption": Translation.tr("load at %1").arg(root.temperature(SystemSensors.gpuTemp))
         },
     ]

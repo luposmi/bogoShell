@@ -7,7 +7,8 @@ import Quickshell
 import Quickshell.Io
 
 /**
- * Simple polled resource usage service with RAM, Swap, and CPU usage.
+ * Simple polled resource usage service with RAM, Swap, and CPU usage. It runs all the time, so the
+ * overlay's graphs (with the GPU load from SystemSensors) already show the last minutes when it opens.
  */
 Singleton {
     id: root
@@ -30,6 +31,7 @@ Singleton {
     property list<real> cpuUsageHistory: []
     property list<real> memoryUsageHistory: []
     property list<real> swapUsageHistory: []
+    property list<real> gpuUsageHistory: []
 
     function kbToGbString(kb) {
         return (kb / (1024 * 1024)).toFixed(1) + " GB";
@@ -53,10 +55,16 @@ Singleton {
             cpuUsageHistory.shift()
         }
     }
+    function updateGpuUsageHistory() {
+        SystemSensors.updateGpuBusy()
+        if (!Number.isFinite(SystemSensors.gpuBusy)) return // No GPU load sensor, or not found yet
+        gpuUsageHistory = [...gpuUsageHistory, SystemSensors.gpuBusy].slice(-historyLength)
+    }
     function updateHistories() {
         updateMemoryUsageHistory()
         updateSwapUsageHistory()
         updateCpuUsageHistory()
+        updateGpuUsageHistory()
     }
 
 	Timer {

@@ -27,7 +27,6 @@ Singleton {
     property real gpuTemp: NaN
     property real nvmeTemp: NaN
     property real gpuBusy: NaN // 0-1
-    property list<real> gpuBusyHistory: []
     property real netDown: 0 // Bytes per second, all interfaces but loopback
     property real netUp: 0
     property real diskUsed: 0 // Bytes, of the root file system
@@ -45,15 +44,16 @@ Singleton {
         return Number.isFinite(value) ? value : NaN;
     }
 
+    // Also called by ResourceUsage, which keeps the GPU's history with the others
+    function updateGpuBusy() {
+        root.gpuBusy = root.readNumber(gpuBusyFile) / 100;
+    }
+
     function update() {
         root.cpuTemp = root.readNumber(cpuTempFile) / 1000;
         root.gpuTemp = root.readNumber(gpuTempFile) / 1000;
         root.nvmeTemp = root.readNumber(nvmeTempFile) / 1000;
-        root.gpuBusy = root.readNumber(gpuBusyFile) / 100;
-        if (Number.isFinite(root.gpuBusy)) {
-            const history = [...root.gpuBusyHistory, root.gpuBusy];
-            root.gpuBusyHistory = history.slice(-ResourceUsage.historyLength);
-        }
+        root.updateGpuBusy();
 
         netFile.reload();
         let rx = 0;
