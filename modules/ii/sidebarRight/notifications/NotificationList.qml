@@ -11,6 +11,9 @@ Item {
     property bool showShortcutHints: false
     property bool selectionActive: false
     signal focusRequested()
+    readonly property bool empty: Notifications.list.length === 0
+    // What it needs to show everything; one line without notifications
+    readonly property real neededHeight: statusRow.implicitHeight + (root.empty ? 0 : listview.contentHeight + 5)
 
     function resetSelection() {
         listview.resetSelection();
@@ -53,11 +56,24 @@ Item {
 
     // Placeholder when list is empty
     PagePlaceholder {
-        shown: Notifications.list.length === 0
+        shown: root.empty && root.height > 140
         icon: "notifications_active"
         description: Translation.tr("Nothing")
         shape: MaterialShape.Shape.Ghostish
         descriptionHorizontalAlignment: Text.AlignHCenter
+    }
+
+    StyledText {
+        anchors {
+            left: parent.left
+            leftMargin: 8
+            verticalCenter: statusRow.verticalCenter
+        }
+        visible: root.empty && root.height <= 140
+        text: Translation.tr("No notifications")
+        font.pixelSize: Appearance.font.pixelSize.smaller
+        color: Appearance.colors.colOnLayer1
+        opacity: 0.7
     }
 
     ButtonGroup {

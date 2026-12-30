@@ -13,10 +13,23 @@ Rectangle {
     id: root
     radius: Appearance.rounding.small
     color: Appearance.colors.colLayer1
-    border.width: (root.focused && !root.dayViewOpen) ? 1.5 : 0
-    border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
     clip: true
-    implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 316
+
+    SectionFocusFrame {
+        focused: root.focused && !root.dayViewOpen
+        radius: root.radius
+    }
+
+    readonly property real baseHeight: 316
+    // Room the notifications leave. A tab that can use it (wantedExtraHeight) grows into it.
+    property real spareHeight: 0
+    readonly property real extraHeight: {
+        const wanted = tabStack.item?.wantedExtraHeight ?? 0;
+        if (root.collapsed || wanted <= root.spareHeight)
+            return root.collapsed ? 0 : wanted;
+        return root.spareHeight >= 120 ? root.spareHeight : 0;
+    }
+    implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : root.baseHeight + root.extraHeight
     property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
     property int previousIndex: -1
     property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
@@ -328,12 +341,15 @@ Rectangle {
         anchors.fill: parent
         spacing: 8
 
-        // Compact vertical desktop tab rail
+        // Compact vertical desktop tab rail. The extra room above it belongs to the tab, over the full width.
         Rectangle {
-            Layout.fillHeight: true
+            id: tabRail
+            Layout.fillHeight: false
+            Layout.preferredHeight: Math.min(parent.height, root.baseHeight)
+            Layout.alignment: Qt.AlignBottom
             Layout.fillWidth: false
             implicitWidth: 58
-            topLeftRadius: root.radius
+            topLeftRadius: root.extraHeight > 0 ? 0 : root.radius
             bottomLeftRadius: root.radius
             topRightRadius: 0
             bottomRightRadius: 0
@@ -428,7 +444,7 @@ Rectangle {
                                     text: root.formattedTabLabel(tabButton.modelData.name, tabButton.modelData.shortcutKey ?? "")
                                     textFormat: (root.showShortcutHints && (tabButton.modelData.shortcutKey ?? "").length > 0) ? Text.StyledText : Text.PlainText
                                     font.pixelSize: Appearance.font.pixelSize.smaller
-                                    font.weight: tabButton.active ? Font.DemiBold : Font.Normal
+                                    font.weight: tabButton.active ? Font.Bold : Font.Normal
                                     color: tabButton.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                                 }
                             }
@@ -467,6 +483,25 @@ Rectangle {
                     property: "sectionFocused"
                     value: root.focused && !root.dayViewOpen
                     when: tabStack.item !== null && tabStack.item.sectionFocused !== undefined
+                }
+
+                Binding {
+                    target: tabStack.item
+                    property: "extraHeight"
+                    value: root.extraHeight
+                    when: tabStack.item?.extraHeight !== undefined
+                }
+                Binding {
+                    target: tabStack.item
+                    property: "monthHeight"
+                    value: root.baseHeight
+                    when: tabStack.item?.monthHeight !== undefined
+                }
+                Binding {
+                    target: tabStack.item
+                    property: "railWidth"
+                    value: tabRail.width + bottomWidgetGroupRow.spacing
+                    when: tabStack.item?.railWidth !== undefined
                 }
 
                 Component.onCompleted: {

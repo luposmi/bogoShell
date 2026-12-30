@@ -146,9 +146,7 @@ Item {
         const ctrlOnly = (event.modifiers & Qt.ControlModifier)
             && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier));
         if (ctrlOnly && event.key === Qt.Key_C) {
-            root.closeSidebarOnCalendarDismiss = false;
-            if (bottomWidgetGroup.selectTabByType("calendar"))
-                root.focusSection = "bottom";
+            root.openCalendarDay(new Date());
             return true;
         }
 
@@ -166,10 +164,13 @@ Item {
         const shifted = Boolean(event.modifiers & Qt.ShiftModifier);
 
         if (letter === "c") {
-            if (shifted)
+            if (shifted) {
                 root.openCalendarWeek(new Date(), root.closeSidebarOnCalendarDismiss);
-            else
-                root.openCalendarDay(new Date());
+                return true;
+            }
+            root.closeSidebarOnCalendarDismiss = false;
+            if (bottomWidgetGroup.selectTabByType("calendar"))
+                root.focusSection = "bottom";
             return true;
         }
         if (letter === "t") {
@@ -322,6 +323,8 @@ Item {
 
             BottomWidgetGroup {
                 id: bottomWidgetGroup
+                spareHeight: Math.max(0, mainSidebarColumn.height - centerWidgetGroup.y - mainSidebarColumn.spacing
+                    - bottomWidgetGroup.baseHeight - centerWidgetGroup.neededHeight)
                 showShortcutHints: root.outerShortcutHintsVisible
                 showCalendarShortcutHints: root.showShortcutHints && bottomWidgetGroup.dayViewOpen
                 focused: root.focusSection === "bottom" && !bottomWidgetGroup.dayViewOpen
@@ -342,6 +345,10 @@ Item {
                 }
             }
         }
+    }
+
+    MenuShade {
+        radius: sidebarRightBackground.radius
     }
 
     ToggleDialog {

@@ -14,6 +14,11 @@ Item {
     readonly property int dayCellHeight: visibleRows.length > 5 ? 32 : 38
     signal daySelected(date selectedDate)
     signal weekSelected(date referenceDate)
+    // Room above the month, given by the sidebar when the notifications leave some: the rest of today goes there
+    property real extraHeight: 0
+    property real monthHeight: height // Without the extra room
+    property real railWidth: 0 // The tabs beside the month; the extra room goes over them
+    readonly property real wantedExtraHeight: today.wantedHeight
     implicitHeight: calendarColumn.implicitHeight + 16
 
     Component.onCompleted: {
@@ -22,6 +27,15 @@ Item {
     }
 
     function handleKey(event) {
+        // As in the rest of the sidebar: Ctrl+C the day, Shift+C the week
+        if (event.key === Qt.Key_C && event.modifiers === Qt.ControlModifier) {
+            root.daySelected(new Date());
+            return true;
+        }
+        if (event.key === Qt.Key_C && event.modifiers === Qt.ShiftModifier) {
+            root.weekSelected(new Date());
+            return true;
+        }
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
             return false;
         if (event.key === Qt.Key_PageDown || event.key === Qt.Key_Right || event.key === Qt.Key_L) {
@@ -30,6 +44,14 @@ Item {
         }
         if (event.key === Qt.Key_PageUp || event.key === Qt.Key_Left || event.key === Qt.Key_H) {
             monthShift--;
+            return true;
+        }
+        if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
+            today.scrollBy(60);
+            return true;
+        }
+        if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
+            today.scrollBy(-60);
             return true;
         }
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -61,12 +83,56 @@ Item {
         }
     }
 
+    // It has its final height at once; the growing sidebar section uncovers it from below
+    Item {
+        anchors {
+            left: parent.left
+            leftMargin: -root.railWidth
+            right: parent.right
+            rightMargin: -8
+            top: parent.top
+            bottom: monthArea.top
+        }
+        clip: true
+        visible: root.extraHeight > 0
+        CalendarToday {
+            id: today
+            anchors {
+                left: parent.left
+                right: parent.right
+                rightMargin: 8
+                bottom: parent.bottom
+            }
+            height: root.extraHeight
+            onOpenDay: root.daySelected(new Date())
+        }
+        Rectangle {
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
+            height: 1
+            color: Appearance.colors.colOutlineVariant
+        }
+    }
+
+    Item { // The month keeps its place at the bottom
+        id: monthArea
+        anchors {
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+        }
+        height: Math.min(parent.height, root.monthHeight)
+    }
+
     ColumnLayout {
         id: calendarColumn
         anchors {
             left: parent.left
             right: parent.right
-            verticalCenter: parent.verticalCenter
+            verticalCenter: monthArea.verticalCenter
             leftMargin: 4
             rightMargin: 4
         }

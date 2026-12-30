@@ -15,6 +15,8 @@ Rectangle {
     radius: Appearance.rounding.small
     color: Appearance.colors.colLayer1
 
+    readonly property real neededHeight: notificationList.neededHeight + notificationList.anchors.margins * 2
+
     function resetSelection() {
         notificationList.resetSelection();
     }
