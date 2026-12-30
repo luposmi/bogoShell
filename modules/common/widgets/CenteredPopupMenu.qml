@@ -72,6 +72,24 @@ Scope {
                 }
             }
 
+            // Hovering selects a row only after the pointer has moved: the menu opening, the results
+            // changing or the list scrolling under a resting pointer also "enters" rows. The first
+            // position only says where the pointer rests, and the same goes for those while the
+            // compositor's opening animation still moves the menu under it.
+            property var pointerRest: null
+            property bool settled: false
+            Timer {
+                running: true
+                interval: 300
+                onTriggered: panelWindow.settled = true
+            }
+            function hoverRow(index, position) {
+                const rest = panelWindow.pointerRest;
+                panelWindow.pointerRest = position;
+                if (panelWindow.settled && rest && (rest.x !== position.x || rest.y !== position.y))
+                    listView.currentIndex = index;
+            }
+
             function moveSelection(delta) {
                 if (listView.count <= 0)
                     return;
@@ -401,7 +419,8 @@ Scope {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onEntered: listView.currentIndex = rowDelegate.index
+                                    onEntered: panelWindow.hoverRow(rowDelegate.index, rowMouse.mapToItem(listContainer, rowMouse.mouseX, rowMouse.mouseY))
+                                    onPositionChanged: mouse => panelWindow.hoverRow(rowDelegate.index, rowMouse.mapToItem(listContainer, mouse.x, mouse.y))
                                     onClicked: root.itemActivated(rowDelegate.modelData)
                                 }
                             }
