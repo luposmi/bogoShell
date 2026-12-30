@@ -48,6 +48,10 @@ Scope { // Scope
                 const text = event.text || "";
                 if (key === Qt.Key_Slash || key === Qt.Key_Question || text === "/")
                     return { id: "slash", label: "/" };
+                if (key === Qt.Key_BracketLeft || key === Qt.Key_BraceLeft)
+                    return { id: "bracketleft", label: "[" };
+                if (key === Qt.Key_BracketRight || key === Qt.Key_BraceRight)
+                    return { id: "bracketright", label: "]" };
                 if (key >= Qt.Key_A && key <= Qt.Key_Z) {
                     const ch = String.fromCharCode(65 + (key - Qt.Key_A));
                     return { id: ch.toLowerCase(), label: ch };

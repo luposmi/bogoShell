@@ -12,26 +12,48 @@ Item {
     id: root
     property real padding: 4
     property string highlightedKeyId: ""
-    // As wide as the packed columns, at most 90% of the screen (wider content scrolls sideways)
-    implicitWidth: Math.min(masonry.width + flickable.anchors.margins * 2, (QsWindow?.window?.screen.width ?? 0) * 0.9)
-    implicitHeight: QsWindow?.window?.screen.height * 0.7 ?? 0
+    // As large as the packed columns, at most 90% of the screen's width (wider content scrolls sideways)
+    readonly property real screenHeight: QsWindow?.window?.screen.height ?? 0
+    readonly property real maximumWidth: (QsWindow?.window?.screen.width ?? 0) * 0.9
+    implicitWidth: Math.min(masonry.width + flickable.anchors.margins * 2, maximumWidth)
+    implicitHeight: Math.min(masonry.height + flickable.anchors.margins * 2, screenHeight * 0.85)
 
     StyledFlickable {
         id: flickable
+        objectName: "cheatsheetFlickable"
         clip: true
         anchors.fill: parent
         anchors.margins: Appearance.rounding.small
-        contentHeight: height
+        contentHeight: masonry.height
         contentWidth: masonry.width
 
         // Masonry: each category goes into the first column that still has room for it,
         // so short categories fill the space below long ones instead of starting a new column.
+        // The columns get higher until they fit next to each other.
         Item {
             id: masonry
             readonly property real spacing: 10
             readonly property real columnGap: 24
-            height: flickable.height
 
+            function pack(items, maximumHeight) {
+                const columns = []; // { used, width, items }
+                for (const item of items) {
+                    const h = item.implicitHeight;
+                    let column = columns.find(c => c.used + masonry.spacing + h <= maximumHeight);
+                    if (!column) {
+                        column = { used: -masonry.spacing, width: 0, items: [] };
+                        columns.push(column);
+                    }
+                    column.used += masonry.spacing + h;
+                    column.width = Math.max(column.width, item.implicitWidth);
+                    column.items.push(item);
+                }
+                return {
+                    columns: columns,
+                    width: columns.reduce((sum, c) => sum + c.width + masonry.columnGap, -masonry.columnGap),
+                    height: Math.max(0, ...columns.map(c => c.used)),
+                };
+            }
             function relayout() {
                 const items = [];
                 for (let i = 0; i < categoryRepeater.count; i++) {
@@ -39,28 +61,35 @@ Item {
                     if (item && item.visible)
                         items.push(item);
                 }
-                const columns = []; // { used, width, items }
-                for (const item of items) {
-                    const h = item.implicitHeight;
-                    let column = columns.find(c => c.used + masonry.spacing + h <= masonry.height);
-                    if (!column) {
-                        column = { used: -masonry.spacing, width: 0, items: [] };
-                        columns.push(column);
-                    }
-                    item.y = column.used + masonry.spacing;
-                    column.used += masonry.spacing + h;
-                    column.width = Math.max(column.width, item.implicitWidth);
-                    column.items.push(item);
+                let packed;
+                for (const share of [0.6, 0.7, 0.8]) {
+                    packed = masonry.pack(items, root.screenHeight * share);
+                    if (packed.width + flickable.anchors.margins * 2 <= root.maximumWidth)
+                        break;
                 }
                 let x = 0;
-                for (const column of columns) {
-                    for (const item of column.items)
+                for (const column of packed.columns) {
+                    let y = 0;
+                    for (const item of column.items) {
                         item.x = x;
+                        item.y = y;
+                        y += item.implicitHeight + masonry.spacing;
+                    }
                     x += column.width + masonry.columnGap;
                 }
-                masonry.width = Math.max(0, x - masonry.columnGap);
+                masonry.width = Math.max(0, packed.width);
+                masonry.height = packed.height;
             }
-            onHeightChanged: relayoutTimer.restart()
+
+            Connections {
+                target: root
+                function onScreenHeightChanged() {
+                    relayoutTimer.restart();
+                }
+                function onMaximumWidthChanged() {
+                    relayoutTimer.restart();
+                }
+            }
 
             Timer {
                 id: relayoutTimer

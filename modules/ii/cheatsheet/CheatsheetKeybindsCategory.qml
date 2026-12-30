@@ -7,9 +7,9 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import "keybind_rows.js" as KeybindRows
 
-// Notes:
-// We deal with keybinds being numbered 1, 2, etc by discarding 2+, keeping 1 and replacing it with a generic "<Number>"
+// Binds that do the same share a row, as do the number keys and opposite directions: see keybind_rows.js
 Column {
     id: root
     required property string categoryName
@@ -72,6 +72,14 @@ Column {
         "mouse:275": "MouseBack",
         "Slash": "/",
         "Hash": "#",
+        "bracketleft": "[",
+        "bracketright": "]",
+        "braceleft": "{",
+        "braceright": "}",
+        "left": "←",
+        "right": "→",
+        "up": "↑",
+        "down": "↓",
         "Return": "Enter",
         "XF86AudioPlay": "Play",
         "XF86AudioPrev": "Prev",
@@ -125,47 +133,26 @@ Column {
         return bind.description.indexOf(":") === -1;
     }
 
-    function containsNonFirstRepetitive(bind) {
-        const key = bind.key;
-        if (key.includes("mouse") || key.includes("page") || key.startsWith("XF86")) return false;
-        // Contains non-1 number
-        if (/\d/.test(key) && !key.includes("1")) return true;
-        // Contains non-left direction
-        if (/^(right|up|down)\b/i.test(key)) return true;
-        return false;
-    }
-
-    function containsFirstRepetitive(bind) {
-        const key = bind.key;
-        return key.includes("1") || /left/i.test(key);
-    }
-
     function transformKey(key) {
-        const replaced = root.keySubstitutions[key] || key;
-        const denumbered = replaced.replace("1", "<Number>");
-        const dedirectioned = denumbered.replace(/left/i, "<Direction>");
-        return dedirectioned;
+        return root.keySubstitutions[key] || key;
     }
 
-    function transformDescription(bind, categoryName) {
-        const description = bind.description
-        const regex = new RegExp("\\s*" + categoryName + "\\s*:\\s*");
-        const decategorized = description.replace(regex, "");
-        if (!containsFirstRepetitive(bind)) return decategorized;
-        const denumbered = decategorized.replace("1", "<Number>");
-        const dedirectioned = denumbered.replace(/ \b(left|right|up|down)\b/i, " <Direction>");
-        return dedirectioned;
-    }
-
-    function bindMatchesHighlight(bind, highlightId) {
+    function rowMatchesHighlight(row, highlightId) {
         if (!highlightId || highlightId.length === 0)
             return false;
         if (highlightId.indexOf("mod:") === 0) {
             const modName = highlightId.slice(4);
-            const mods = root.modMaskToStringList(bind.modmask).map(m => m.toLowerCase());
+            const mods = root.modMaskToStringList(row.modmask).map(m => m.toLowerCase());
             return mods.indexOf(modName) !== -1;
         }
-        const rawKey = String(bind.key || "").toLowerCase();
+        return row.keys.some(key => root.keyMatchesHighlight(key, highlightId));
+    }
+
+    function keyMatchesHighlight(key, highlightId) {
+        return key.ids.some(id => root.keyIdMatchesHighlight(id.toLowerCase(), highlightId));
+    }
+
+    function keyIdMatchesHighlight(rawKey, highlightId) {
         if (highlightId === "number")
             return /^[0-9]$/.test(rawKey);
         if (highlightId === "direction")
@@ -192,24 +179,22 @@ Column {
         Repeater {
             id: repeater
             model: {
-                if (!root.isCategorized) {
-                    return HyprlandKeybinds.keybinds.filter(bind => root.hasDescription(bind) && root.isUncategorized(bind) && !root.containsNonFirstRepetitive(bind));
-                }
-                return HyprlandKeybinds.keybinds.filter(bind => root.hasDescription(bind) && root.isCategory(bind, root.categoryName) && !root.containsNonFirstRepetitive(bind));
+                const binds = HyprlandKeybinds.keybinds.filter(bind => root.hasDescription(bind)
+                    && (root.isCategorized ? root.isCategory(bind, root.categoryName) : root.isUncategorized(bind)));
+                return KeybindRows.rows(binds, root.categoryName);
             }
             delegate: BindLine {
                 required property var modelData
-                keyData: modelData
-                categoryName: root.categoryName
+                rowData: modelData
             }
         }
     }
 
     component BindLine: Item {
         id: bindLine
-        required property var keyData
-        property string categoryName: ""
-        readonly property bool highlighted: root.bindMatchesHighlight(keyData, root.highlightedKeyId)
+        required property var rowData
+        readonly property var shownKeys: rowData.keys.filter(key => !root.keyBlacklist.includes(key.label))
+        readonly property bool highlighted: root.rowMatchesHighlight(rowData, root.highlightedKeyId)
         readonly property bool isModHighlight: root.highlightedKeyId.indexOf("mod:") === 0
 
         implicitWidth: highlightPill.implicitWidth + Math.max(0, root.columnSpacing - 14)
@@ -244,12 +229,13 @@ Column {
                 spacing: 16
                 Row {
                     id: modRow
+                    onImplicitWidthChanged: root.maxBindWidth = Math.max(root.maxBindWidth, implicitWidth)
                     Component.onCompleted: root.maxBindWidth = Math.max(root.maxBindWidth, implicitWidth)
                     width: root.maxBindWidth
                     spacing: 4
                     Repeater {
                         model: {
-                            const modList = root.modMaskToStringList(bindLine.keyData.modmask).map(mod => root.keySubstitutions[mod] || mod)
+                            const modList = root.modMaskToStringList(bindLine.rowData.modmask).map(mod => root.keySubstitutions[mod] || mod)
                             if (modList.length == 0) return []
                             if (Config.options.cheatsheet.splitButtons) return modList;
                             return [modList.join(" ")]
@@ -271,24 +257,38 @@ Column {
                     StyledText {
                         id: keybindPlus
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: !keyBlacklist.includes(bindLine.keyData.key) && bindLine.keyData.modmask > 0
+                        visible: bindLine.shownKeys.length > 0 && bindLine.rowData.modmask > 0
                         color: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                         text: "+"
                     }
-                    KeyboardKey {
-                        id: keybindKey
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !keyBlacklist.includes(bindLine.keyData.key)
-                        readonly property bool keyDirectMatch: bindLine.highlighted && !bindLine.isModHighlight
-                        key: root.transformKey(bindLine.keyData.key)
-                        pixelSize: Config.options.cheatsheet.fontSize.key
-                        borderColor: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
-                        keyColor: keyDirectMatch
-                            ? Appearance.colors.colPrimary
-                            : (bindLine.highlighted ? Appearance.colors.colPrimaryContainer : Appearance.m3colors.m3surfaceContainerLow)
-                        textColor: keyDirectMatch
-                            ? Appearance.colors.colOnPrimary
-                            : (bindLine.highlighted ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer0)
+                    Repeater {
+                        model: bindLine.shownKeys
+                        delegate: Row {
+                            id: keyCap
+                            required property var modelData
+                            readonly property bool directMatch: bindLine.highlighted && !bindLine.isModHighlight
+                                && root.keyMatchesHighlight(modelData, root.highlightedKeyId)
+                            anchors.verticalCenter: parent?.verticalCenter
+                            spacing: 4
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: keyCap.modelData.alternative
+                                color: Appearance.colors.colSubtext
+                                text: "/"
+                            }
+                            KeyboardKey {
+                                anchors.verticalCenter: parent.verticalCenter
+                                key: root.transformKey(keyCap.modelData.label)
+                                pixelSize: Config.options.cheatsheet.fontSize.key
+                                borderColor: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                                keyColor: keyCap.directMatch
+                                    ? Appearance.colors.colPrimary
+                                    : (bindLine.highlighted ? Appearance.colors.colPrimaryContainer : Appearance.m3colors.m3surfaceContainerLow)
+                                textColor: keyCap.directMatch
+                                    ? Appearance.colors.colOnPrimary
+                                    : (bindLine.highlighted ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer0)
+                            }
+                        }
                     }
                 }
                 StyledText {
@@ -296,7 +296,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     font.pixelSize: Config.options.cheatsheet.fontSize.comment || Appearance.font.pixelSize.smaller
                     color: bindLine.highlighted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
-                    text: root.transformDescription(bindLine.keyData, bindLine.categoryName)
+                    text: bindLine.rowData.text
                 }
             }
         }
