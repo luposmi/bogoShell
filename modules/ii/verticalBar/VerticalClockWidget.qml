@@ -44,9 +44,8 @@ Item {
         }
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: 11
+            font.pixelSize: Appearance.font.pixelSize.smaller
             color: Appearance.colors.colOnLayer0
-            opacity: 0.8
             text: DateTime.shortDate
         }
     }

@@ -13,21 +13,13 @@ Item {
 
     property bool warning: percentage * 100 >= warningThreshold
 
-    ClippedFilledCircularProgress {
+    BarRing {
         id: resourceProgress
         anchors.centerIn: parent
-        value: percentage
-        enableAnimation: false
-        colPrimary: root.warning ? Appearance.colors.colError : Appearance.colors.colOnSecondaryContainer
-        accountForLightBleeding: !root.warning
-
-        MaterialSymbol {
-            font.weight: Font.Medium
-            fill: 1
-            text: root.iconName
-            iconSize: 13
-            color: Appearance.colors.colOnSecondaryContainer
-        }
+        value: root.percentage
+        icon: root.iconName
+        colArc: root.warning ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
+        colIcon: root.warning ? Appearance.colors.colError : Appearance.colors.colOnSurface
     }
 
     MouseArea {

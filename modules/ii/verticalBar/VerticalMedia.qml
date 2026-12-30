@@ -28,43 +28,28 @@ MouseArea {
         onTriggered: activePlayer?.positionChanged()
     }
 
-    acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
+    acceptedButtons: Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     onPressed: (event) => {
-        if (event.button === Qt.MiddleButton) {
+        if (event.button === Qt.LeftButton) {
             activePlayer?.togglePlaying();
         } else if (event.button === Qt.BackButton) {
             activePlayer?.previous();
-        } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
+        } else if (event.button === Qt.ForwardButton) {
             activePlayer?.next();
-        } else if (event.button === Qt.LeftButton) {
-            GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
+        } else if (event.button === Qt.RightButton) {
+            GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen;
         }
     }
 
-    ClippedFilledCircularProgress {
+    BarRing {
         id: mediaCircProg
         anchors.centerIn: parent
-        implicitSize: 20
-
-        lineWidth: Appearance.rounding.unsharpen
-        value: root.isPlaying ? (activePlayer?.length > 0 ? activePlayer.position / activePlayer.length : 1) : 0
-        colPrimary: root.isPlaying ? Appearance.colors.colPrimary : Appearance.colors.colOnSecondaryContainer
-        enableAnimation: false
-
-        Item {
-            anchors.centerIn: parent
-            width: mediaCircProg.implicitSize
-            height: mediaCircProg.implicitSize
-            
-            MaterialSymbol {
-                anchors.centerIn: parent
-                fill: 1
-                text: root.isPlaying ? "pause" : (activePlayer ? "play_arrow" : "music_off")
-                iconSize: Appearance.font.pixelSize.normal
-                color: root.isPlaying ? Appearance.colors.colPrimary : Appearance.m3colors.m3onSecondaryContainer
-            }
-        }
+        // Paused keeps its place, in grey
+        value: root.activePlayer?.length > 0 ? root.activePlayer.position / root.activePlayer.length : root.isPlaying ? 1 : 0
+        icon: root.isPlaying ? "pause" : root.activePlayer ? "play_arrow" : "music_off"
+        colArc: root.isPlaying ? Appearance.colors.colTertiary : Appearance.colors.colOutline
+        colIcon: root.isPlaying ? Appearance.colors.colOnSurface : root.activePlayer ? Appearance.colors.colOnSurfaceVariant : Appearance.colors.colOutline
     }
 
     Bar.StyledPopup {

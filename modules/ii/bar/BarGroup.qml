@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Item {
     id: root
     property real padding: 5
+    property alias spacing: columnLayout.spacing
     implicitWidth: Appearance.sizes.baseVerticalBarWidth
     implicitHeight: columnLayout.implicitHeight + padding * 2
     default property alias items: columnLayout.children

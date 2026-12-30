@@ -24,6 +24,8 @@ ButtonMouseArea {
 
     property real workspaceButtonWidth: 30
     property real activeWorkspaceSize: workspaceButtonWidth
+    readonly property real indicatorWidth: 32 // Like the bar's tiles
+    readonly property real indicatorRadius: Appearance.rounding.unsharpenmore
     property real workspaceIconSize: 24
     property real workspaceIconSizeShrinked: NumberUtils.roundToEven(workspaceButtonWidth * 0.55)
     property real workspaceIconOpacityShrinked: 1
@@ -88,13 +90,12 @@ ButtonMouseArea {
             StateOverlay {
                 id: hoverOverlay
                 anchors.fill: interactionIndicator.indicatorRectangle
-                radius: root.activeWorkspaceSize / 2
+                radius: root.indicatorRadius
                 hover: root.containsMouse
                 press: root.containsPress
                 drag: true // Subtle translucent indicator on active workspace
                 contentColor: Appearance.colors.colPrimary
-                border.width: 1
-                border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) // Like the sidebar's selected tab
             }
         }
 
@@ -223,10 +224,11 @@ ButtonMouseArea {
         opacity: root.specialBlur
         Behavior on opacity {} // Don't animate, as specialBlur is already animated
 
-        sourceComponent: Pill {
+        sourceComponent: Rectangle {
             anchors.centerIn: parent
             color: Appearance.colors.colPrimary
-            implicitWidth: root.activeWorkspaceSize
+            radius: root.indicatorRadius
+            implicitWidth: root.indicatorWidth
             implicitHeight: root.workspaceButtonWidth * Math.min(1.35, wsModel.shownCount)
 
             StyledText {
@@ -344,10 +346,10 @@ ButtonMouseArea {
 
             property real indicatorPosition: Math.min(idxPair.idx1, idxPair.idx2) * root.workspaceButtonWidth
             property real indicatorLength: Math.abs(idxPair.idx1 - idxPair.idx2) * root.workspaceButtonWidth + root.activeWorkspaceSize
-            property real indicatorThickness: root.activeWorkspaceSize
+            property real indicatorThickness: root.indicatorWidth
 
             contentLayer: StyledRectangle.ContentLayer.Group
-            radius: indicatorThickness / 2
+            radius: root.indicatorRadius
             color: Appearance.colors.colPrimary
 
             y: indicatorPosition

@@ -10,7 +10,7 @@ MouseArea {
     property bool borderless: Config.options.bar.borderless
     readonly property int volumePercent: Math.round(Audio.value * 100)
 
-    implicitHeight: column.implicitHeight
+    implicitHeight: ring.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     acceptedButtons: Qt.LeftButton
@@ -27,50 +27,23 @@ MouseArea {
         event.accepted = true;
     }
 
-    Column {
-        id: column
+    BarRing {
+        id: ring
         anchors.centerIn: parent
-        spacing: 2
-
-        ClippedFilledCircularProgress {
-            id: volumeProgress
-            anchors.horizontalCenter: parent.horizontalCenter
-            implicitSize: 20
-            lineWidth: Appearance.rounding.unsharpen
-            value: Audio.muted ? 0 : Math.min(1, Audio.value)
-            colPrimary: Audio.muted ? Appearance.colors.colError : Appearance.colors.colOnSecondaryContainer
-            enableAnimation: false
-            accountForLightBleeding: !Audio.muted
-
-            Item {
-                anchors.centerIn: parent
-                width: volumeProgress.implicitSize
-                height: volumeProgress.implicitSize
-
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    fill: 1
-                    text: {
-                        if (Audio.muted)
-                            return "volume_off";
-                        if (root.volumePercent <= 0)
-                            return "volume_mute";
-                        if (root.volumePercent < 50)
-                            return "volume_down";
-                        return "volume_up";
-                    }
-                    iconSize: 13
-                    color: Audio.muted ? Appearance.colors.colError : Appearance.colors.colOnSecondaryContainer
-                }
-            }
+        value: Audio.muted ? 0 : Audio.value
+        icon: {
+            if (Audio.muted)
+                return "volume_off";
+            if (root.volumePercent <= 0)
+                return "volume_mute";
+            if (root.volumePercent < 50)
+                return "volume_down";
+            return "volume_up";
         }
-
-        StyledText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            font.pixelSize: Appearance.font.pixelSize.smallest
-            color: Audio.muted ? Appearance.colors.colError : Appearance.colors.colOnLayer1
-            text: Audio.muted ? "M" : `${root.volumePercent}%`
-        }
+        colArc: Appearance.colors.colPrimary
+        colTrack: Audio.muted ? Appearance.colors.colError : Appearance.m3colors.m3surfaceContainerHighest
+        colIcon: Audio.muted ? Appearance.colors.colError
+            : root.volumePercent > 0 ? Appearance.colors.colOnSurface : Appearance.colors.colOutline
     }
 
     Bar.StyledPopup {

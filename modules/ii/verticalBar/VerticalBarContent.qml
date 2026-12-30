@@ -90,6 +90,7 @@ Item { // Bar content region
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 0
                 padding: 4
+                spacing: 8
 
                 VerticalClockWidget {
                     Layout.fillWidth: true
@@ -130,18 +131,20 @@ Item { // Bar content region
                 Layout.alignment: Qt.AlignTop | Qt.AlignHCenter
                 Layout.fillHeight: false
 
+                // Like the current workspace's box, with the corners of the sidebar's icon boxes
                 implicitHeight: indicatorsColumnLayout.implicitHeight + 4 * 2
-                implicitWidth: indicatorsColumnLayout.implicitWidth + 6 * 2
+                implicitWidth: indicatorsColumnLayout.implicitWidth + 2 * 2
 
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.unsharpenmore
                 colBackground: barTopSectionMouseArea.containsMouse ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
-                colBackgroundToggled: Appearance.colors.colSecondaryContainer
-                colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-                colRippleToggled: Appearance.colors.colSecondaryContainerActive
+                // Like the sidebar's selected tab
+                colBackgroundToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+                colBackgroundToggledHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76)
+                colRippleToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.68)
                 toggled: GlobalStates.sidebarRightOpen
-                property color colText: toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
+                property color colText: toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
 
                 Behavior on colText {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -165,10 +168,9 @@ Item { // Bar content region
                         Behavior on Layout.bottomMargin {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                         }
-                        MaterialSymbol {
-                            text: "volume_off"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: rightSidebarButton.colText
+                        BarStatusIcon {
+                            icon: "volume_off"
+                            colText: rightSidebarButton.colText
                         }
                     }
                     Revealer {
@@ -179,10 +181,9 @@ Item { // Bar content region
                         Behavior on Layout.topMargin {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                         }
-                        MaterialSymbol {
-                            text: "mic_off"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: rightSidebarButton.colText
+                        BarStatusIcon {
+                            icon: "mic_off"
+                            colText: rightSidebarButton.colText
                         }
                     }
                     Bar.HyprlandXkbIndicator {
@@ -202,18 +203,20 @@ Item { // Bar content region
                         }
                         Bar.NotificationUnreadCount {
                             id: notificationUnreadCount
+                            colText: rightSidebarButton.colText
                         }
                     }
-                    MaterialSymbol {
-                        text: Network.materialSymbol
-                        iconSize: Appearance.font.pixelSize.larger
-                        color: rightSidebarButton.colText
+                    BarStatusIcon {
+                        icon: Network.materialSymbol
+                        filled: true // Shows the signal strength
+                        dimmed: !Network.ethernet && !(Network.wifiEnabled && Network.wifiStatus === "connected")
+                        colText: rightSidebarButton.colText
                         MaterialSymbol { // A VPN is connected
                             visible: Network.vpnActive
                             anchors {
                                 right: parent.right
                                 bottom: parent.bottom
-                                rightMargin: -3
+                                rightMargin: 2
                                 bottomMargin: -2
                             }
                             text: "lock"
@@ -222,12 +225,13 @@ Item { // Bar content region
                             color: rightSidebarButton.colText
                         }
                     }
-                    MaterialSymbol {
+                    BarStatusIcon {
                         Layout.topMargin: indicatorsColumnLayout.realSpacing
                         visible: BluetoothStatus.available
-                        text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
-                        iconSize: Appearance.font.pixelSize.larger
-                        color: rightSidebarButton.colText
+                        icon: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
+                        highlighted: BluetoothStatus.connected
+                        dimmed: !BluetoothStatus.connected
+                        colText: rightSidebarButton.colText
                     }
                 }
             }
@@ -292,8 +296,9 @@ Item { // Bar content region
 
             Bar.BarGroup {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.bottomMargin: resourcesGroup.visible ? 0 : 4
-                padding: 8
+                Layout.bottomMargin: resourcesGroup.visible ? 0 : 8
+                padding: 0
+                spacing: 8
 
                 VerticalMedia {
                     Layout.fillWidth: true
@@ -310,8 +315,8 @@ Item { // Bar content region
                 id: resourcesGroup
                 visible: ResourceUsage.memoryUsedPercentage > 0.75 || ResourceUsage.swapUsedPercentage > 0.75 || ResourceUsage.cpuUsage > 0.75
                 Layout.alignment: Qt.AlignHCenter
-                Layout.bottomMargin: 4
-                padding: 8
+                Layout.bottomMargin: 8
+                padding: 0
 
                 Resources {
                     Layout.fillWidth: true

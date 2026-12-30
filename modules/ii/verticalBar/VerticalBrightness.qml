@@ -19,39 +19,23 @@ MouseArea {
     acceptedButtons: Qt.NoButton
 
     onWheel: event => {
+        scrolledTimer.restart();
         Brightness.adjustBrightnessFromWheel(event, root.brightnessMonitor?.screen ?? root.QsWindow?.window?.screen ?? null);
         event.accepted = true;
     }
 
-    ClippedFilledCircularProgress {
+    BarRing {
         id: brightnessProgress
         anchors.centerIn: parent
-        implicitSize: 20
-        lineWidth: Appearance.rounding.unsharpen
         value: root.brightnessValue
-        colPrimary: Appearance.colors.colOnSecondaryContainer
-        enableAnimation: false
-        accountForLightBleeding: true
-
-        Item {
-            anchors.centerIn: parent
-            width: brightnessProgress.implicitSize
-            height: brightnessProgress.implicitSize
-
-            MaterialSymbol {
-                anchors.centerIn: parent
-                fill: 1
-                text: {
-                    if (root.brightnessPercent < 35)
-                        return "brightness_low";
-                    if (root.brightnessPercent < 70)
-                        return "brightness_medium";
-                    return "brightness_high";
-                }
-                iconSize: 13
-                color: Appearance.colors.colOnSecondaryContainer
-            }
-        }
+        icon: root.brightnessPercent < 35 ? "brightness_low" : root.brightnessPercent < 70 ? "brightness_medium" : "brightness_high"
+        colIcon: root.brightnessPercent > 0 || number !== "" ? Appearance.colors.colOnSurface : Appearance.colors.colOutline
+        // The value while pointing at it, and shortly after scrolling (the pointer may have left already)
+        number: root.containsMouse || scrolledTimer.running ? String(root.brightnessPercent) : ""
+    }
+    Timer {
+        id: scrolledTimer
+        interval: 1500
     }
 
     Bar.StyledPopup {
