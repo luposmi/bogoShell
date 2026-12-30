@@ -12,8 +12,9 @@ import "../../../common/functions/stable_entries.js" as StableEntries
 
 /**
  * The right sidebar's network panel (i): the current connection's details, Wi-Fi networks and VPNs.
- * Keys: h/l tabs, j/k select, Enter connect/disconnect, / search, r rescan, w Wi-Fi on/off,
- * a auto-connect, x x forget, e VPN login, c check the connection, y copy the IP, Esc back.
+ * Typing filters the list, as in the Bluetooth and audio panels. Keys: ←/→ tabs, ↑/↓ select, Enter connect/disconnect,
+ * and with Shift: h/l tabs, j/k select, r rescan, w Wi-Fi on/off, a auto-connect, x x forget, e VPN login,
+ * c check the connection, y copy the IP. Esc clears the filter, then goes back.
  */
 WindowDialog {
     id: root
@@ -25,24 +26,23 @@ WindowDialog {
     property int tab: 0 // 0 Wi-Fi, 1 VPN
     property int wifiIndex: 0
     property int vpnIndex: 0
-    property bool searching: false
-    property string searchText: ""
+    property string searchQuery: "" // Lower case, without spaces
     property string forgetArmed: "" // ssid that x again forgets
     property string loginOpen: "" // uuid of the VPN whose login form is shown
     property string notice: ""
 
     // Active first, then saved networks, then the others; each by signal
     readonly property list<var> wifiList: {
-        const query = root.searchText.trim().toLowerCase();
         return [...Network.wifiNetworks]
-            .filter(n => !query || (n.ssid ?? "").toLowerCase().includes(query))
+            .filter(n => root.matches(n.ssid, root.searchQuery))
             .sort((a, b) => {
                 const rank = n => n.active ? 0 : Network.savedWifi(n.ssid) ? 1 : 2;
                 return rank(a) - rank(b) || b.strength - a.strength;
             });
     }
     // The same objects while a VPN is unchanged, for the list's ScriptModel: see stable_entries.js
-    readonly property var vpnList: StableEntries.reuse(root.vpnCache, Network.vpnConnections)
+    readonly property var allVpns: StableEntries.reuse(root.vpnCache, Network.vpnConnections)
+    readonly property var vpnList: root.allVpns.filter(v => root.matches(v.name, root.searchQuery))
     readonly property var vpnCache: ({})
     readonly property var selectedWifi: root.wifiList[Math.min(root.wifiIndex, root.wifiList.length - 1)] ?? null
     readonly property var selectedVpn: root.vpnList[Math.min(root.vpnIndex, root.vpnList.length - 1)] ?? null
@@ -52,8 +52,7 @@ WindowDialog {
         if (root.show) {
             root.wifiIndex = 0;
             root.vpnIndex = 0;
-            root.searching = false;
-            root.searchText = "";
+            root.searchQuery = "";
             root.forgetArmed = "";
             root.loginOpen = "";
             root.notice = "";
@@ -81,6 +80,28 @@ WindowDialog {
         id: noticeTimer
         interval: 3000
         onTriggered: root.notice = ""
+    }
+
+    function normalized(text) {
+        return (text ?? "").replace(/\s+/g, "").toLowerCase();
+    }
+    function matches(name, query) {
+        return !query || root.normalized(name).includes(query);
+    }
+    // A letter that would leave nothing in the list is ignored
+    function search(query) {
+        const names = root.tab === 0 ? Network.wifiNetworks.map(n => n.ssid) : root.allVpns.map(v => v.name);
+        if (query && !names.some(name => root.matches(name, query)))
+            return;
+        root.searchQuery = query;
+        root.wifiIndex = 0;
+        root.vpnIndex = 0;
+    }
+    function showTab(tab) {
+        if (root.tab === tab)
+            return;
+        root.search("");
+        root.tab = tab;
     }
 
     function move(delta) {
@@ -134,38 +155,65 @@ WindowDialog {
 
     Keys.onPressed: event => root.handleKey(event)
     function handleKey(event) {
-        event.accepted = true;
-        const plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
         const key = event.key;
+        const ctrl = Boolean(event.modifiers & Qt.ControlModifier);
+        const shift = Boolean(event.modifiers & Qt.ShiftModifier);
+        event.accepted = true;
+        if ([Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_Meta, Qt.Key_CapsLock].includes(key)
+                || event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) {
+            event.accepted = false;
+            return;
+        }
         if (key === Qt.Key_Escape) {
             if (root.forgetArmed)
                 root.forgetArmed = "";
             else if (root.loginOpen)
                 root.loginOpen = "";
-            else if (root.searching || root.searchText) {
-                root.searching = false;
-                root.searchText = "";
-            } else
+            else if (root.searchQuery)
+                root.search("");
+            else
                 root.dismiss();
             return;
         }
-        if (!plain) {
-            event.accepted = false;
-            return;
-        }
-        if (key !== Qt.Key_X)
+        if (!(shift && key === Qt.Key_X))
             root.forgetArmed = "";
         switch (key) {
-        case Qt.Key_H: case Qt.Key_Left: root.tab = 0; break;
-        case Qt.Key_L: case Qt.Key_Right: root.tab = 1; break;
-        case Qt.Key_J: case Qt.Key_Down: case Qt.Key_Tab: root.move(1); break;
-        case Qt.Key_K: case Qt.Key_Up: case Qt.Key_Backtab: root.move(-1); break;
-        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.activate(); break;
-        case Qt.Key_Slash:
-            root.tab = 0;
-            root.searching = true;
-            Qt.callLater(() => searchField.forceActiveFocus());
-            break;
+        case Qt.Key_Left: root.showTab(0); return;
+        case Qt.Key_Right: root.showTab(1); return;
+        case Qt.Key_Down: case Qt.Key_Tab: root.move(1); return;
+        case Qt.Key_Up: case Qt.Key_Backtab: root.move(-1); return;
+        case Qt.Key_Return: case Qt.Key_Enter: root.activate(); return;
+        case Qt.Key_Space: // Not part of a filter
+            if (!root.searchQuery)
+                root.activate();
+            return;
+        case Qt.Key_Backspace: root.search(ctrl ? "" : root.searchQuery.slice(0, -1)); return;
+        }
+        if (ctrl) {
+            if (key === Qt.Key_U)
+                root.search("");
+            else if (key === Qt.Key_N || key === Qt.Key_P)
+                root.move(key === Qt.Key_N ? 1 : -1);
+            else
+                event.accepted = false;
+        } else if (shift && key >= Qt.Key_A && key <= Qt.Key_Z) {
+            event.accepted = root.quickAction(key);
+        } else {
+            const typed = root.normalized(event.text).replace(/[\x00-\x1f\x7f]/g, "");
+            if (typed)
+                root.search(root.searchQuery + typed);
+            else
+                event.accepted = false;
+        }
+    }
+
+    // Shift + letter
+    function quickAction(key) {
+        switch (key) {
+        case Qt.Key_H: root.showTab(0); break;
+        case Qt.Key_L: root.showTab(1); break;
+        case Qt.Key_J: root.move(1); break;
+        case Qt.Key_K: root.move(-1); break;
         case Qt.Key_R:
             Network.rescanWifi();
             Network.refreshConnections();
@@ -184,9 +232,9 @@ WindowDialog {
                 root.say(Translation.tr("Copied %1").arg(Network.mainAddress));
             }
             break;
-        default:
-            event.accepted = false;
+        default: return false;
         }
+        return true;
     }
 
     // Header
@@ -241,7 +289,7 @@ WindowDialog {
             RippleButton {
                 implicitWidth: 30
                 implicitHeight: 30
-                buttonRadius: Appearance.rounding.small
+                buttonRadius: Appearance.rounding.verysmall
                 contentItem: MaterialSymbol {
                     anchors.centerIn: parent
                     text: "open_in_new"
@@ -302,7 +350,7 @@ WindowDialog {
         StatusLine {
             visible: !!Network.mainAddress
             icon: "lan"
-            text: [`IP ${Network.mainAddress}`, ...(status.d.addresses6 ?? []).slice(0, 1).map(a => a.split("/")[0])].join(" · ")
+            text: [`IP ${Network.mainAddress}`, ...(status.d.addresses6 ?? []).slice(0, 1).map(a => a.split("/")[0])].join("\n")
         }
         StatusLine {
             visible: !!status.d.gateway || (status.d.dns ?? []).length > 0
@@ -346,8 +394,7 @@ WindowDialog {
         Layout.rightMargin: 6
         currentIndex: root.tab
         onCurrentIndexChanged: {
-            if (root.tab !== tabBar.currentIndex)
-                root.tab = tabBar.currentIndex;
+            root.showTab(tabBar.currentIndex);
             root.forceActiveFocus();
         }
         SecondaryTabButton {
@@ -360,6 +407,19 @@ WindowDialog {
         }
     }
 
+    StyledText {
+        Layout.fillWidth: true
+        Layout.leftMargin: 12
+        Layout.rightMargin: 12
+        Layout.topMargin: 6
+        visible: root.searchQuery.length > 0
+        text: Translation.tr("Filter:") + " " + root.searchQuery
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        font.pixelSize: Appearance.font.pixelSize.smaller
+        color: Appearance.colors.colPrimary
+    }
+
     StackLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -367,42 +427,14 @@ WindowDialog {
 
         ColumnLayout { // Wi-Fi
             spacing: 0
-            MaterialTextField {
-                id: searchField
-                Layout.fillWidth: true
-                Layout.margins: 8
-                Layout.bottomMargin: 0
-                visible: root.searching || root.searchText.length > 0
-                placeholderText: Translation.tr("Search networks")
-                text: root.searchText
-                onTextChanged: {
-                    root.searchText = text;
-                    root.wifiIndex = 0;
-                }
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Escape) {
-                        root.searching = false;
-                        root.searchText = "";
-                        root.forceActiveFocus();
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-                            || event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-                        root.searching = false; // Keep the filter, give the keys back to the list
-                        root.forceActiveFocus();
-                        if (event.key === Qt.Key_Down || event.key === Qt.Key_Up)
-                            root.move(event.key === Qt.Key_Down ? 1 : -1);
-                        event.accepted = true;
-                    }
-                }
-            }
             StyledText {
                 Layout.fillWidth: true
                 Layout.margins: 16
                 visible: !Network.wifiEnabled || root.wifiList.length === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: !Network.wifiEnabled ? Translation.tr("Wi-Fi is off. w turns it on.")
-                    : root.searchText ? Translation.tr("No network matches") : Translation.tr("No networks found")
+                text: !Network.wifiEnabled ? Translation.tr("Wi-Fi is off. Shift+W turns it on.")
+                    : root.searchQuery ? Translation.tr("No network matches") : Translation.tr("No networks found")
                 color: Appearance.colors.colSubtext
             }
             ListView {
@@ -429,6 +461,7 @@ WindowDialog {
                     width: ListView.view.width
                     selected: root.tab === 0 && index === root.wifiIndex
                     forgetArmed: root.forgetArmed === modelData.ssid
+                    searchQuery: root.searchQuery
                     onClicked: root.wifiIndex = index
                 }
             }
@@ -439,7 +472,7 @@ WindowDialog {
             StyledText {
                 Layout.fillWidth: true
                 Layout.margins: 16
-                visible: root.vpnList.length === 0
+                visible: root.allVpns.length === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: Translation.tr("No VPN profiles. Import one with\nnmcli connection import type openvpn file <profile.ovpn>")
@@ -465,6 +498,7 @@ WindowDialog {
                     width: ListView.view.width
                     selected: root.tab === 1 && index === root.vpnIndex
                     loginOpen: root.loginOpen === modelData.uuid
+                    searchQuery: root.searchQuery
                     onSelect: root.vpnIndex = index
                     onLoginDone: {
                         root.loginOpen = "";
@@ -503,9 +537,9 @@ WindowDialog {
                 leftMargin: 12
                 rightMargin: 12
             }
-            text: root.notice || (root.forgetArmed ? Translation.tr("x again: forget %1 · Esc: keep it").arg(root.forgetArmed)
-                : root.tab === 0 ? Translation.tr("h/l tab · j/k select · Enter connect · / search · r rescan · w Wi-Fi on/off · a auto-connect · x forget · c check · y copy IP")
-                : Translation.tr("h/l tab · j/k select · Enter connect/disconnect · e login · a auto-connect · c check · y copy IP"))
+            text: root.notice || (root.forgetArmed ? Translation.tr("Shift+X again: forget %1 · Esc: keep it").arg(root.forgetArmed)
+                : root.tab === 0 ? Translation.tr("Type to filter · Enter connect · ←/→ tab\nShift + r rescan · w on/off · a auto-connect · x forget · c check · y copy IP")
+                : Translation.tr("Type to filter · Enter connect/disconnect · ←/→ tab\nShift + e login · a auto-connect · c check · y copy IP"))
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: root.forgetArmed ? Appearance.colors.colError : Appearance.colors.colSubtext
             wrapMode: Text.Wrap
@@ -522,6 +556,8 @@ WindowDialog {
         Layout.fillWidth: true
         spacing: 8
         MaterialSymbol {
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: 1
             text: line.icon
             iconSize: Appearance.font.pixelSize.normal
             color: Appearance.colors.colSubtext
@@ -530,15 +566,16 @@ WindowDialog {
             Layout.fillWidth: true
             text: line.text
             textFormat: Text.PlainText
-            elide: Text.ElideRight
+            wrapMode: Text.Wrap // An IPv6 address breaks anywhere, the rest between words
             font.pixelSize: Appearance.font.pixelSize.small
             color: Appearance.colors.colOnLayer1
         }
         Rectangle {
             visible: line.badge !== ""
+            Layout.alignment: Qt.AlignTop
             implicitWidth: badgeText.implicitWidth + 12
             implicitHeight: badgeText.implicitHeight + 4
-            radius: height / 2
+            radius: Appearance.rounding.unsharpenmore
             color: line.badgeWarning ? Appearance.colors.colErrorContainer : Appearance.colors.colSecondaryContainer
             StyledText {
                 id: badgeText

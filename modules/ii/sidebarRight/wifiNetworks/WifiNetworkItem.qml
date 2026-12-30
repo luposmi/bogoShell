@@ -11,30 +11,26 @@ DialogListItem {
     id: root
     required property WifiAccessPoint wifiNetwork
     property bool selected: false // Keyboard selection in the network panel
-    property bool forgetArmed: false // x was pressed once
+    property bool forgetArmed: false // Shift+X was pressed once
+    property string searchQuery: ""
+    readonly property bool connected: root.wifiNetwork?.active ?? false
     readonly property var saved: Network.savedWifi(root.wifiNetwork?.ssid ?? "")
     enabled: !(Network.wifiConnectTarget === root.wifiNetwork && !wifiNetwork?.active)
 
     active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
-    buttonRadius: Appearance.rounding.small
+    buttonRadius: Appearance.rounding.verysmall
     horizontalPadding: 10
-    verticalPadding: 8
-    colBackground: root.forgetArmed ? ColorUtils.transparentize(Appearance.colors.colError, 0.8)
-        : root.wifiNetwork?.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-        : root.selected ? Appearance.colors.colLayer1Hover : "transparent"
-    colBackgroundHover: root.wifiNetwork?.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.colors.colLayer1Hover
+    verticalPadding: 6
+    colBackground: "transparent"
+    colBackgroundHover: Appearance.colors.colLayer1Hover
     colRipple: Appearance.colors.colLayer1Active
     onClicked: {
         Network.connectToWifiNetwork(wifiNetwork);
     }
 
-    Rectangle { // Keyboard selection
-        anchors.fill: parent
-        visible: root.selected
-        radius: root.buttonRadius
-        color: "transparent"
-        border.width: 2
-        border.color: Appearance.colors.colPrimary
+    SelectionHighlight {
+        visible: root.selected || root.forgetArmed
+        accent: root.forgetArmed ? Appearance.colors.colError : Appearance.colors.colPrimary
     }
 
     contentItem: ColumnLayout {
@@ -54,26 +50,27 @@ DialogListItem {
                 iconSize: Appearance.font.pixelSize.larger
                 property int strength: root.wifiNetwork?.strength ?? 0
                 text: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
-                color: Appearance.colors.colOnSurfaceVariant
+                color: root.connected ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
             }
             StyledText {
                 Layout.fillWidth: true
                 color: Appearance.colors.colOnSurfaceVariant
                 elide: Text.ElideRight
-                text: root.wifiNetwork?.ssid ?? Translation.tr("Unknown")
-                textFormat: Text.PlainText
+                text: StringUtils.highlightMatch(root.wifiNetwork?.ssid ?? Translation.tr("Unknown"), root.searchQuery, Appearance.colors.colPrimaryContainer)
+                textFormat: Text.StyledText
             }
-            StyledText { // Saved, and whether it connects on its own; the band
-                color: Appearance.colors.colSubtext
+            StyledText { // Connected or saved, and whether it connects on its own; the band
+                color: root.connected ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                text: [root.saved ? (root.saved.autoconnect ? Translation.tr("saved · auto") : Translation.tr("saved")) : "",
+                text: [root.connected ? Translation.tr("connected") : "",
+                    root.connected ? (root.saved?.autoconnect ? Translation.tr("auto") : "") : root.saved ? (root.saved.autoconnect ? Translation.tr("saved · auto") : Translation.tr("saved")) : "",
                     (root.wifiNetwork?.frequency ?? 0) >= 4900 ? "5G" : ""].filter(t => t).join(" · ")
             }
             MaterialSymbol {
                 visible: (root.wifiNetwork?.isSecure || root.wifiNetwork?.active) ?? false
                 text: root.wifiNetwork?.active ? "check" : Network.wifiConnectTarget === root.wifiNetwork ? "settings_ethernet" : "lock"
                 iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colOnSurfaceVariant
+                color: root.connected ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
             }
         }
 

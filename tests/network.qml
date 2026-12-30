@@ -7,7 +7,7 @@ import qs.modules.common
 import qs.modules.ii.sidebarRight.wifiNetworks
 
 // Driven by test_network_ui.py: the network panel's status and keys. Only keys that change nothing
-// are pressed (tabs, selection, search, a first x, Esc): Enter, w, a, r and x x would act on the real network.
+// are pressed (tabs, selection, search, a first x, Esc): Enter and Shift+W, A, R and X X would act on the real network.
 ShellRoot {
     id: root
     property int phase: 0
@@ -44,10 +44,14 @@ ShellRoot {
             throw new Error(message);
         }
     }
-    function key(code, modifiers = Qt.NoModifier) {
-        const event = { key: code, modifiers: modifiers, text: "", accepted: false, isAutoRepeat: false };
+    function key(code, modifiers = Qt.NoModifier, text = "") {
+        const event = { key: code, modifiers: modifiers, text: text, accepted: false, isAutoRepeat: false };
         dialog.handleKey(event);
         return event.accepted;
+    }
+    function type(text) {
+        for (const letter of text)
+            root.key(letter.toUpperCase().charCodeAt(0), Qt.NoModifier, letter);
     }
     function shot(name) {
         dialog.grabToImage(r => r.saveToFile(Quickshell.env("TEST_OUT_DIR") + `/network-${name}.png`));
@@ -75,10 +79,10 @@ ShellRoot {
                 if (Network.active)
                     root.check(dialog.wifiList[0].active, "the connected network comes first");
                 root.check(dialog.tab === 0, "the Wi-Fi tab is shown first");
-                root.key(Qt.Key_K);
-                root.check(dialog.wifiIndex === 0, "k stops at the top");
+                root.key(Qt.Key_K, Qt.ShiftModifier);
+                root.check(dialog.wifiIndex === 0, "Shift+K stops at the top");
                 if (dialog.wifiList.length > 1)
-                    root.check(root.key(Qt.Key_J) && dialog.wifiIndex === 1, "j selects the next network");
+                    root.check(root.key(Qt.Key_J, Qt.ShiftModifier) && dialog.wifiIndex === 1, "Shift+J selects the next network");
                 root.key(Qt.Key_Up);
                 root.check(dialog.wifiIndex === 0, "Up goes back");
                 root.check(Network.rxRate >= 0 && Network.txRate >= 0, "rates are counted");
@@ -91,38 +95,43 @@ ShellRoot {
                 const saved = dialog.wifiList.findIndex(n => Network.savedWifi(n.ssid));
                 if (saved >= 0) {
                     dialog.wifiIndex = saved;
-                    root.key(Qt.Key_X);
-                    root.check(dialog.forgetArmed === dialog.wifiList[saved].ssid, "x arms forgetting the saved network");
+                    root.key(Qt.Key_Shift, Qt.ShiftModifier);
+                    root.key(Qt.Key_X, Qt.ShiftModifier);
+                    root.check(dialog.forgetArmed === dialog.wifiList[saved].ssid, "Shift+X arms forgetting the saved network");
                     root.key(Qt.Key_Escape);
                     root.check(dialog.forgetArmed === "" && !root.dismissed, "Esc disarms without closing");
                     root.check(Network.savedWifi(dialog.wifiList[saved].ssid) !== null, "the network is still saved");
-                    root.key(Qt.Key_X);
-                    root.key(Qt.Key_J);
+                    root.key(Qt.Key_X, Qt.ShiftModifier);
+                    root.key(Qt.Key_Shift, Qt.ShiftModifier);
+                    root.check(dialog.forgetArmed !== "", "pressing Shift for the second Shift+X keeps it armed");
+                    root.key(Qt.Key_Down);
                     root.check(dialog.forgetArmed === "", "moving disarms too");
                 }
-                // Search filters the list; Esc clears it
-                root.key(Qt.Key_Slash);
-                root.check(dialog.searching, "/ starts a search");
-                const first = dialog.wifiList[0].ssid;
-                dialog.searchText = first.slice(0, 3);
-                root.check(dialog.wifiList.every(n => n.ssid.toLowerCase().includes(first.slice(0, 3).toLowerCase())), "the search filters");
-                dialog.searchText = "zzzz-no-such-network-zzzz";
-                root.check(dialog.wifiList.length === 0, "nothing matches nonsense");
+                // Typing filters the list; Esc clears the filter
+                const all = dialog.wifiList.length;
+                const first = dialog.normalized(dialog.wifiList[0].ssid).slice(0, 3);
+                root.type(first);
+                root.check(dialog.searchQuery === first && dialog.wifiList.length > 0, "typing filters");
+                root.check(dialog.wifiList.every(n => dialog.normalized(n.ssid).includes(first)), "only matches are left");
+                root.type("\u00a7\u00a7");
+                root.check(dialog.searchQuery === first, "a letter that matches nothing is ignored");
+                root.key(Qt.Key_Backspace);
+                root.check(dialog.searchQuery === first.slice(0, -1), "Backspace deletes a letter");
                 root.key(Qt.Key_Escape);
-                root.check(dialog.searchText === "" && !dialog.searching && dialog.wifiList.length > 0, "Esc clears the search");
+                root.check(dialog.searchQuery === "" && !root.dismissed && dialog.wifiList.length === all, "Esc clears the filter");
                 root.phase = 5;
             } else if (root.phase === 5) {
-                root.check(root.key(Qt.Key_L) && dialog.tab === 1, "l shows the VPN tab");
+                root.check(root.key(Qt.Key_L, Qt.ShiftModifier) && dialog.tab === 1, "Shift+L shows the VPN tab");
                 root.check(dialog.vpnList.every(v => v.type === "vpn" || v.type === "wireguard"), "only VPNs are listed");
-                root.key(Qt.Key_J);
-                root.check(dialog.vpnIndex === Math.min(1, Math.max(0, dialog.vpnList.length - 1)), "j moves in the VPN list");
+                root.key(Qt.Key_Down);
+                root.check(dialog.vpnIndex === Math.min(1, Math.max(0, dialog.vpnList.length - 1)), "Down moves in the VPN list");
                 root.phase = 6;
             } else if (root.phase === 6) {
                 root.shot("vpn");
                 root.phase = 7;
             } else if (root.phase === 7) {
-                root.check(root.key(Qt.Key_H) && dialog.tab === 0, "h goes back to Wi-Fi");
-                root.check(!root.key(Qt.Key_Q), "other keys are left alone");
+                root.check(root.key(Qt.Key_Left) && dialog.tab === 0, "Left goes back to Wi-Fi");
+                root.check(!root.key(Qt.Key_Q, Qt.ShiftModifier), "other Shift letters are left alone");
                 root.check(!root.key(Qt.Key_J, Qt.ControlModifier), "keys with Ctrl are left alone");
                 root.key(Qt.Key_Escape);
                 root.check(root.dismissed, "Esc closes the panel");

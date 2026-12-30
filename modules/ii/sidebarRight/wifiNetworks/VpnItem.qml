@@ -15,6 +15,7 @@ DialogListItem {
     required property var vpn // Network.vpnConnections entry
     property bool selected: false
     property bool loginOpen: false
+    property string searchQuery: ""
     signal select()
     signal loginDone()
 
@@ -22,12 +23,11 @@ DialogListItem {
     readonly property var error: Network.vpnErrors[root.vpn.uuid] ?? null
 
     active: root.loginOpen
-    buttonRadius: Appearance.rounding.small
+    buttonRadius: Appearance.rounding.verysmall
     horizontalPadding: 10
-    verticalPadding: 8
-    colBackground: root.vpn.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-        : root.selected ? Appearance.colors.colLayer1Hover : "transparent"
-    colBackgroundHover: root.vpn.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.colors.colLayer1Hover
+    verticalPadding: 6
+    colBackground: "transparent"
+    colBackgroundHover: Appearance.colors.colLayer1Hover
     colRipple: Appearance.colors.colLayer1Active
     onClicked: {
         root.select();
@@ -53,13 +53,8 @@ DialogListItem {
         root.loginDone();
     }
 
-    Rectangle { // Keyboard selection
-        anchors.fill: parent
+    SelectionHighlight {
         visible: root.selected
-        radius: root.buttonRadius
-        color: "transparent"
-        border.width: 2
-        border.color: Appearance.colors.colPrimary
     }
 
     contentItem: ColumnLayout {
@@ -82,13 +77,13 @@ DialogListItem {
             }
             StyledText {
                 Layout.fillWidth: true
-                text: root.vpn.name
-                textFormat: Text.PlainText
+                text: StringUtils.highlightMatch(root.vpn.name, root.searchQuery, Appearance.colors.colPrimaryContainer)
+                textFormat: Text.StyledText
                 elide: Text.ElideRight
                 color: Appearance.colors.colOnSurfaceVariant
             }
             StyledText {
-                color: Appearance.colors.colSubtext
+                color: root.vpn.active ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 text: root.busy === "connecting" ? Translation.tr("connecting…")
                     : root.busy === "disconnecting" ? Translation.tr("disconnecting…")
