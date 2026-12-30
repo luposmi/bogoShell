@@ -5,6 +5,8 @@
     python3 tests/nested.py ipc launcher open           # like: qs -c ii ipc call launcher open
     python3 tests/nested.py shot out.png [x,y WxH]      # screenshot, optionally of a region
     python3 tests/nested.py pointer 900 610             # move its pointer
+    python3 tests/nested.py click 900 610 [right]       # a real click there
+    python3 tests/nested.py key ctrl+c shift+x Escape   # real key presses, to whatever has its keyboard
     python3 tests/nested.py run alacritty               # start a program in it, in the background
     python3 tests/nested.py exec hyprctl -j clients     # run a command in it and wait for it
     python3 tests/nested.py exec python3 tests/test_popup_menu_ui.py   # a UI test, without showing on the desktop
@@ -269,12 +271,8 @@ def main():
         state = running()
         with open(arguments[0], "wb") as target:
             sys.exit(inside(state, ["grim", *(region or ["-o", MONITOR]), "-"], stdout=target).returncode)
-    elif action == "pointer" and len(arguments) == 2:
-        x, y = map(int, arguments)
-        state = running()
-        for step in (1, 0): # The first jump only enters what is there; hovering needs a move inside it
-            inside(state, ["hyprctl", "repl", f"hl.dispatch(hl.dsp.cursor.move({{ x = {x + step}, y = {y} }}))"], stdout=subprocess.DEVNULL)
-            time.sleep(0.05)
+    elif action in ("pointer", "click", "key") and arguments:
+        sys.exit(inside(running(), ["python3", str(ROOT / "tests/virtual_input.py"), action, *arguments]).returncode)
     elif action == "run" and arguments:
         background(running(), arguments)
     elif action == "exec" and arguments:
