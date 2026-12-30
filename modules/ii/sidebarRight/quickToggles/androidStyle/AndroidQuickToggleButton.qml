@@ -217,7 +217,7 @@ GroupButton {
                         right: parent.right
                     }
                     font.pixelSize: Appearance.font.pixelSize.small - 1
-                    font.weight: 600
+                    font.weight: Font.Bold
                     color: root.colText
                     elide: Text.ElideRight
                     text: root.showShortcutHints ? root.formattedNameWithShortcut(root.name, root.shortcutKey) : root.name
@@ -230,10 +230,7 @@ GroupButton {
                         left: parent.left
                         right: parent.right
                     }
-                    font {
-                        pixelSize: Appearance.font.pixelSize.smallie
-                        weight: 100
-                    }
+                    font.pixelSize: Appearance.font.pixelSize.smallie
                     color: root.colText
                     elide: Text.ElideRight
                     text: root.statusText
@@ -251,7 +248,7 @@ GroupButton {
             bottomMargin: 3
         }
         font.pixelSize: 10
-        font.weight: Font.DemiBold
+        font.weight: Font.Bold
         color: root.colText
         opacity: 0.72
         text: "<u>" + StringUtils.escapeHtml(root.shortcutKey.toUpperCase()) + "</u>"

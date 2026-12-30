@@ -32,9 +32,8 @@ Rectangle {
         : pendingState === "undoing" ? Translation.tr("Undoing…") : ""
 
     implicitHeight: content.implicitHeight + 8
-    radius: Appearance.rounding.small
-    color: selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-        : rowMouse.containsMouse || actionsHover.hovered ? Appearance.colors.colLayer1Hover : "transparent"
+    radius: Appearance.rounding.verysmall
+    color: !root.selected && (rowMouse.containsMouse || actionsHover.hovered) ? Appearance.colors.colLayer1Hover : "transparent"
     ToolTip.visible: rowMouse.containsMouse && !actionsHover.hovered
     ToolTip.delay: 600
     ToolTip.text: [root.task.description, root.task.project, (root.task.tags || []).map(tag => "#" + tag).join(" "),
@@ -44,24 +43,7 @@ Rectangle {
         !root.finishedMode && root.task.isOverdue ? Translation.tr("Overdue") : "", root.pendingLabel].filter(value => value).join("\n")
 
     function highlightedText(value) {
-        const text = String(value || "");
-        const indices = [];
-        let normalized = "";
-        for (let i = 0; i < text.length; ++i) {
-            if (!/\s/.test(text[i])) {
-                normalized += text[i].toLowerCase();
-                indices.push(i);
-            }
-        }
-        const pos = root.searchQuery ? normalized.indexOf(root.searchQuery) : -1;
-        if (pos === -1)
-            return StringUtils.escapeHtml(text);
-        const start = indices[pos];
-        const end = indices[pos + root.searchQuery.length - 1] + 1;
-        return StringUtils.escapeHtml(text.slice(0, start))
-            + '<font color="' + Appearance.colors.colPrimaryContainer + '"><b><u>'
-            + StringUtils.escapeHtml(text.slice(start, end)) + '</u></b></font>'
-            + StringUtils.escapeHtml(text.slice(end));
+        return StringUtils.highlightMatch(String(value || ""), root.searchQuery, Appearance.colors.colPrimaryContainer);
     }
 
     MouseArea {
@@ -72,12 +54,8 @@ Rectangle {
         onClicked: root.selectedByPointer()
     }
 
-    Rectangle {
+    SelectionHighlight {
         visible: root.selected
-        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 3; bottomMargin: 3 }
-        width: 3
-        radius: 2
-        color: Appearance.colors.colPrimaryContainer
     }
 
     RowLayout {
@@ -100,7 +78,6 @@ Rectangle {
                 Layout.minimumWidth: 0
                 text: root.highlightedText(root.task.description)
                 textFormat: Text.StyledText
-                font.weight: root.selected ? Font.Bold : Font.Normal
                 color: Appearance.colors.colOnLayer0
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
@@ -147,7 +124,7 @@ Rectangle {
                 visible: !root.finishedMode
                 implicitWidth: 22
                 implicitHeight: 22
-                radius: Appearance.rounding.small
+                radius: Appearance.rounding.verysmall
                 color: startMouse.pressed ? Appearance.colors.colLayer1Active
                     : startMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                 ToolTip.visible: startMouse.containsMouse
@@ -174,7 +151,7 @@ Rectangle {
             Rectangle {
                 implicitWidth: 22
                 implicitHeight: 22
-                radius: Appearance.rounding.small
+                radius: Appearance.rounding.verysmall
                 color: doneMouse.pressed ? Appearance.colors.colLayer1Active
                     : doneMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                 ToolTip.visible: doneMouse.containsMouse

@@ -153,17 +153,14 @@ WindowDialog {
         contentWidth: width
         contentHeight: settingsColumn.implicitHeight + 24
 
-        Rectangle { // The row the keyboard works on
+        Item { // The row the keyboard works on
             readonly property var row: root.selectedItem
             visible: !!row
             x: 6
             width: parent.width - 12
             y: row ? row.y + row.parent.y + settingsColumn.y - 2 : 0
             height: row ? row.height + 4 : 0
-            radius: Appearance.rounding.small
-            color: Appearance.colors.colLayer2Hover
-            border.width: 1
-            border.color: Appearance.colors.colOutlineVariant
+            SelectionHighlight {}
             Behavior on y {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }

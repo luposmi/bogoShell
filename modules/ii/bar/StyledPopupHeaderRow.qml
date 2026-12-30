@@ -12,7 +12,7 @@ Row {
     MaterialSymbol {
         anchors.verticalCenter: parent.verticalCenter
         fill: 0
-        font.weight: Font.DemiBold
+        font.weight: Font.Bold
         text: root.icon
         iconSize: Appearance.font.pixelSize.large
         color: Appearance.colors.colOnSurfaceVariant
@@ -22,7 +22,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
         font {
-            weight: Font.DemiBold
+            weight: Font.Bold
             pixelSize: Appearance.font.pixelSize.normal
         }
         color: Appearance.colors.colOnSurfaceVariant

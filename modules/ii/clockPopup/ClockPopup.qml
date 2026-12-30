@@ -173,6 +173,10 @@ Scope {
                 clip: true
                 focus: true
 
+                MenuShade {
+                    radius: controller.radius
+                }
+
                 property string searchQuery: ""
                 property string selectedUuid: ""
                 property int selectedPosition: 0
@@ -1098,7 +1102,7 @@ Scope {
                             Rectangle {
                                 implicitWidth: 30
                                 implicitHeight: 30
-                                radius: Appearance.rounding.small
+                                radius: Appearance.rounding.verysmall
                                 opacity: !Taskwarrior.loading ? 1 : 0.4
                                 color: refreshMouse.pressed ? Appearance.colors.colLayer1Active
                                     : refreshMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
@@ -1130,7 +1134,7 @@ Scope {
                         Layout.fillWidth: true
                         visible: controller.addMode
                         implicitHeight: (controller.addAdvanced ? advancedAddColumn.implicitHeight : addTaskRow.implicitHeight) + 12
-                        radius: Appearance.rounding.small
+                        radius: Appearance.rounding.verysmall
                         color: Appearance.colors.colLayer1
                         border.width: 1
                         border.color: Appearance.colors.colPrimary
@@ -1356,7 +1360,6 @@ Scope {
                                                 Layout.minimumWidth: 0
                                                 text: "h/m/l/n"
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                                font.weight: Font.Medium
                                                 color: Appearance.colors.colPrimary
                                                 elide: Text.ElideRight
                                             }
@@ -1418,7 +1421,6 @@ Scope {
                                                 textFormat: Text.PlainText
                                                 elide: Text.ElideLeft
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                                font.weight: Font.Medium
                                                 color: Appearance.colors.colOnLayer0
                                             }
 
@@ -1431,7 +1433,6 @@ Scope {
                                                 textFormat: Text.PlainText
                                                 elide: Text.ElideRight
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                                font.weight: Font.Medium
                                                 color: Appearance.colors.colPrimary
                                             }
 
@@ -1461,7 +1462,7 @@ Scope {
                         Layout.fillWidth: true
                         visible: controller.postponeMode
                         implicitHeight: postponeColumn.implicitHeight + 12
-                        radius: Appearance.rounding.small
+                        radius: Appearance.rounding.verysmall
                         color: Appearance.colors.colLayer1
                         border.width: 1
                         border.color: Appearance.colors.colPrimary
@@ -1512,7 +1513,7 @@ Scope {
                                     textFormat: Text.PlainText
                                     elide: Text.ElideLeft
                                     font.pixelSize: Appearance.font.pixelSize.small
-                                    font.weight: controller.postponeInput ? Font.Medium : Font.Normal
+                                    font.weight: controller.postponeInput ? Font.Bold : Font.Normal
                                     color: controller.postponeInput ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
                                 }
                             }
@@ -1622,7 +1623,7 @@ Scope {
                                     MaterialSymbol { text: rowLoader.modelData.icon; iconSize: 20; color: Appearance.colors.colPrimary }
                                     StyledText {
                                         text: rowLoader.modelData.title + " · " + rowLoader.modelData.count
-                                        font.weight: Font.Medium
+                                        font.weight: Font.Bold
                                         color: Appearance.colors.colPrimary
                                     }
                                     Item { Layout.fillWidth: true }

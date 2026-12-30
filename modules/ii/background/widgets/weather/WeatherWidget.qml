@@ -30,7 +30,7 @@ AbstractBackgroundWidget {
             font {
                 pixelSize: 80
                 family: Appearance.font.family.expressive
-                weight: Font.Medium
+                weight: Font.Normal
             }
             color: Appearance.colors.colPrimary
             text: Weather.data?.temp.substring(0,Weather.data?.temp.length - 1) ?? "--°"

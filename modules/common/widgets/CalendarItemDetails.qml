@@ -195,7 +195,7 @@ Rectangle {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         font.pixelSize: Appearance.font.pixelSize.large
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Bold
                         color: Appearance.colors.colOnLayer0
                         text: (root.isTask ? root.info?.description : root.info?.title) ?? ""
                     }

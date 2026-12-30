@@ -18,7 +18,7 @@ Rectangle {
     implicitWidth: contentRow.implicitWidth + (padding * 2)
     implicitHeight: contentRow.implicitHeight + (padding * 2)
     color: Appearance.colors.colMenuBackground
-    radius: Appearance.rounding.large
+    radius: Appearance.rounding.windowRounding
     border.color: Appearance.colors.colMenuBorder
     border.width: 1
 

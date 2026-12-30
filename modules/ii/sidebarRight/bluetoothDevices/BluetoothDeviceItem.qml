@@ -20,42 +20,19 @@ DialogListItem {
     readonly property bool isDisconnecting: pendingState === "disconnecting" || root.device?.state === BluetoothDeviceState.Disconnecting
     readonly property bool isTransitioning: isConnecting || isDisconnecting
 
-    buttonRadius: Appearance.rounding.small
+    buttonRadius: Appearance.rounding.verysmall
     horizontalPadding: 10
-    verticalPadding: 8
+    verticalPadding: 6
 
-    colBackground: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : "transparent"
-    colBackgroundHover: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.colors.colLayer1Hover
+    colBackground: "transparent"
+    colBackgroundHover: Appearance.colors.colLayer1Hover
     colRipple: Appearance.colors.colLayer1Active
 
     readonly property color fgColor: root.selected ? Appearance.colors.colOnLayer0 : Appearance.colors.colOnSurfaceVariant
-    readonly property color subFgColor: root.isTransitioning ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+    readonly property color subFgColor: root.isTransitioning || (root.device?.connected ?? false) ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
 
     function highlightedName(name, query) {
-        const safeName = name || Translation.tr("Unknown device");
-        if (!query || query.length === 0)
-            return StringUtils.escapeHtml(safeName);
-
-        let norm = "";
-        let origIdx = [];
-        for (let i = 0; i < safeName.length; i++) {
-            const ch = safeName[i];
-            if (!/\s/.test(ch)) {
-                norm += ch.toLowerCase();
-                origIdx.push(i);
-            }
-        }
-
-        const pos = norm.indexOf(query);
-        if (pos === -1)
-            return StringUtils.escapeHtml(safeName);
-
-        const start = origIdx[pos];
-        const end = origIdx[pos + query.length - 1] + 1;
-        const before = StringUtils.escapeHtml(safeName.slice(0, start));
-        const matched = StringUtils.escapeHtml(safeName.slice(start, end));
-        const after = StringUtils.escapeHtml(safeName.slice(end));
-        return `${before}<font color="${Appearance.colors.colPrimaryContainer}"><b><u>${matched}</u></b></font>${after}`;
+        return StringUtils.highlightMatch(name || Translation.tr("Unknown device"), query, Appearance.colors.colPrimaryContainer);
     }
 
     onClicked: expanded = !expanded
@@ -68,20 +45,8 @@ DialogListItem {
         colText: Appearance.colors.colOnPrimary
     }
 
-    // Left accent strip on selected item
-    Rectangle {
+    SelectionHighlight {
         visible: root.selected
-        anchors {
-            left: parent.left
-            top: parent.top
-            bottom: parent.bottom
-            topMargin: 4
-            bottomMargin: 4
-        }
-        width: 3
-        radius: 2
-        color: Appearance.colors.colPrimaryContainer
-        z: 2
     }
 
     contentItem: ColumnLayout {
@@ -100,7 +65,7 @@ DialogListItem {
             MaterialSymbol {
                 iconSize: Appearance.font.pixelSize.larger
                 text: Icons.getBluetoothDeviceMaterialSymbol(root.device?.icon || "")
-                color: root.selected ? Appearance.colors.colPrimary : root.fgColor
+                color: (root.device?.connected ?? false) ? Appearance.colors.colPrimary : root.fgColor
             }
 
             ColumnLayout {
@@ -109,7 +74,6 @@ DialogListItem {
                 StyledText {
                     Layout.fillWidth: true
                     color: root.fgColor
-                    font.weight: root.selected ? Font.Bold : Font.Normal
                     elide: Text.ElideRight
                     text: root.highlightedName(root.device?.name, root.searchQuery)
                     textFormat: Text.StyledText

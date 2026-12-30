@@ -123,7 +123,7 @@ Rectangle {
         text: tile.workspaceId
         font {
             pixelSize: Math.round(overview.workspaceNumberSize * tile.contentScale) || 1 // NaN until the monitor data arrived
-            weight: Font.DemiBold
+            weight: Font.Bold
             family: Appearance.font.family.expressive
         }
         color: Appearance.colors.colOnLayer1
@@ -244,7 +244,7 @@ Rectangle {
             anchors.centerIn: parent
             text: tile.workspaceId
             font.pixelSize: Appearance.font.pixelSize.small
-            font.weight: Font.DemiBold
+            font.weight: Font.Bold
             color: tile.isActive ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer2
         }
     }
@@ -264,7 +264,7 @@ Rectangle {
             anchors.centerIn: parent
             text: badge.side < 0 ? `‹ ${badge.count}` : `${badge.count} ›`
             font.pixelSize: Appearance.font.pixelSize.small
-            font.weight: Font.DemiBold
+            font.weight: Font.Bold
             color: Appearance.colors.colOnSecondaryContainer
         }
         MouseArea {

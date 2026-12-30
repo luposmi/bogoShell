@@ -5,7 +5,6 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 
 // Home Assistant lights: on/off and brightness for the lights listed in the config
 Item {
@@ -91,7 +90,7 @@ Item {
                 Layout.fillWidth: true
                 text: Translation.tr("Lights")
                 font.pixelSize: Appearance.font.pixelSize.small
-                font.weight: Font.Medium
+                font.weight: Font.Bold
                 color: Appearance.colors.colOnLayer1
             }
             StyledText {
@@ -192,37 +191,12 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: lightContent.implicitHeight + 8
                         radius: Appearance.rounding.verysmall
-                        color: lightRow.selected
-                            ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-                            : Appearance.colors.colMenuChromeOverlay
+                        color: lightRow.selected ? "transparent" : Appearance.colors.colMenuChromeOverlay
                         border.width: 0
                         opacity: lightRow.lightData.available ? 1 : 0.5
 
-                        Item {
+                        SelectionHighlight {
                             visible: lightRow.selected
-                            anchors.fill: parent
-                            layer.enabled: visible
-                            layer.effect: OpacityMask {
-                                invert: true
-                                maskSource: Rectangle {
-                                    width: lightRow.width
-                                    height: lightRow.height
-                                    color: "transparent"
-                                    Rectangle {
-                                        x: 3
-                                        y: 0
-                                        width: Math.max(0, parent.width - 3)
-                                        height: parent.height
-                                        radius: lightRow.radius
-                                        color: "black"
-                                    }
-                                }
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: lightRow.radius
-                                color: Appearance.colors.colPrimary
-                            }
                         }
 
                         ColumnLayout {

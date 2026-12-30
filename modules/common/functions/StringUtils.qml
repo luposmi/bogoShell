@@ -15,6 +15,30 @@ Singleton {
     }
 
     /**
+     * Marks where a type-to-search query matches. Spaces do not count, so "jbl go" is found by "jblgo".
+     * @param { string } text
+     * @param { string } query lower case, without spaces
+     * @param { string } color
+     * @returns { string } for Text.StyledText
+     */
+    function highlightMatch(text, query, color) {
+        let normalized = "";
+        const indices = [];
+        for (let i = 0; i < text.length; i++) {
+            if (!/\s/.test(text[i])) {
+                normalized += text[i].toLowerCase();
+                indices.push(i);
+            }
+        }
+        const pos = query ? normalized.indexOf(query) : -1;
+        if (pos === -1)
+            return root.escapeHtml(text);
+        const start = indices[pos];
+        const end = indices[pos + query.length - 1] + 1;
+        return `${root.escapeHtml(text.slice(0, start))}<font color="${color}"><b><u>${root.escapeHtml(text.slice(start, end))}</u></b></font>${root.escapeHtml(text.slice(end))}`;
+    }
+
+    /**
      * Returns the domain of the passed in url or null
      * @param { string } url
      * @returns { string| null }

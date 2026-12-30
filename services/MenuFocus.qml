@@ -19,6 +19,9 @@ import Quickshell.Wayland
  * Hyprland does not focus windows while a layer holds exclusive keyboard focus. yieldKeyboard()
  * lets every menu drop it (and pauses the shared focus grab) so a window can be focused while the
  * menus stay open; restoreKeyboard() gives it back to the top menu.
+ *
+ * A click on a window gives that window the keyboard (GlobalFocusGrab calls clickAway()). The menus stay
+ * open and are greyed out (MenuShade); a click on one of them raises it and gives it the keyboard.
  */
 Singleton {
     id: root
@@ -27,11 +30,26 @@ Singleton {
     property list<var> stack: []
     readonly property var top: root.stack.length > 0 ? root.stack[root.stack.length - 1] : null
     property bool yielding: false
+    property bool clickedAway: false // Until a menu is clicked or opened
+    property real raisedAt: 0
+    property var hovered: null // The greyed out menu under the pointer
 
     function push(window) {
         if (!window)
             return;
+        root.clickedAway = false;
         root.stack = [...root.stack.filter(w => w !== window), window];
+    }
+
+    // A click on an open menu
+    function raise(window) {
+        root.raisedAt = Date.now();
+        if (root.stack.includes(window))
+            root.push(window);
+    }
+
+    function clickAway() {
+        root.clickedAway = root.stack.length > 0;
     }
 
     // Also when the window is hidden but kept (such as a sidebar that stays loaded)
@@ -39,6 +57,10 @@ Singleton {
         if (!root.stack.includes(window))
             return;
         root.stack = root.stack.filter(w => w !== window);
+        if (root.clickedAway) { // It has no keyboard to hand over
+            root.clickedAway = root.stack.length > 0;
+            return;
+        }
         root.closing = [...root.closing.filter(w => w !== window), window];
         closingTimer.restart();
     }
@@ -59,7 +81,30 @@ Singleton {
     }
 
     function isTop(window) {
-        return !root.yielding && root.top === window;
+        return !root.yielding && !root.clickedAway && root.top === window;
+    }
+
+    // The top menu can also lose the keyboard in other ways, such as to a password prompt. Shown only
+    // after a moment: a menu that just opened gets the keyboard a little later.
+    readonly property bool topActive: root.top?.contentItem?.Window.active ?? false
+    property bool topLost: false
+    onTopActiveChanged: root.checkTop()
+    onTopChanged: root.checkTop()
+    function checkTop() {
+        root.topLost = false;
+        lostTimer.stop();
+        if (root.top && !root.topActive)
+            lostTimer.start();
+    }
+    Timer {
+        id: lostTimer
+        interval: 120
+        onTriggered: root.topLost = true
+    }
+
+    // An open menu that does not have the keyboard: a window or another menu has it
+    function withoutKeyboard(window) {
+        return root.stack.includes(window) && (window !== root.top || root.topLost || root.clickedAway);
     }
 
     // A menu that just closed and is still on screen (sliding out) has on-demand focus until it is gone.
@@ -68,7 +113,7 @@ Singleton {
     function keyboardFocus(window) {
         if (root.isTop(window))
             return WlrKeyboardFocus.Exclusive;
-        if (!root.yielding && root.closing.includes(window) && !root.stack.includes(window))
+        if (!root.yielding && !root.clickedAway && root.closing.includes(window) && !root.stack.includes(window))
             return WlrKeyboardFocus.OnDemand;
         return WlrKeyboardFocus.None;
     }
@@ -94,7 +139,8 @@ Singleton {
             return JSON.stringify({
                 stack: root.stack.length,
                 keyboard: root.stack.findIndex(w => root.hasActiveFocus(w?.contentItem)),
-                yielding: root.yielding
+                yielding: root.yielding,
+                lost: root.topLost || root.clickedAway
             });
         }
     }

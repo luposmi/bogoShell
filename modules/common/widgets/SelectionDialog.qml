@@ -20,7 +20,7 @@ Item {
     Rectangle { // Scrim
         id: scrimOverlay
         anchors.fill: parent
-        radius: Appearance.rounding.small
+        radius: Appearance.rounding.verysmall
         color: Appearance.colors.colScrim
         MouseArea {
             hoverEnabled: true

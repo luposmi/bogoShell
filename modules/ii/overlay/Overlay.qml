@@ -73,7 +73,11 @@ Scope {
                 onCleared: () => {
                     if (active)
                         return;
-                    GlobalFocusGrab.afterCleared(() => GlobalStates.overlayOpen = false, () => {
+                    GlobalFocusGrab.afterCleared(() => {
+                        // A click on another monitor. A menu opened over the overlay also ends its grab.
+                        if (GlobalStates.overlayOpen && MenuFocus.top === overlayWindow)
+                            MenuFocus.clickAway();
+                    }, () => {
                         // Take the grab again (also when it did not report itself inactive)
                         grab.active = false;
                         delayedGrabTimer.restart();

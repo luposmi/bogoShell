@@ -106,7 +106,7 @@ TabButton {
                 anchors.centerIn: parent
                 iconSize: 24
                 fill: toggled ? 1 : 0
-                font.weight: (toggled || root.hovered) ? Font.DemiBold : Font.Normal
+                font.weight: (toggled || root.hovered) ? Font.Bold : Font.Normal
                 text: buttonIcon
                 color: toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer1
 

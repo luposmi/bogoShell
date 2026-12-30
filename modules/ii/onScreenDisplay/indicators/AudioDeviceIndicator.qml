@@ -48,7 +48,7 @@ Item {
                         return output ? Translation.tr("Audio output disconnected") : Translation.tr("Microphone disconnected");
                     }
                     font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Bold
                     color: Appearance.colors.colOnLayer0
                 }
                 StyledText {

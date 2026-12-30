@@ -152,7 +152,7 @@ StyledOverlayWidget {
                 RippleButton {
                     implicitWidth: 32
                     implicitHeight: 32
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.verysmall
                     onClicked: root.toggleExpanded()
                     contentItem: MaterialSymbol {
                         anchors.centerIn: parent
@@ -240,7 +240,7 @@ StyledOverlayWidget {
                         required property var modelData
                         Layout.fillWidth: true
                         implicitHeight: 32
-                        buttonRadius: Appearance.rounding.small
+                        buttonRadius: Appearance.rounding.verysmall
                         toggled: PowerProfiles.profile === modelData.profile
                         colBackground: Appearance.colors.colMenuChromeOverlay
                         onClicked: PowerProfiles.profile = modelData.profile
@@ -342,7 +342,7 @@ StyledOverlayWidget {
             id: graphBg
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Appearance.rounding.small
+            radius: Appearance.rounding.verysmall
             color: Appearance.colors.colMenuChromeOverlay
             layer.enabled: true
             layer.effect: OpacityMask {

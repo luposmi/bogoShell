@@ -107,7 +107,7 @@ ComboBox {
 
         background: Rectangle {
             anchors.fill: parent
-            radius: Appearance.rounding.small
+            radius: Appearance.rounding.verysmall
             color: itemDelegate.color
 
             Behavior on color {

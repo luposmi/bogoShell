@@ -26,7 +26,6 @@ Item {
             anchors.centerIn: parent
             text: Math.round(root.value * 100)
             font.pixelSize: 12
-            font.weight: Font.Medium
         }
     }
 

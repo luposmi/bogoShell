@@ -286,6 +286,10 @@ AbstractOverlayWidget {
             : ColorUtils.transparentize(Appearance.colors.colMenuBorder, GlobalStates.overlayOpen ? 0 : 1)
         border.width: root.keyboardFocused ? 2 : 1
 
+        MenuShade {
+            radius: root.radius
+        }
+
         ColumnLayout {
             id: contentColumn
             z: root.fancyBorders ? 0 : -1

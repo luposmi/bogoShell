@@ -204,7 +204,7 @@ StyledOverlayWidget {
             Rectangle { // Search
                 Layout.fillWidth: true
                 implicitHeight: 30
-                radius: Appearance.rounding.small
+                radius: Appearance.rounding.verysmall
                 color: Appearance.colors.colMenuChromeOverlay
                 border.width: root.searching ? 1 : 0
                 border.color: Appearance.colors.colPrimary
@@ -305,9 +305,14 @@ StyledOverlayWidget {
                     readonly property bool armed: isSelected && root.armedSignal !== ""
                     width: ListView.view.width
                     implicitHeight: 34
-                    radius: Appearance.rounding.small
-                    color: armed ? Appearance.colors.colErrorContainer
-                        : isSelected ? Appearance.colors.colSecondaryContainer : "transparent"
+                    radius: Appearance.rounding.verysmall
+                    color: "transparent"
+
+                    SelectionHighlight {
+                        visible: row.isSelected
+                        focused: root.keyboardFocused
+                        accent: row.armed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    }
 
                     MouseArea {
                         anchors.fill: parent
@@ -349,22 +354,21 @@ StyledOverlayWidget {
                                 ? (root.armedSignal === "KILL" ? Translation.tr("D again: kill %1") : Translation.tr("d again: end %1")).arg(row.modelData.name)
                                 : row.modelData.name + (row.modelData.count > 1 ? `  ·  ${row.modelData.count}` : "")
                                     + (row.modelData.title ? `  ·  ${row.modelData.title}` : "")
-                            color: row.armed ? Appearance.colors.colOnErrorContainer
-                                : row.isSelected ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                            color: row.armed ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                         }
                         StyledText {
                             Layout.preferredWidth: 56
                             horizontalAlignment: Text.AlignRight
                             text: `${row.modelData.cpu.toFixed(1)}%`
                             font.family: Appearance.font.family.numbers
-                            color: row.armed ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnLayer1
+                            color: row.armed ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                         }
                         StyledText {
                             Layout.preferredWidth: 72
                             horizontalAlignment: Text.AlignRight
                             text: root.memory(row.modelData.rss)
                             font.family: Appearance.font.family.numbers
-                            color: row.armed ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnLayer1
+                            color: row.armed ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                         }
                     }
                 }

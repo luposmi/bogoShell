@@ -141,6 +141,10 @@ Scope { // Scope
                 implicitHeight: cheatsheetColumnLayout.implicitHeight + padding * 2
                 focus: true
 
+                MenuShade {
+                    radius: cheatsheetBackground.radius
+                }
+
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Escape) {
                         cheatsheetRoot.hide();

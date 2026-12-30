@@ -157,7 +157,7 @@ StyledOverlayWidget {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 140
-                radius: Appearance.rounding.small
+                radius: Appearance.rounding.verysmall
                 color: Appearance.colors.colMenuChromeOverlay
                 clip: true
 
@@ -196,10 +196,14 @@ StyledOverlayWidget {
                         width: area.width * map.factor - 2
                         height: area.height * map.factor - 2
                         z: dragArea.pressed ? 1 : 0
-                        radius: Appearance.rounding.small
-                        color: isSelected ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
-                        border.width: isSelected ? 2 : 0
-                        border.color: Appearance.colors.colPrimary
+                        radius: Appearance.rounding.verysmall
+                        color: Appearance.colors.colSecondaryContainer
+
+                        SelectionHighlight {
+                            z: 0 // The tile keeps its background
+                            visible: tile.isSelected
+                            focused: root.keyboardFocused
+                        }
 
                         Column {
                             anchors.centerIn: parent
@@ -210,8 +214,8 @@ StyledOverlayWidget {
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
                                 text: tile.entry.name
-                                font.weight: Font.Medium
-                                color: tile.isSelected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
+                                font.weight: Font.Bold
+                                color: Appearance.colors.colOnSecondaryContainer
                             }
                             StyledText {
                                 width: parent.width
@@ -219,7 +223,7 @@ StyledOverlayWidget {
                                 elide: Text.ElideRight
                                 text: `${root.modeLabel(tile.entry)} · ${root.refreshLabel(tile.entry)}` + (tile.entry.scale !== 1 ? ` · ${root.scaleLabel(tile.entry)}` : "")
                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: tile.isSelected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
+                                color: Appearance.colors.colOnSecondaryContainer
                             }
                             StyledText {
                                 width: parent.width
@@ -228,7 +232,7 @@ StyledOverlayWidget {
                                 elide: Text.ElideRight
                                 text: Translation.tr("also on %1").arg(tile.mirrors.map(other => other.name).join(", "))
                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: tile.isSelected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
+                                color: Appearance.colors.colOnSecondaryContainer
                             }
                         }
 
@@ -272,17 +276,21 @@ StyledOverlayWidget {
                         required property var modelData
                         implicitHeight: 28
                         implicitWidth: chipText.implicitWidth + 20
-                        buttonRadius: Appearance.rounding.full
-                        toggled: modelData.index === root.selectedIndex
-                        colBackground: Appearance.colors.colMenuChromeOverlay
+                        buttonRadius: Appearance.rounding.verysmall
+                        readonly property bool isSelected: modelData.index === root.selectedIndex
+                        colBackground: chip.isSelected ? "transparent" : Appearance.colors.colMenuChromeOverlay
                         onClicked: root.selectedIndex = modelData.index
+                        SelectionHighlight {
+                            visible: chip.isSelected
+                            focused: root.keyboardFocused
+                        }
                         contentItem: StyledText {
                             id: chipText
                             anchors.centerIn: parent
                             text: chip.modelData.entry.disabled ? Translation.tr("%1 · off").arg(chip.modelData.entry.name)
                                 : Translation.tr("%1 · mirrors %2").arg(chip.modelData.entry.name).arg(chip.modelData.entry.mirror)
                             font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: chip.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                            color: Appearance.colors.colOnLayer1
                         }
                     }
                 }
@@ -406,7 +414,7 @@ StyledOverlayWidget {
         required property string keyName
         Layout.fillWidth: true
         implicitHeight: 44
-        buttonRadius: Appearance.rounding.small
+        buttonRadius: Appearance.rounding.verysmall
         colBackground: Appearance.colors.colMenuChromeOverlay
         contentItem: RowLayout {
             anchors.fill: parent
@@ -442,7 +450,7 @@ StyledOverlayWidget {
         required property string label
         Layout.fillWidth: true
         implicitHeight: 32
-        buttonRadius: Appearance.rounding.small
+        buttonRadius: Appearance.rounding.verysmall
         colBackground: Appearance.colors.colMenuChromeOverlay
         contentItem: Row {
             anchors.centerIn: parent

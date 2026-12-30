@@ -131,6 +131,10 @@ Scope {
                 border.color: Appearance.colors.colMenuBorder
                 clip: true
 
+                MenuShade {
+                    radius: card.radius
+                }
+
                 // Fixed-height Rofi-style input bar at the top (darker chrome like HyprFM top bar)
                 Rectangle {
                     id: searchHeader
@@ -311,28 +315,15 @@ Scope {
                             readonly property bool isSelected: listView.currentIndex === index
 
                             width: listView.width - 6
-                            height: 36
+                            height: 34
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Appearance.rounding.small
-                                color: rowDelegate.isSelected
-                                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-                                    : (rowMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent")
+                                radius: Appearance.rounding.verysmall
+                                color: !rowDelegate.isSelected && rowMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
 
-                                // Left accent strip on selected item
-                                Rectangle {
+                                SelectionHighlight {
                                     visible: rowDelegate.isSelected
-                                    anchors {
-                                        left: parent.left
-                                        top: parent.top
-                                        bottom: parent.bottom
-                                        topMargin: 6
-                                        bottomMargin: 6
-                                    }
-                                    width: 3
-                                    radius: 2
-                                    color: Appearance.colors.colPrimaryContainer
                                 }
 
                                 RowLayout {
@@ -370,7 +361,6 @@ Scope {
                                         Layout.maximumWidth: rowDelegate.width * 0.55
                                         text: rowDelegate.modelData?.title ?? ""
                                         font.pixelSize: Appearance.font.pixelSize.normal
-                                        font.weight: rowDelegate.isSelected ? Font.Bold : Font.Normal
                                         color: Appearance.colors.colOnLayer0
                                         elide: Text.ElideRight
                                     }
@@ -394,7 +384,6 @@ Scope {
                                         visible: !!(rowDelegate.modelData?.badge)
                                         text: rowDelegate.modelData?.badge ?? ""
                                         font.pixelSize: Appearance.font.pixelSize.smaller
-                                        font.weight: Font.Medium
                                         color: Appearance.colors.colPrimary
                                     }
 

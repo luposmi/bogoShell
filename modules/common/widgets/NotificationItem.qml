@@ -147,38 +147,16 @@ Item { // Notification item area
         }
 
         border.width: 0
-        color: root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+        color: root.selected ? "transparent"
             : (expanded && !onlyNotification) ?
             (notificationObject.urgency == NotificationUrgency.Critical) ? 
                 ColorUtils.mix(Appearance.colors.colSecondaryContainer, Appearance.colors.colLayer2, 0.35) :
                 (Appearance.colors.colLayer3) :
             ColorUtils.transparentize(Appearance.colors.colLayer3)
 
-        Item {
+        SelectionHighlight {
             visible: root.selected
-            anchors.fill: parent
-            layer.enabled: visible
-            layer.effect: OpacityMask {
-                invert: true
-                maskSource: Rectangle {
-                    width: background.width
-                    height: background.height
-                    color: "transparent"
-                    Rectangle {
-                        x: 3
-                        y: 0
-                        width: Math.max(0, parent.width - 3)
-                        height: parent.height
-                        radius: background.radius
-                        color: "black"
-                    }
-                }
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: background.radius
-                color: Appearance.colors.colPrimary
-            }
+            radius: background.radius
         }
 
         implicitHeight: expanded ? (contentColumn.implicitHeight + padding * 2) : summaryRow.implicitHeight
@@ -297,7 +275,7 @@ Item { // Notification item area
                         }
                         background: Rectangle {
                             color: Appearance.colors.colLayer1
-                            radius: Appearance.rounding.small
+                            radius: Appearance.rounding.verysmall
                             border.width: replyInput.activeFocus ? 1.5 : 1
                             border.color: replyInput.activeFocus ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer0Border
                         }
@@ -351,7 +329,7 @@ Item { // Notification item area
                         maskSource: Rectangle {
                             width: actionsFlickable.width
                             height: actionsFlickable.height
-                            radius: Appearance.rounding.small
+                            radius: Appearance.rounding.verysmall
                         }
                     }
 

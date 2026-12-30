@@ -244,7 +244,7 @@ StyledOverlayWidget {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 32
-                    radius: Appearance.rounding.small
+                    radius: Appearance.rounding.verysmall
                     color: Appearance.colors.colMenuChromeOverlay
                     border.width: 1
                     border.color: Appearance.colors.colPrimary
@@ -311,17 +311,21 @@ StyledOverlayWidget {
                         required property int index
                         Layout.fillWidth: true
                         implicitHeight: 30
-                        buttonRadius: Appearance.rounding.small
-                        toggled: index === root.searchIndex
+                        buttonRadius: Appearance.rounding.verysmall
+                        readonly property bool isSelected: index === root.searchIndex
                         colBackground: "transparent"
                         onClicked: root.pick(modelData)
+                        SelectionHighlight {
+                            visible: result.isSelected
+                            focused: root.keyboardFocused
+                        }
                         contentItem: StyledText {
                             anchors.fill: parent
                             anchors.leftMargin: 8
                             verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
                             text: result.modelData.name
-                            color: result.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                            color: Appearance.colors.colOnLayer1
                         }
                     }
                 }
@@ -362,10 +366,14 @@ StyledOverlayWidget {
                     }
                     width: ListView.view.width
                     implicitHeight: cardColumn.implicitHeight + 16
-                    radius: Appearance.rounding.small
-                    color: card.isSelected ? Appearance.colors.colLayer2 : Appearance.colors.colMenuChromeOverlay
-                    border.width: card.isSelected ? (root.deleteArmed ? 2 : 1) : 0
-                    border.color: root.deleteArmed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    radius: Appearance.rounding.verysmall
+                    color: card.isSelected ? "transparent" : Appearance.colors.colMenuChromeOverlay
+
+                    SelectionHighlight {
+                        visible: card.isSelected
+                        focused: root.keyboardFocused
+                        accent: root.deleteArmed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    }
 
                     MouseArea {
                         anchors.fill: parent
@@ -403,7 +411,7 @@ StyledOverlayWidget {
                                 elide: Text.ElideRight
                                 text: root.deleteArmed && card.isSelected ? Translation.tr("d again: remove")
                                     : root.routesTab ? `${card.shown.from.name}  →  ${card.shown.to.name}` : card.modelData.name
-                                font.weight: Font.Medium
+                                font.weight: Font.Bold
                                 color: root.deleteArmed && card.isSelected ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                             }
                             Row {
@@ -480,7 +488,6 @@ StyledOverlayWidget {
                                         text: trip.modelData.cancelled ? Translation.tr("cancelled")
                                             : card.modelData.walk > 0 ? Translation.tr("leave %1").arg(TransitData.until(leave, Transit.now))
                                             : TransitData.until(trip.modelData.departure, Transit.now)
-                                        font.weight: Font.Medium
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         color: trip.modelData.cancelled ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                                     }
@@ -539,7 +546,6 @@ StyledOverlayWidget {
                                     horizontalAlignment: Text.AlignRight
                                     text: departure.modelData.cancelled ? Translation.tr("cancelled")
                                         : TransitData.until(departure.modelData.estimated ?? departure.modelData.planned, Transit.now)
-                                    font.weight: Font.Medium
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: departure.modelData.cancelled ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                                 }

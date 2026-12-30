@@ -3,7 +3,6 @@ import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Services.Notifications
 
@@ -210,7 +209,7 @@ MouseArea { // Notification group area
         anchors.left: parent.left
         width: parent.width
         color: popup ? Appearance.colors.colMenuChrome
-            : root.groupSelected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+            : root.groupSelected ? "transparent"
             : Appearance.colors.colMenuChromeOverlay
         border.width: popup ? 1 : 0
         border.color: Appearance.colors.colMenuBorder
@@ -236,31 +235,9 @@ MouseArea { // Notification group area
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
         }
 
-        Item {
+        SelectionHighlight {
             visible: !root.popup && root.groupSelected
-            anchors.fill: parent
-            layer.enabled: visible
-            layer.effect: OpacityMask {
-                invert: true
-                maskSource: Rectangle {
-                    width: background.width
-                    height: background.height
-                    color: "transparent"
-                    Rectangle {
-                        x: 3
-                        y: 0
-                        width: Math.max(0, parent.width - 3)
-                        height: parent.height
-                        radius: background.radius
-                        color: "black"
-                    }
-                }
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: background.radius
-                color: Appearance.colors.colPrimary
-            }
+            radius: background.radius
         }
 
         RowLayout { // Left column for icon, right column for content

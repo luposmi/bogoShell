@@ -83,7 +83,7 @@ Item {
                     StyledText {
                         text: root.kindName
                         font.pixelSize: Appearance.font.pixelSize.normal
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Bold
                         color: root.failed ? Appearance.m3colors.m3onErrorContainer : Appearance.colors.colOnLayer0
                     }
                 }

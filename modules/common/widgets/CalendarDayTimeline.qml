@@ -529,7 +529,7 @@ Item {
                 visible: root.showBackButton
                 implicitWidth: 32
                 implicitHeight: 32
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.verysmall
                 colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundHover: Appearance.colors.colLayer2Hover
                 colRipple: Appearance.colors.colLayer2Active
@@ -552,7 +552,7 @@ Item {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.normal
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Bold
                     color: Appearance.colors.colOnLayer0
                     text: root.headerTitleText()
                 }
@@ -615,7 +615,7 @@ Item {
                 visible: !root.todayInVisibleRange
                 implicitHeight: 28
                 implicitWidth: todayLabel.implicitWidth + 16
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.verysmall
                 colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundHover: Appearance.colors.colLayer2Hover
                 colRipple: Appearance.colors.colLayer2Active
@@ -634,7 +634,7 @@ Item {
                 visible: root.showWeekToggle
                 implicitHeight: 28
                 implicitWidth: weekToggleRow.implicitWidth + 16
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.verysmall
                 toggled: root.weekMode
                 colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -668,7 +668,7 @@ Item {
             RippleButton {
                 implicitWidth: root.showDueTasks ? taskToggleContent.implicitWidth + 16 : 30
                 implicitHeight: 30
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.verysmall
                 toggled: root.showDueTasks
                 colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundToggled: Appearance.colors.colPrimaryContainer
@@ -707,7 +707,7 @@ Item {
                     }
                     z: 5
                     font.pixelSize: 9
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Bold
                     color: root.showDueTasks ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
                     opacity: 0.8
                     text: "<u>T</u>"
@@ -718,7 +718,7 @@ Item {
             RippleButton {
                 implicitWidth: 30
                 implicitHeight: 30
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.verysmall
                 colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundHover: Appearance.colors.colLayer2Hover
                 colRipple: Appearance.colors.colLayer2Active
@@ -737,7 +737,7 @@ Item {
             RippleButton {
                 implicitWidth: 30
                 implicitHeight: 30
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.verysmall
                 colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundHover: Appearance.colors.colLayer2Hover
                 colRipple: Appearance.colors.colLayer2Active
@@ -756,7 +756,7 @@ Item {
             RippleButton {
                 implicitWidth: 30
                 implicitHeight: 30
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.verysmall
                 colBackground: Appearance.colors.colMenuChromeOverlay
                 colBackgroundHover: Appearance.colors.colLayer2Hover
                 colRipple: Appearance.colors.colLayer2Active
@@ -780,7 +780,7 @@ Item {
             visible: !Calendar.hasConfiguredCalendars || Calendar.error.length > 0
             Layout.fillWidth: true
             implicitHeight: noticeText.implicitHeight + 12
-            radius: Appearance.rounding.small
+            radius: Appearance.rounding.verysmall
             color: Calendar.error.length > 0
                 ? ColorUtils.transparentize(Appearance.colors.colErrorContainer, 0.35)
                 : Appearance.colors.colMenuChromeOverlay
@@ -848,7 +848,7 @@ Item {
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     font.pixelSize: Appearance.font.pixelSize.smaller
-                                    font.weight: dayHeaderCell.modelData.isToday ? Font.DemiBold : Font.Normal
+                                    font.weight: dayHeaderCell.modelData.isToday ? Font.Bold : Font.Normal
                                     color: dayHeaderCell.modelData.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                                     text: dayHeaderCell.modelData.date.toLocaleDateString(Qt.locale(), "ddd")
                                 }
@@ -856,7 +856,7 @@ Item {
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     font.pixelSize: Appearance.font.pixelSize.smaller
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Bold
                                     color: dayHeaderCell.modelData.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
                                     text: String(dayHeaderCell.modelData.date.getDate())
                                 }
@@ -948,7 +948,6 @@ Item {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                font.weight: Font.Medium
                                 color: Appearance.colors.colOnLayer0
                                 text: dayAllDayChip.modelData.title
                             }
@@ -1060,7 +1059,6 @@ Item {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     font.pixelSize: Appearance.font.pixelSize.smallest
-                                    font.weight: Font.Medium
                                     color: Appearance.colors.colOnLayer0
                                     text: spanBar.ev.title
                                 }
@@ -1069,7 +1067,6 @@ Item {
                                     visible: spanBar.modelData.continuesRight && spanBar.modelData.endLabel.length > 0
                                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                                     font.pixelSize: Appearance.font.pixelSize.smallest
-                                    font.weight: Font.Medium
                                     color: spanBar.calColor
                                     text: spanBar.modelData.endLabel
                                 }
@@ -1455,7 +1452,7 @@ Item {
                                                 maximumLineCount: eventCard.height >= 48 ? 2 : 1
                                                 wrapMode: eventCard.height >= 48 ? Text.Wrap : Text.NoWrap
                                                 font.pixelSize: root.weekMode ? Appearance.font.pixelSize.smallest : Appearance.font.pixelSize.smaller
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Bold
                                                 color: Appearance.colors.colOnLayer0
                                                 text: eventCard.modelData.title
                                             }
@@ -1519,7 +1516,7 @@ Item {
             visible: root.showShortcutHints
             Layout.fillWidth: true
             implicitHeight: shortcutFlow.implicitHeight + 12
-            radius: Appearance.rounding.small
+            radius: Appearance.rounding.verysmall
             color: Appearance.colors.colMenuChromeOverlay
 
             Flow {

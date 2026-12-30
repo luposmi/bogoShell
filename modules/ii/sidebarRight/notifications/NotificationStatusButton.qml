@@ -55,7 +55,7 @@ GroupButton {
             bottomMargin: 3
         }
         font.pixelSize: 10
-        font.weight: Font.DemiBold
+        font.weight: Font.Bold
         color: button.colText
         opacity: 0.72
         text: "<u>" + StringUtils.escapeHtml(button.shortcutKey.toUpperCase()) + "</u>"

@@ -142,7 +142,6 @@ StyledPopup {
                         Layout.maximumWidth: 280
                         elide: Text.ElideRight
                         font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: Font.Medium
                         color: Appearance.colors.colOnLayer0
                         text: root.nextEvent ? (root.nextEvent.title || Translation.tr("(No title)")) : ""
                     }

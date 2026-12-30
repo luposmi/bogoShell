@@ -94,15 +94,16 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                implicitHeight: todoRow.implicitHeight + 16
-                color: todoItem.selected
-                    ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colMenuChromeOverlay, 0.14)
+                implicitHeight: todoRow.implicitHeight + 12
+                color: todoItem.selected ? "transparent"
                     : itemMouse.containsMouse
                         ? Appearance.colors.colLayer1Hover
                         : Appearance.colors.colMenuChromeOverlay
-                border.width: todoItem.selected ? 1 : 0
-                border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.40)
-                radius: Appearance.rounding.small
+                radius: Appearance.rounding.verysmall
+
+                SelectionHighlight {
+                    visible: todoItem.selected
+                }
 
                 ToolTip.visible: itemMouse.containsMouse
                 ToolTip.delay: 600
@@ -140,7 +141,6 @@ Item {
                         Layout.minimumWidth: 0
                         text: todoItem.modelData.description || ""
                         color: Appearance.colors.colOnLayer1
-                        font.weight: todoItem.selected ? Font.Medium : Font.Normal
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }

@@ -126,7 +126,7 @@ StyledOverlayWidget {
             Rectangle { // Search
                 Layout.fillWidth: true
                 implicitHeight: 34
-                radius: Appearance.rounding.small
+                radius: Appearance.rounding.verysmall
                 color: Appearance.colors.colMenuChromeOverlay
                 border.width: root.searching ? 1 : 0
                 border.color: Appearance.colors.colPrimary
@@ -195,9 +195,14 @@ StyledOverlayWidget {
                     readonly property var description: root.describe(modelData)
                     width: ListView.view.width
                     implicitHeight: 32
-                    radius: Appearance.rounding.small
-                    color: armed ? Appearance.colors.colErrorContainer
-                        : isSelected ? Appearance.colors.colSecondaryContainer : "transparent"
+                    radius: Appearance.rounding.verysmall
+                    color: "transparent"
+
+                    SelectionHighlight {
+                        visible: row.isSelected
+                        focused: root.keyboardFocused
+                        accent: row.armed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    }
 
                     MouseArea {
                         anchors.fill: parent
@@ -226,8 +231,7 @@ StyledOverlayWidget {
                             maximumLineCount: 1
                             textFormat: Text.PlainText
                             text: row.armed ? Translation.tr("d again: delete this entry") : row.description.text
-                            color: row.armed ? Appearance.colors.colOnErrorContainer
-                                : row.isSelected ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                            color: row.armed ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                         }
                     }
                 }

@@ -100,7 +100,7 @@ Item {
                 implicitHeight: lapRow.implicitHeight + verticalPadding * 2
                 implicitWidth: lapRow.implicitWidth + horizontalPadding * 2
                 color: Appearance.colors.colMenuChromeOverlay
-                radius: Appearance.rounding.small
+                radius: Appearance.rounding.verysmall
 
                 RowLayout {
                     id: lapRow

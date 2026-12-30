@@ -19,7 +19,7 @@ Rectangle {
         anchors.centerIn: parent
         text: chip.line
         font.pixelSize: chip.pixelSize
-        font.weight: Font.DemiBold
+        font.weight: Font.Bold
         color: chip.colors.text
     }
 }
