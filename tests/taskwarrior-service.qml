@@ -50,6 +50,14 @@ ShellRoot {
         check(result.general[0].isOverdue, "overdue metadata");
         check(Taskwarrior.compareTasks({ id: 2 }, { id: 1 }) > 0, "missing urgency/due uses ID tie-break");
         check(Taskwarrior.compareTasks({ due: stamp(now) }, {}) < 0, "missing due sorts last");
+        const nowMs = now.getTime();
+        const dueAt = offset => ({ due: stamp(new Date(nowMs + offset)) });
+        check(Taskwarrior.postponeDueExpr(dueAt(-4 * 86400000), "1d", nowMs) === "eod+1d", "4 days overdue pushes back from today");
+        check(Taskwarrior.postponeDueExpr(dueAt(-3600000), "1d", nowMs) === "eod+1d", "due earlier today pushes back from today");
+        check(Taskwarrior.postponeDueExpr(dueAt(-3600000), "2h", nowMs) === "2h", "past due pushed by hours starts now");
+        check(Taskwarrior.postponeDueExpr(dueAt(3600000), "d", nowMs) === "due+1d", "future due pushes back from its due date");
+        check(Taskwarrior.postponeDueExpr({}, "2w", nowMs) === "eod+2w", "no due pushes back from today");
+        check(Taskwarrior.postponeDueExpr(dueAt(-3600000), "friday", nowMs) === "friday", "dates are used as given");
         const many = [];
         for (let i = 0; i < 12; ++i)
             many.push({ uuid: "late" + i, due: stamp(start), urgency: i });

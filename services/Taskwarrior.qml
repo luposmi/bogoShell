@@ -40,6 +40,7 @@ Singleton {
     property string lastExportOutput: ""
     property string lastCompletedExportOutput: ""
     property bool syncNeeded: false
+    property bool timedOut: false
 
     function parseTaskDate(value) {
         if (!value)
@@ -205,23 +206,28 @@ Singleton {
             task.start ? stopTask(task.uuid) : startTask(task.uuid);
     }
 
+    // Returns the due expression for pushing a task back by rawAmount ("1d", "2w",
+    // "4h", or any Taskwarrior date). A due date that has already passed, even
+    // earlier today, is pushed back from now, so the task always lands in the future.
+    function postponeDueExpr(task, rawAmount, nowMs) {
+        let val = String(rawAmount || "").trim();
+        if (!val)
+            return "";
+        if (/^[hdwmy]$/.test(val))
+            val = "1" + val;
+        if (!/^[1-9][0-9]*[hdwmy]$/.test(val))
+            return val;
+        if (task && task.due && dueMs(task) > nowMs)
+            return "due+" + val;
+        return val.charAt(val.length - 1) === "h" ? val : "eod+" + val;
+    }
+
     function postponeTask(task, rawAmount) {
         if (!task || !task.uuid)
             return;
-        let val = String(rawAmount || "").trim();
-        if (!val)
+        const dueExpr = postponeDueExpr(task, rawAmount, Date.now());
+        if (!dueExpr)
             return;
-        if (/^[hdwmy]$/.test(val))
-            val = "1" + val;
-        let dueExpr = val;
-        if (/^[1-9][0-9]*[hdwmy]$/.test(val)) {
-            if (task.due && !task.isOverdue)
-                dueExpr = "due+" + val;
-            else if (val.charAt(val.length - 1) === "h")
-                dueExpr = val;
-            else
-                dueExpr = "eod+" + val;
-        }
         enqueueMutation(task.uuid, "modify", "postponing", ["due:" + dueExpr], {
             kind: "postpone",
             uuid: task.uuid,
@@ -333,7 +339,9 @@ Singleton {
         root.diagnostic = "";
         const job = root.currentJob;
         if (job.kind === "mutation")
-            taskProcess.command = ["task", "rc.confirmation=off", "rc.verbose=nothing", job.uuid, job.action].concat(job.extraArgs || []);
+            // Changing one instance of a recurring task otherwise asks whether to
+            // change all instances, and that question would wait forever.
+            taskProcess.command = ["task", "rc.confirmation=off", "rc.recurrence.confirmation=no", "rc.verbose=nothing", job.uuid, job.action].concat(job.extraArgs || []);
         else if (job.kind === "add")
             taskProcess.command = job.args;
         else if (job.kind === "projects")
@@ -344,8 +352,10 @@ Singleton {
             taskProcess.command = ["task", "rc.verbose=nothing", "sync"];
         else
             taskProcess.command = ["task", "rc.verbose=nothing", "status:pending", "export"];
+        root.timedOut = false;
         taskProcess.running = true;
         startWatchdog.restart();
+        runWatchdog.restart();
     }
 
     function finishJob(exitCode) {
@@ -353,7 +363,9 @@ Singleton {
         if (!job)
             return;
         startWatchdog.stop();
-        const failure = root.diagnostic.trim() || root.output.trim() || "Taskwarrior exited with code " + exitCode;
+        runWatchdog.stop();
+        const failure = (root.timedOut ? "Taskwarrior did not finish within " + runWatchdog.interval / 1000 + " s and was stopped." : "")
+            || root.diagnostic.trim() || root.output.trim() || "Taskwarrior exited with code " + exitCode;
         if (job.kind === "refresh") {
             if (exitCode === 0) {
                 try {
@@ -471,6 +483,18 @@ Singleton {
             if (root.currentJob && !taskProcess.running) {
                 root.diagnostic = "Could not start task. Check that Taskwarrior is installed.";
                 root.finishJob(-1);
+            }
+        }
+    }
+
+    // A task command that waits for input never exits; stop it so the queue moves on.
+    Timer {
+        id: runWatchdog
+        interval: 60000
+        onTriggered: {
+            if (root.currentJob && taskProcess.running) {
+                root.timedOut = true;
+                taskProcess.running = false;
             }
         }
     }

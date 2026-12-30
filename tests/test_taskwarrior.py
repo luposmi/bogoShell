@@ -206,7 +206,7 @@ def run_case(missing=False, timezone="Europe/Berlin"):
             for index, action in enumerate(actions):
                 if action in ("done", "start", "stop", "sync"):
                     assert actions[index + 1] == "export", commands
-            assert all(command[:2] == ["rc.confirmation=off", "rc.verbose=nothing"]
+            assert all(command[:3] == ["rc.confirmation=off", "rc.recurrence.confirmation=no", "rc.verbose=nothing"]
                        for command in commands if command[-1] in ("done", "start", "stop")), commands
         print(f"PASS: {'missing executable' if missing else 'service integration'} ({timezone})")
 
@@ -251,6 +251,16 @@ def run_real_cli():
         assert len(restored) == 1 and restored[0]["start"] == orig_start, restored
         task("rc.confirmation=off", "rc.verbose=nothing", uuid, "delete")
         assert json.loads(task("rc.verbose=nothing", "status:pending", "export")) == []
+        # Pushing back one instance of a recurring task must not wait for the
+        # "modify all pending recurrences?" question (stdin stays open, as in the shell).
+        task("add", "Recurring push back", "due:tomorrow", "recur:weekly")
+        task("rc.verbose=nothing", "list")
+        child = json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]
+        pushed = subprocess.run([executable, "rc.confirmation=off", "rc.recurrence.confirmation=no", "rc.verbose=nothing",
+                                 child["uuid"], "modify", "due:due+2w"], env=environment, check=True,
+                                capture_output=True, text=True, timeout=10, stdin=subprocess.PIPE)
+        assert "recurrence" not in pushed.stdout, pushed.stdout
+        assert json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]["due"] != child["due"]
         print("PASS: real Taskwarrior CLI with isolated SQLite data")
 
 
