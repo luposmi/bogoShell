@@ -59,7 +59,7 @@ Item {
             return true;
         }
 
-        if (event.key === Qt.Key_E || event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+        if (event.key === Qt.Key_T || event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
             const nextIndex = (tabBar.currentIndex + 1) % 2;
             if (nextIndex !== 0)
                 timerTab.clearInput();

@@ -4,7 +4,6 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import qs.modules.ii.sidebarRight.calendar
-import qs.modules.ii.sidebarRight.todo
 import qs.modules.ii.sidebarRight.timer
 import QtQuick
 import QtQuick.Layouts
@@ -36,7 +35,7 @@ Rectangle {
         return root.spareHeight >= 120 ? root.spareHeight : 0;
     }
     implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : root.baseHeight + root.extraHeight
-    property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
+    property int selectedTab: Math.min(Persistent.states.sidebar.bottomGroup.tab, root.tabs.length - 1)
     property int previousIndex: -1
     property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
     property bool dayViewOpen: false
@@ -209,16 +208,9 @@ Rectangle {
             "widget": "calendar/CalendarWidget.qml"
         },
         {
-            "type": "todo",
-            "name": Translation.tr("To Do"),
-            "shortcutKey": "t",
-            "icon": "done_outline",
-            "widget": "todo/TodoWidget.qml"
-        },
-        {
             "type": "timer",
             "name": Translation.tr("Timer"),
-            "shortcutKey": "e",
+            "shortcutKey": "t",
             "icon": "schedule",
             "widget": "timer/TimerWidget.qml"
         },

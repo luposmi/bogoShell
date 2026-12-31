@@ -173,19 +173,13 @@ Item {
                 root.focusSection = "bottom";
             return true;
         }
-        if (letter === "t") {
-            root.closeSidebarOnCalendarDismiss = false;
-            if (bottomWidgetGroup.selectTabByType("todo"))
-                root.focusSection = "bottom";
-            return true;
-        }
         if (letter === "h") {
             root.closeSidebarOnCalendarDismiss = false;
             if (bottomWidgetGroup.selectTabByType("home"))
                 root.focusSection = "bottom";
             return true;
         }
-        if (letter === "e") {
+        if (letter === "t") {
             root.closeSidebarOnCalendarDismiss = false;
             if (bottomWidgetGroup.selectTabByType("timer"))
                 root.focusSection = "bottom";
