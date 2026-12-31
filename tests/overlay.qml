@@ -184,12 +184,13 @@ ShellRoot {
                 root.phase = 10;
                 return;
             } else if (root.phase === 10) {
+                // The GPU's history is kept with the others; its sensor may answer later. If it never does, the test times out here.
+                if (ResourceUsage.gpuUsageHistory.length < 2 && ResourceUsage.gpuUsageHistory.length !== ResourceUsage.cpuUsageHistory.length)
+                    return;
                 const resources2 = root.widget("resources");
                 root.check(resources2.width >= 620, "the widget is wider: " + resources2.width);
                 root.check(resources2.x + resources2.width <= content.width + 1, "it stays on the screen: " + resources2.x + "+" + resources2.width);
                 root.check(resources2.x < root.home.x && resources2.x + resources2.width <= content.width, `expanding moves it in from the edge: ${resources2.x}`);
-                root.check(ResourceUsage.gpuUsageHistory.length === ResourceUsage.cpuUsageHistory.length
-                    || ResourceUsage.gpuUsageHistory.length >= 2, "the GPU's history is kept with the others: " + ResourceUsage.gpuUsageHistory.length);
                 // Overlapping widgets are not see-through, and the one with the keyboard is on top
                 const clipboard2 = root.widget("clipboard");
                 root.check(!root.widget("recorder").overlapping, "a widget on its own keeps its see-through background");

@@ -184,8 +184,10 @@ def start():
                             'workspace = "special:nested silent", float = true, no_focus = true })')
         try:
             with (work / "info.json").open("w") as info, (work / "compositor.log").open("w") as log:
-                sandbox = subprocess.Popen([*command, "sh", "-c", 'exec dbus-run-session -- sh -c \'echo "$DBUS_SESSION_BUS_ADDRESS" > "$1/session-bus"; '
-                                            'exec Hyprland -c "$1/config/hypr/hyprland.lua" >&2\' sh "$1"', "sh", str(work)],
+                # The bus does not know the desktop's display: what it starts by itself, such as a notification
+                # daemon while no shell runs, would show its windows there
+                sandbox = subprocess.Popen([*command, "sh", "-c", 'exec env -u WAYLAND_DISPLAY dbus-run-session -- sh -c \'echo "$DBUS_SESSION_BUS_ADDRESS" > "$1/session-bus"; '
+                                            'exec env WAYLAND_DISPLAY="$1/parent-display" Hyprland -c "$1/config/hypr/hyprland.lua" >&2\' sh "$1"', "sh", str(work)],
                                            start_new_session=True, stdin=subprocess.DEVNULL, stdout=info, stderr=log)
             state["sandbox"] = sandbox.pid
 
