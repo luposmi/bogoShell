@@ -132,21 +132,39 @@ Singleton {
         return root.biggestWindowForWorkspace(workspaceId);
     }
 
+    function monitorSize(monitor) {
+        const turned = (monitor.transform ?? 0) % 2 === 1;
+        return { width: (turned ? monitor.height : monitor.width) / monitor.scale, height: (turned ? monitor.width : monitor.height) / monitor.scale };
+    }
+
+    function shownWindows(monitor) {
+        const shown = [monitor.activeWorkspace?.id, monitor.specialWorkspace?.id].filter(Boolean);
+        return root.windowList.filter(w => w.mapped && !w.hidden && shown.includes(w.workspace?.id));
+    }
+
+    // Whether the bar at a side of a monitor cuts off a window, as it does with columns scrolled partly out of view.
+    // Scrolling itself sends no event; the dotfiles' scroll-limiter plugin sends one ("scrollcut") when this changes.
+    function barCutsWindow(monitor, right) {
+        const width = monitor?.reserved?.[right ? 2 : 0] ?? 0;
+        if (!width)
+            return false;
+        return WindowCover.crosses(root.shownWindows(monitor).filter(w => (w.fullscreen ?? 0) < 2),
+            monitor.x + (right ? root.monitorSize(monitor).width - width : width));
+    }
+
     // Whether the wallpaper shows somewhere on a monitor (an entry of monitors), beside or between the
     // windows. Floating windows are only on top of it, unless they are maximized or fullscreen.
     function wallpaperVisible(monitor) {
         if (!monitor)
             return true;
-        const shown = [monitor.activeWorkspace?.id, monitor.specialWorkspace?.id].filter(Boolean);
-        const windows = root.windowList.filter(w => w.mapped && !w.hidden && shown.includes(w.workspace?.id)
-            && (!w.floating || (w.fullscreen ?? 0) > 0));
-        const turned = (monitor.transform ?? 0) % 2 === 1;
+        const windows = root.shownWindows(monitor).filter(w => !w.floating || (w.fullscreen ?? 0) > 0);
+        const size = root.monitorSize(monitor);
         const [left, top, right, bottom] = monitor.reserved ?? [0, 0, 0, 0];
         return !WindowCover.covers(windows, {
             x: monitor.x + left,
             y: monitor.y + top,
-            width: (turned ? monitor.height : monitor.width) / monitor.scale - left - right,
-            height: (turned ? monitor.width : monitor.height) / monitor.scale - top - bottom
+            width: size.width - left - right,
+            height: size.height - top - bottom
         });
     }
 

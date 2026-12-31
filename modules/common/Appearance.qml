@@ -170,6 +170,8 @@ Singleton {
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
         // The bar: glass in the wallpaper's hue while the wallpaper shows, else near black
         property color colBarGlass: ColorUtils.transparentize(root.baseThemeColors?.m3surfaceContainer ?? m3colors.m3surfaceContainer, root.backgroundTransparency > 0 ? 0.62 : 0)
+        // While it cuts off a window, which shows through half as much: between the glass above and the window
+        property color colBarOverWindow: ColorUtils.transparentize(root.baseThemeColors?.m3surfaceContainerHigh ?? m3colors.m3surfaceContainerHigh, root.backgroundTransparency > 0 ? 0.31 : 0)
         property color colBarCovered: m3colors.darkmode ? ColorUtils.transparentize("#050505", root.backgroundTransparency > 0 ? 0.05 : 0)
             : ColorUtils.transparentize(m3colors.m3surfaceContainerLow, root.backgroundTransparency)
         property color colMenuBackground: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, 0.29) // Without sections: as dark as a section in colMenuWindow

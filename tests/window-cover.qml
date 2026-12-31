@@ -22,7 +22,14 @@ ShellRoot {
             ["one window behind another", [box(42, 2, 1876, 1196), box(300, 300, 400, 400)], true]
         ];
         const wrong = cases.filter(([name, windows, covered]) => WindowCover.covers(windows, area) !== covered);
-        console.log(wrong.length ? "FAIL: " + wrong.map(entry => entry[0]).join(", ") : "PASS: " + cases.length);
+        const cut = [
+            ["beside the bar", [box(42, 2, 926, 1196)], false],
+            ["cut off by the bar", [box(-327, 8, 926, 1184), box(611, 8, 1301, 1184)], true],
+            ["the column before one beside the bar", [box(-888, 8, 926, 1184), box(48, 8, 926, 1184)], false],
+            ["scrolled out", [box(-1300, 8, 926, 1184), box(48, 8, 926, 1184)], false]
+        ];
+        wrong.push(...cut.filter(([name, windows, crosses]) => WindowCover.crosses(windows, 40) !== crosses));
+        console.log(wrong.length ? "FAIL: " + wrong.map(entry => entry[0]).join(", ") : "PASS: " + (cases.length + cut.length));
         Qt.callLater(Qt.quit); // Not yet connected while loading
     }
 }

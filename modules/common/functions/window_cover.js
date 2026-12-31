@@ -20,3 +20,8 @@ function covers(windows, area) {
     return xs.slice(1).every((x, i) => ys.slice(1).every((y, j) =>
         boxes.some(box => box.left <= xs[i] && box.right >= x && box.top <= ys[j] && box.bottom >= y)));
 }
+
+// Whether a window lies on both sides of the vertical line at x, by more than its border
+function crosses(windows, x) {
+    return windows.some(w => w.at[0] < x - REACH && w.at[0] + w.size[0] > x + REACH);
+}

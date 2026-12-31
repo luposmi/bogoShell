@@ -43,7 +43,8 @@ Scope {
                     return s.startsWith("0x") ? s : `0x${s}`;
                 }
 
-                property color background: HyprlandData.wallpaperVisible(monitorData) ? Appearance.colors.colBarGlass : Appearance.colors.colBarCovered
+                property color background: HyprlandData.barCutsWindow(monitorData, Config.options.bar.bottom) ? Appearance.colors.colBarOverWindow
+                    : HyprlandData.wallpaperVisible(monitorData) ? Appearance.colors.colBarGlass : Appearance.colors.colBarCovered
                 Behavior on background {
                     ColorAnimation {
                         duration: Config.options.appearance.occupiedTheme.transitionMs * 3
