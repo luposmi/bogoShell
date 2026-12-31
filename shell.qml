@@ -26,6 +26,7 @@ ShellRoot {
         Cliphist.refresh()
         Updates.load()
         Calendar.load()
+        ActionErrors.load()
     }
 
     IllogicalImpulseFamily {}

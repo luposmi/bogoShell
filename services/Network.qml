@@ -54,6 +54,9 @@ Singleton {
                         ? "signal_wifi_off"
                         : "signal_wifi_bad"
 
+    // shownInPanel: the open network panel already says so
+    signal actionFailed(string title, string message, bool shownInPanel)
+
     // ---- Saved connections and VPNs (kept current through nmcli monitor; the bar shows a VPN badge)
 
     // { name, uuid, type, autoconnect, active, device, state }; type is "802-11-wireless", "vpn", "wireguard", ...
@@ -82,6 +85,10 @@ Singleton {
         const errors = Object.assign({}, root.vpnErrors);
         if (error) errors[uuid] = error; else delete errors[uuid];
         root.vpnErrors = errors;
+        if (error) {
+            const vpn = root.vpnConnections.find(c => c.uuid === uuid);
+            root.actionFailed(Translation.tr("VPN “%1” failed").arg(vpn?.name ?? ""), error.message, true);
+        }
     }
 
     function toggleVpn(uuid: string): void {
@@ -110,14 +117,33 @@ Singleton {
     function forgetWifi(ssid: string): void {
         const saved = root.savedWifi(ssid);
         if (saved)
-            actionProc.exec(["nmcli", "connection", "delete", "uuid", saved.uuid]);
+            actionProc.run(Translation.tr("Could not forget “%1”").arg(ssid), ["nmcli", "connection", "delete", "uuid", saved.uuid]);
     }
 
     function setAutoconnect(uuid: string, enabled: bool): void {
-        actionProc.exec(["nmcli", "connection", "modify", "uuid", uuid, "connection.autoconnect", enabled ? "yes" : "no"]);
+        actionProc.run(Translation.tr("Could not change automatic connecting"), ["nmcli", "connection", "modify", "uuid", uuid, "connection.autoconnect", enabled ? "yes" : "no"]);
     }
 
-    Process {
+    // Reports a command that fails; the panel does not show these
+    component ActionProcess: Process {
+        id: action
+        property string failureTitle: ""
+        property string errorText: ""
+        function run(title: string, command: var): void {
+            action.failureTitle = title;
+            action.exec(command);
+        }
+        environment: ({ LANG: "C", LC_ALL: "C" })
+        stderr: StdioCollector {
+            onStreamFinished: action.errorText = text
+        }
+        onExited: exitCode => {
+            if (exitCode !== 0)
+                root.actionFailed(action.failureTitle, NetworkParse.vpnError(action.errorText).message, false);
+        }
+    }
+
+    ActionProcess {
         id: actionProc
         onExited: root.refreshConnections()
     }
@@ -299,7 +325,7 @@ Singleton {
     // Control
     function enableWifi(enabled = true): void {
         const cmd = enabled ? "on" : "off";
-        enableWifiProc.exec(["nmcli", "radio", "wifi", cmd]);
+        enableWifiProc.run(enabled ? Translation.tr("Could not turn on Wi-Fi") : Translation.tr("Could not turn off Wi-Fi"), ["nmcli", "radio", "wifi", cmd]);
     }
 
     function toggleWifi(): void {
@@ -320,7 +346,7 @@ Singleton {
     }
 
     function disconnectWifiNetwork(): void {
-        if (active) disconnectProc.exec(["nmcli", "connection", "down", active.ssid]);
+        if (active) disconnectProc.run(Translation.tr("Could not disconnect from “%1”").arg(active.ssid), ["nmcli", "connection", "down", active.ssid]);
     }
 
     function openPublicWifiPortal() {
@@ -330,6 +356,7 @@ Singleton {
     function changePassword(network: WifiAccessPoint, password: string, username = ""): void {
         // TODO: enterprise wifi with username
         network.askingPassword = false;
+        root.wifiConnectTarget = network; // Connecting again follows, and may fail again
         changePasswordProc.exec({
             "environment": {
                 "PASSWORD": password,
@@ -339,12 +366,14 @@ Singleton {
         })
     }
 
-    Process {
+    ActionProcess {
         id: enableWifiProc
     }
 
     Process {
         id: connectProc
+        property string errorText: ""
+        onStarted: errorText = ""
         environment: ({
             LANG: "C",
             LC_ALL: "C"
@@ -358,18 +387,23 @@ Singleton {
         stderr: SplitParser {
             onRead: line => {
                 // print("err:", line)
-                if (line.includes("Secrets were required")) {
+                connectProc.errorText += line + "\n";
+                if (root.wifiConnectTarget && line.includes("Secrets were required")) {
                     root.wifiConnectTarget.askingPassword = true
                 }
             }
         }
         onExited: (exitCode, exitStatus) => {
-            root.wifiConnectTarget.askingPassword = (exitCode !== 0)
+            if (exitCode !== 0)
+                root.actionFailed(Translation.tr("Could not connect to “%1”").arg(root.wifiConnectTarget?.ssid ?? ""),
+                    NetworkParse.vpnError(connectProc.errorText).message, true);
+            if (root.wifiConnectTarget)
+                root.wifiConnectTarget.askingPassword = (exitCode !== 0);
             root.wifiConnectTarget = null
         }
     }
 
-    Process {
+    ActionProcess {
         id: disconnectProc
         stdout: SplitParser {
             onRead: getNetworks.running = true
