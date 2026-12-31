@@ -6,6 +6,11 @@ ShellRoot {
     id: test
     property int phase: 0
     property int ticks: 0
+    property var failures: []
+    Connections {
+        target: Taskwarrior
+        function onActionFailed(title, message) { test.failures.push(title); }
+    }
     readonly property string a: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
     readonly property string b: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
     readonly property string c: "cccccccc-cccc-cccc-cccc-cccccccccccc"
@@ -69,7 +74,54 @@ ShellRoot {
         check(Taskwarrior.categorize(manyRemaining, now).general.length === 14, "all remaining general tasks are included without cap");
     }
 
-    Component.onCompleted: testCategories()
+    function testChores() {
+        const day = (month, date, hour) => new Date(2026, month - 1, date, hour || 0);
+        const text = date => Qt.formatDateTime(date, "yyyy-MM-dd hh:mm");
+        const dates = (start, recur, count) => {
+            const result = [];
+            for (let date = start; result.length < count; date = Taskwarrior.followingDate(date, recur))
+                result.push(Qt.formatDate(date, "MM-dd"));
+            return result.join(" ");
+        };
+        check(dates(day(1, 31), "monthly", 4) === "01-31 02-28 03-28 04-28", "monthly stays on the last day it reached: " + dates(day(1, 31), "monthly", 4));
+        check(dates(day(1, 31), "2m", 3) === "01-31 03-31 05-31" && dates(day(1, 31), "2mo", 3) === "01-31 04-01 05-31", "2mo counts days, 2m months");
+        check(dates(day(9, 3), "weekdays", 4) === "09-03 09-04 09-07 09-08", "weekdays skip the weekend");
+        check(Taskwarrior.followingDate(day(1, 5, 12), "2w") - day(1, 5, 12) === 14 * 86400000, "weeks count their hours");
+
+        const now = day(6, 17, 20); // A Wednesday
+        const parent = (uuid, due, mask, extra) => Object.assign({ uuid: uuid, description: uuid, status: "recurring", recur: "weekly", due: stamp(due), mask: mask }, extra);
+        const round = (series, imask, due, extra) => Object.assign({ uuid: series + imask, description: series, status: "pending", parent: series,
+            recur: "weekly", imask: imask, due: stamp(due) }, extra);
+        const history = Taskwarrior.collectRounds([
+            { parent: "early", due: stamp(day(6, 10)), end: stamp(day(6, 12, 18)) }, { parent: "early", due: stamp(day(6, 19)), end: stamp(day(6, 17, 9)) },
+            { parent: "both", due: stamp(day(6, 8)), end: stamp(day(6, 15, 9)) }, { parent: "both", due: stamp(day(6, 1)), end: stamp(day(6, 15, 8)) },
+            { parent: "today", due: stamp(day(6, 17)), end: stamp(day(6, 17, 9)) }, { due: stamp(day(6, 1)), end: stamp(day(6, 1)) }
+        ]);
+        check(history.early.map(round => round.late).join() === "2,0", "finishing early is not late: " + JSON.stringify(history.early));
+        check(history.both.length === 1 && history.both[0].late === 14, "rounds finished on one day count once, from the first date");
+        const series = {};
+        [parent("missed", day(6, 2), "---"), parent("early", day(6, 12), "+"), parent("today", day(6, 17), "+-"), parent("pushed", day(6, 9), "+-"),
+            parent("over", day(6, 5), "+", { until: stamp(day(6, 11)) }), parent("started", day(6, 10), "+-"), parent("new", day(6, 20), "-"),
+            parent("both", day(6, 8), "++-"), parent("waits", day(6, 25), "W")].forEach(entry => series[entry.uuid] = entry);
+        const chores = Taskwarrior.collectChores(series, [
+            round("missed", 0, day(6, 2)), round("missed", 1, day(6, 9)), round("missed", 2, day(6, 16)), round("missed", 3, day(6, 23)),
+            round("today", 1, day(6, 24)), round("pushed", 1, day(6, 21)), round("started", 1, day(6, 17), { start: stamp(now) }),
+            round("new", 0, day(6, 20)), round("both", 2, day(6, 22))
+        ], history, now);
+        const of = name => chores.find(chore => chore.uuid === name);
+        check(chores.map(chore => chore.uuid).join() === "missed,started,early,new,pushed,both,today,waits", "the next to do comes first: " + chores.map(chore => chore.uuid));
+        check(of("missed").open.length === 3 && of("missed").missed === 3 && of("missed").state === "late" && text(of("missed").due) === "2026-06-02 00:00"
+            && text(of("missed").later[0]) === "2026-06-23 00:00" && text(of("missed").later[1]) === "2026-06-30 00:00", "missed rounds are one entry");
+        check(of("early").locked && of("early").state === "done" && of("early").open.length === 0 && text(of("early").due) === "2026-06-19 00:00"
+            && text(of("early").later[0]) === "2026-06-26 00:00" && of("early").task.status === "pending", "one finished early comes back on its next date: " + JSON.stringify(of("early")));
+        check(of("today").locked && of("today").state === "done", "one finished today is not finished again by accident");
+        check(!of("both").locked && of("both").state === "done" && !of("new").locked && of("new").state === "open", "other later ones can be finished early");
+        check(of("pushed").state === "open", "a round that was pushed back was not done");
+        check(of("started").state === "started" && !of("started").locked && of("waits").open.length === 0, "started and waiting ones");
+        check(Taskwarrior.manyAtOnce(["a"], "done").join() === "a,done" && Taskwarrior.manyAtOnce(["a", "b", "c"], "done").join() === "a,b,c,rc.bulk=0,done", "many tasks at once are not asked about");
+    }
+
+    Component.onCompleted: { testCategories(); testChores(); }
 
     Timer {
         interval: 30
@@ -112,6 +164,8 @@ ShellRoot {
                 Taskwarrior.refresh();
                 test.phase = 3;
             } else if (test.phase === 3 && !Taskwarrior.loadError && Taskwarrior.currentJob === null) {
+                test.check(JSON.stringify(test.failures) === JSON.stringify(["Could not start “d”", "Could not read the tasks"]),
+                    "each failure is reported once: " + JSON.stringify(test.failures));
                 console.log("PASS: categories, mutations, errors, refresh and debounced sync");
                 Qt.quit();
             }

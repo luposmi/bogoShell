@@ -8,6 +8,7 @@ Requires Quickshell and Qt's offscreen platform plugin.
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -41,6 +42,24 @@ try:
             if state.get("synced"):
                 state.pop("synced")
                 state["malformed_next"] = True
+    elif "calc" in args:
+        import datetime, re
+        raw = args[-1]
+        now = datetime.datetime.now().replace(microsecond=0)
+        midnight = now.replace(hour=0, minute=0, second=0)
+        base = {"now": now, "today": midnight, "eod": midnight + datetime.timedelta(days=1, seconds=-1)}
+        rel = re.fullmatch(r"(now|today|eod)\+([1-9][0-9]*)([hdwmy])", raw)
+        if rel:
+            n = int(rel.group(2))
+            unit = rel.group(3)
+            print((base[rel.group(1)] + datetime.timedelta(days=n * {"h": 0, "d": 1, "w": 7, "m": 30, "y": 365}[unit],
+                                                           hours=n if unit == "h" else 0)).isoformat())
+        elif raw == "tomorrow":
+            print((midnight + datetime.timedelta(days=1)).isoformat())
+        elif re.fullmatch(r"\d{4}-\d\d-\d\d", raw):
+            print(datetime.datetime.fromisoformat(raw).isoformat())
+        else:
+            print(raw)
     elif args[-1] == "_projects":
         if "rc.list.all.projects=yes" in args:
             projects = sorted({t["project"] for t in state["tasks"] if t.get("project")} | set(state.get("extra_projects", [])))
@@ -261,6 +280,22 @@ def run_real_cli():
                                 capture_output=True, text=True, timeout=10, stdin=subprocess.PIPE)
         assert "recurrence" not in pushed.stdout, pushed.stdout
         assert json.loads(task("rc.verbose=nothing", "status:pending", "export"))[0]["due"] != child["due"]
+        # A changed repeat is a copy: the old task and series are deleted, and can come back
+        parent = child["parent"]
+        task("rc.confirmation=off", child["uuid"], "duplicate", "recur:2w")
+        for old in (child["uuid"], parent):
+            task("rc.confirmation=off", "rc.recurrence.confirmation=no", old, "delete")
+        both = json.loads(task("rc.verbose=nothing", "(", "status:pending", "or", "status:recurring", ")", "export"))
+        assert sorted(entry["status"] for entry in both) == ["pending", "recurring"], both
+        assert all(entry["recur"] == "2w" and entry["uuid"] not in (child["uuid"], parent) for entry in both), both
+        for new in both:
+            task("rc.confirmation=off", "rc.recurrence.confirmation=no", new["uuid"], "delete")
+        task("rc.confirmation=off", "rc.recurrence.confirmation=no", parent, "modify", "status:recurring")
+        task("rc.confirmation=off", "rc.recurrence.confirmation=no", child["uuid"], "modify", "status:pending")
+        back = json.loads(task("rc.verbose=nothing", "(", "status:pending", "or", "status:recurring", ")", "export"))
+        assert {(entry["uuid"], entry["recur"]) for entry in back} == {(child["uuid"], "weekly"), (parent, "weekly")}, back
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT23:59:59\n", task("rc.verbose=nothing", "calc", "eod+2w"))
+        assert task("rc.verbose=nothing", "calc", "nonsense") == "nonsense\n"
         print("PASS: real Taskwarrior CLI with isolated SQLite data")
 
 
