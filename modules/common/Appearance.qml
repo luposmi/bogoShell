@@ -168,7 +168,10 @@ Singleton {
             return ColorUtils.mix(m3colors.m3background, m3colors.m3primary, 1 - extraTint);
         }
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
-        property color colBarBackground: ColorUtils.transparentize(m3colors.m3surfaceContainerLow, root.backgroundTransparency)
+        // The bar: glass in the wallpaper's hue while the wallpaper shows, else near black
+        property color colBarGlass: ColorUtils.transparentize(root.baseThemeColors?.m3surfaceContainer ?? m3colors.m3surfaceContainer, root.backgroundTransparency > 0 ? 0.62 : 0)
+        property color colBarCovered: m3colors.darkmode ? ColorUtils.transparentize("#050505", root.backgroundTransparency > 0 ? 0.05 : 0)
+            : ColorUtils.transparentize(m3colors.m3surfaceContainerLow, root.backgroundTransparency)
         property color colMenuBackground: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, 0.29) // Without sections: as dark as a section in colMenuWindow
         property color colMenuChrome: ColorUtils.transparentize(m3colors.m3surface, 0.16)
         property color colMenuChromeOverlay: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, 0.34)

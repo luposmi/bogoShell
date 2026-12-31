@@ -1,3 +1,4 @@
+import Qt5Compat.GraphicalEffects
 import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets
@@ -33,8 +34,24 @@ MouseArea {
         value: root.value
         colIcon: root.colIcon
         number: root.showsNumber ? String(root.percent) : ""
+        layer.enabled: root.badge !== ""
+        layer.effect: OpacityMask { // Cuts the ring out around the badge
+            invert: true
+            maskSource: Item {
+                width: ring.width
+                height: ring.height
+                Rectangle {
+                    x: badgeSpot.x - ring.x
+                    y: badgeSpot.y - ring.y
+                    width: badgeSpot.width
+                    height: width
+                    radius: width / 2
+                }
+            }
+        }
     }
-    Rectangle { // Cuts the ring out around the badge
+    Item {
+        id: badgeSpot
         visible: root.badge !== ""
         anchors {
             horizontalCenter: ring.right
@@ -44,8 +61,6 @@ MouseArea {
         }
         width: 13
         height: 13
-        radius: width / 2
-        color: Appearance.colors.colBarBackground
 
         MaterialSymbol {
             anchors.centerIn: parent

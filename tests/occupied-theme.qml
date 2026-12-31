@@ -73,7 +73,8 @@ ShellRoot {
                 root.check(Appearance.m3colors.m3background.hslSaturation < 0.005, "occupied m3background is neutral gray: " + Appearance.m3colors.m3background);
                 root.check(root.approx(Appearance.m3colors.m3background.hslLightness, Qt.color("#12140f").hslLightness, 0.01), "occupied m3background keeps lightness");
                 root.check(Appearance.m3colors.m3surfaceContainerLow.hslSaturation < 0.005, "occupied m3surfaceContainerLow (bar/menu bg) is neutral: " + Appearance.m3colors.m3surfaceContainerLow);
-                root.check(Appearance.colors.colBarBackground.hslSaturation < 0.005, "occupied colBarBackground is neutral: " + Appearance.colors.colBarBackground);
+                root.check(Appearance.colors.colBarCovered.hslSaturation < 0.005, "colBarCovered is neutral: " + Appearance.colors.colBarCovered);
+                root.check(Appearance.colors.colBarGlass.hslSaturation > 0.05, "colBarGlass keeps the wallpaper's hue: " + Appearance.colors.colBarGlass);
                 root.check(Appearance.colors.colLayer0Base.hslSaturation < 0.005, "occupied colLayer0Base suppresses extraBackgroundTint: " + Appearance.colors.colLayer0Base);
                 root.check(Appearance.m3colors.m3outlineVariant.hslSaturation < 0.005, "occupied m3outlineVariant is neutral");
                 // General accent theme must remain untouched

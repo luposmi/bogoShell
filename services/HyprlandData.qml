@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "../modules/common/functions/window_cover.js" as WindowCover
 
 /**
  * Provides access to some Hyprland data not available in Quickshell.Hyprland.
@@ -129,6 +130,24 @@ Singleton {
         if (root.workspaceById[workspaceId]?.tiledLayout === "scrolling")
             return root.firstWindowForWorkspace(workspaceId);
         return root.biggestWindowForWorkspace(workspaceId);
+    }
+
+    // Whether the wallpaper shows somewhere on a monitor (an entry of monitors), beside or between the
+    // windows. Floating windows are only on top of it, unless they are maximized or fullscreen.
+    function wallpaperVisible(monitor) {
+        if (!monitor)
+            return true;
+        const shown = [monitor.activeWorkspace?.id, monitor.specialWorkspace?.id].filter(Boolean);
+        const windows = root.windowList.filter(w => w.mapped && !w.hidden && shown.includes(w.workspace?.id)
+            && (!w.floating || (w.fullscreen ?? 0) > 0));
+        const turned = (monitor.transform ?? 0) % 2 === 1;
+        const [left, top, right, bottom] = monitor.reserved ?? [0, 0, 0, 0];
+        return !WindowCover.covers(windows, {
+            x: monitor.x + left,
+            y: monitor.y + top,
+            width: (turned ? monitor.height : monitor.width) / monitor.scale - left - right,
+            height: (turned ? monitor.width : monitor.height) / monitor.scale - top - bottom
+        });
     }
 
     Component.onCompleted: {

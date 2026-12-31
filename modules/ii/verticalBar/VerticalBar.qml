@@ -43,6 +43,14 @@ Scope {
                     return s.startsWith("0x") ? s : `0x${s}`;
                 }
 
+                property color background: HyprlandData.wallpaperVisible(monitorData) ? Appearance.colors.colBarGlass : Appearance.colors.colBarCovered
+                Behavior on background {
+                    ColorAnimation {
+                        duration: Config.options.appearance.occupiedTheme.transitionMs * 3
+                        easing.type: Easing.InOutCubic
+                    }
+                }
+
                 function cornerBorderState(isTop) {
                     const wsId = hyprMonitor?.activeWorkspace?.id;
                     if (!wsId) return "none";
@@ -152,6 +160,7 @@ Scope {
 
                     VerticalBarContent {
                         id: barContent
+                        background: barRoot.background
 
                         Connections {
                             target: bar
@@ -233,7 +242,7 @@ Scope {
                                 }
 
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colBarBackground : "transparent"
+                                color: showBarBackground ? barRoot.background : "transparent"
                                 borderWidth: !showBarBackground ? 0 : (barRoot.topCornerBorderState !== "none" ? 2 : 1)
                                 borderColor: barRoot.topCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
@@ -258,7 +267,7 @@ Scope {
                                     right: Config.options.bar.bottom ? parent.right : undefined
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colBarBackground : "transparent"
+                                color: showBarBackground ? barRoot.background : "transparent"
                                 borderWidth: !showBarBackground ? 0 : (barRoot.bottomCornerBorderState !== "none" ? 2 : 1)
                                 borderColor: barRoot.bottomCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
