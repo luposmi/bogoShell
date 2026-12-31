@@ -13,7 +13,7 @@ StyledListView { // Scrollable window
     signal itemInteracted(int index)
     animateRemove: !Notifications.suppressRemoveAnimation
 
-    spacing: root.popup ? 4 : 2
+    spacing: root.popup ? 4 : 6
 
     function clampSelection() {
         const len = root.popup ? Notifications.popupAppNameList.length : Notifications.appNameList.length;
@@ -30,48 +30,35 @@ StyledListView { // Scrollable window
         root.selectedIndex = 0;
         if (root.count > 0)
             root.positionViewAtBeginning();
+        root.itemAtIndex(0)?.enter?.(1);
     }
 
     function moveSelection(delta) {
-        const len = Notifications.appNameList.length;
-        if (len <= 0)
+        if (root.count === 0)
             return false;
-        const group = root.itemAtIndex(root.selectedIndex);
-        if (group?.moveNotificationSelection(delta))
+        if (root.itemAtIndex(root.selectedIndex)?.moveSelection(delta))
             return true;
-        root.selectedIndex = Math.max(0, Math.min(len - 1, root.selectedIndex + delta));
-        root.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+        const next = Math.max(0, Math.min(root.count - 1, root.selectedIndex + delta));
+        if (next === root.selectedIndex)
+            return true;
+        root.selectedIndex = next;
+        root.positionViewAtIndex(next, ListView.Contain);
+        root.itemAtIndex(next)?.enter(delta);
         return true;
     }
 
     function toggleSelectedExpanded() {
-        const len = Notifications.appNameList.length;
-        if (len <= 0 || root.selectedIndex < 0 || root.selectedIndex >= len)
-            return false;
         root.positionViewAtIndex(root.selectedIndex, ListView.Contain);
-        const item = root.itemAtIndex(root.selectedIndex);
-        if (item && typeof item.toggleExpanded === "function") {
-            item.toggleExpanded();
-            return true;
-        }
-        return false;
+        const group = root.itemAtIndex(root.selectedIndex);
+        group?.toggleExpanded();
+        return Boolean(group);
     }
 
     function deleteSelected() {
-        const len = Notifications.appNameList.length;
-        if (len <= 0 || root.selectedIndex < 0 || root.selectedIndex >= len)
-            return false;
-        const appName = Notifications.appNameList[root.selectedIndex];
-        const group = Notifications.groupsByAppName[appName];
-        if (!group || !group.notifications || group.notifications.length === 0)
-            return false;
-        const item = root.itemAtIndex(root.selectedIndex);
-        if (item?.deleteSelectedNotification())
-            return true;
-        const ids = group.notifications.map(n => n.notificationId);
-        Notifications.discardNotificationsImmediately(ids);
+        const group = root.itemAtIndex(root.selectedIndex);
+        group?.deleteSelected();
         root.clampSelection();
-        return true;
+        return Boolean(group);
     }
 
     onCountChanged: root.clampSelection()
@@ -79,30 +66,41 @@ StyledListView { // Scrollable window
     model: ScriptModel {
         values: root.popup ? Notifications.popupAppNameList : Notifications.appNameList
     }
-    delegate: NotificationGroup {
-        required property int index
-        required property var modelData
-        popup: root.popup
-        selected: !root.popup && root.selectionActive && index === root.selectedIndex
-        width: ListView.view ? ListView.view.width : 0 // https://doc.qt.io/qt-6/qml-qtquick-listview.html
-        notificationGroup: popup ?
-            Notifications.popupGroupsByAppName[modelData] :
-            Notifications.groupsByAppName[modelData]
-        onPointerSelected: {
-            if (!root.popup) {
+    delegate: root.popup ? popupGroup : group
+
+    Component {
+        id: popupGroup
+        NotificationGroup {
+            required property int index
+            required property var modelData
+            width: ListView.view ? ListView.view.width : 0 // https://doc.qt.io/qt-6/qml-qtquick-listview.html
+            notificationGroup: Notifications.popupGroupsByAppName[modelData]
+        }
+    }
+    Component {
+        id: group
+        NotificationTimeGroup {
+            required property int index
+            required property var modelData
+            list: root
+            position: index
+            selected: root.selectionActive && index === root.selectedIndex
+            width: ListView.view ? ListView.view.width : 0
+            notificationGroup: Notifications.groupsByAppName[modelData]
+            onTouched: {
                 root.selectedIndex = index;
                 root.itemInteracted(index);
             }
-        }
-        onNotificationSelected: item => {
-            if (root.popup || !root.selectionActive || index !== root.selectedIndex)
-                return;
-            const top = item.mapToItem(root.contentItem, 0, 0).y;
-            const bottom = top + Math.min(item.height, root.height);
-            if (top < root.contentY)
-                root.contentY = top;
-            else if (bottom > root.contentY + root.height)
-                root.contentY = bottom - root.height;
+            onEntrySelected: item => {
+                if (!selected)
+                    return;
+                const top = item.mapToItem(root.contentItem, 0, 0).y;
+                const bottom = top + Math.min(item.height, root.height);
+                if (top < root.contentY)
+                    root.contentY = top;
+                else if (bottom > root.contentY + root.height)
+                    root.contentY = bottom - root.height;
+            }
         }
     }
 }

@@ -7,7 +7,7 @@ import Quickshell
 import Quickshell.Services.Notifications
 
 /**
- * A group of notifications from the same app.
+ * A pop-up with the notifications from the same app (the sidebar's are in NotificationTimeGroup).
  * Similar to Android's notifications
  */
 MouseArea { // Notification group area
@@ -17,14 +17,8 @@ MouseArea { // Notification group area
     property int notificationCount: notifications.length
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
-    property bool popup: false
-    property bool selected: false
-    property int selectedNotificationId: -1
-    readonly property bool groupSelected: selected && selectedNotificationId < 0
-    signal pointerSelected()
-    signal notificationSelected(var item)
     property bool hasActiveReply: root.notifications.some(n => n.notificationId === Notifications.replyingNotificationId)
-    property real padding: popup ? 10 : 7
+    property real padding: 10
     implicitHeight: background.implicitHeight
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
@@ -57,7 +51,7 @@ MouseArea { // Notification group area
 
     hoverEnabled: true
     onContainsMouseChanged: {
-        if (!root.popup || destroyAnimation.running || root.hasActiveReply) return;
+        if (destroyAnimation.running || root.hasActiveReply) return;
         if (root.containsMouse) root.notifications.forEach(notif => {
             Notifications.cancelTimeout(notif.notificationId);
         });
@@ -67,7 +61,7 @@ MouseArea { // Notification group area
     }
 
     onHasActiveReplyChanged: {
-        if (!root.popup || destroyAnimation.running) return;
+        if (destroyAnimation.running) return;
         if (root.hasActiveReply) {
             root.notifications.forEach(notif => {
                 Notifications.cancelTimeout(notif.notificationId);
@@ -80,54 +74,9 @@ MouseArea { // Notification group area
     }
 
     onExpandedChanged: {
-        root.selectedNotificationId = !root.popup && expanded && root.multipleNotifications
-            ? root.notifications[root.notificationCount - 1].notificationId : -1;
-        root.revealSelectedNotification();
         if (!expanded && root.hasActiveReply) {
             Notifications.replyingNotificationId = -1;
         }
-    }
-
-    onNotificationsChanged: {
-        if (root.popup || !root.expanded)
-            return;
-        if ((root.selectedNotificationId >= 0 || root.notifications.length > 1)
-            && !root.notifications.some(n => n.notificationId === root.selectedNotificationId))
-            root.selectedNotificationId = root.notifications[root.notifications.length - 1]?.notificationId ?? -1;
-        root.revealSelectedNotification();
-    }
-
-    function revealSelectedNotification() {
-        Qt.callLater(() => {
-            const index = root.notifications.slice().reverse().findIndex(n => n.notificationId === root.selectedNotificationId);
-            const item = notificationsColumn.itemAtIndex(index);
-            if (item)
-                root.notificationSelected(item);
-        });
-    }
-
-    function moveNotificationSelection(delta) {
-        if (root.selectedNotificationId < 0)
-            return false;
-        const notifications = root.notifications.slice().reverse();
-        const index = notifications.findIndex(n => n.notificationId === root.selectedNotificationId);
-        const nextIndex = Math.max(0, Math.min(notifications.length - 1, index + delta));
-        root.selectedNotificationId = notifications[nextIndex].notificationId;
-        root.revealSelectedNotification();
-        return true;
-    }
-
-    function deleteSelectedNotification() {
-        if (root.selectedNotificationId < 0)
-            return false;
-        const id = root.selectedNotificationId;
-        const notifications = root.notifications.slice().reverse();
-        const index = notifications.findIndex(n => n.notificationId === id);
-        const remaining = notifications.filter(n => n.notificationId !== id);
-        root.selectedNotificationId = remaining[Math.min(index, remaining.length - 1)]?.notificationId ?? -1;
-        Notifications.discardNotificationsImmediately([id]);
-        root.revealSelectedNotification();
-        return true;
     }
 
     onDoubleClicked: (mouse) => {
@@ -171,7 +120,6 @@ MouseArea { // Notification group area
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
         onPressed: (mouse) => {
-            root.pointerSelected();
             if (mouse.button === Qt.RightButton)
                 root.toggleExpanded();
         }
@@ -208,12 +156,10 @@ MouseArea { // Notification group area
         id: background
         anchors.left: parent.left
         width: parent.width
-        color: popup ? Appearance.colors.colMenuChrome
-            : root.groupSelected ? "transparent"
-            : Appearance.colors.colMenuChromeOverlay
-        border.width: popup ? 1 : 0
+        color: Appearance.colors.colMenuChrome
+        border.width: 1
         border.color: Appearance.colors.colMenuBorder
-        radius: popup ? Appearance.rounding.normal : Appearance.rounding.verysmall
+        radius: Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
 
         Behavior on anchors.leftMargin {
@@ -228,16 +174,11 @@ MouseArea { // Notification group area
         clip: true
         implicitHeight: root.expanded ? 
             row.implicitHeight + padding * 2 :
-            Math.min(popup ? 80 : 62, row.implicitHeight + padding * 2)
+            Math.min(80, row.implicitHeight + padding * 2)
 
         Behavior on implicitHeight {
             id: implicitHeightAnim
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
-
-        SelectionHighlight {
-            visible: !root.popup && root.groupSelected
-            radius: background.radius
         }
 
         RowLayout { // Left column for icon, right column for content
@@ -246,12 +187,12 @@ MouseArea { // Notification group area
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: root.padding
-            spacing: root.popup ? 10 : 8
+            spacing: 10
 
             NotificationAppIcon { // Icons
                 Layout.alignment: Qt.AlignTop
                 Layout.fillWidth: false
-                implicitSize: root.popup ? 40 : 34
+                implicitSize: 40
                 image: root?.multipleNotifications ? "" : notificationGroup?.notifications[0]?.image ?? ""
                 appIcon: root.notificationGroup?.appIcon
                 summary: root.notificationGroup?.notifications[root.notificationCount - 1]?.summary
@@ -343,15 +284,6 @@ MouseArea { // Notification group area
                         required property var modelData
                         notificationObject: modelData
                         expanded: root.expanded
-                        selected: root.selected && modelData.notificationId === root.selectedNotificationId
-                        onSelectedChanged: if (selected) root.revealSelectedNotification()
-                        onYChanged: if (selected) root.revealSelectedNotification()
-                        onHeightChanged: if (selected) root.revealSelectedNotification()
-                        onPointerSelected: {
-                            root.pointerSelected();
-                            if (!root.popup && root.expanded && root.multipleNotifications)
-                                root.selectedNotificationId = modelData.notificationId;
-                        }
                         onlyNotification: (root.notificationCount === 1)
                         opacity: (!root.expanded && index == 1 && root.notificationCount > 2) ? 0.5 : 1
                         visible: root.expanded || (index < 2)

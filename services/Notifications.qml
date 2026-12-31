@@ -34,6 +34,8 @@ Singleton {
         property string body: notification?.body ?? ""
         property string image: notification?.image ?? ""
         property string summary: notification?.summary ?? ""
+        // What it is grouped by. notify-send is only the command a script sent it with
+        readonly property string sender: ["", "notify-send"].includes(appName) ? summary || appName : appName
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
         property Timer timer
@@ -108,13 +110,13 @@ Singleton {
     onListChanged: {
         // Update latest time for each app
         root.list.forEach((notif) => {
-            if (!root.latestTimeForApp[notif.appName] || notif.time > root.latestTimeForApp[notif.appName]) {
-                root.latestTimeForApp[notif.appName] = Math.max(root.latestTimeForApp[notif.appName] || 0, notif.time);
+            if (!root.latestTimeForApp[notif.sender] || notif.time > root.latestTimeForApp[notif.sender]) {
+                root.latestTimeForApp[notif.sender] = Math.max(root.latestTimeForApp[notif.sender] || 0, notif.time);
             }
         });
         // Remove apps that no longer have notifications
         Object.keys(root.latestTimeForApp).forEach((appName) => {
-            if (!root.list.some((notif) => notif.appName === appName)) {
+            if (!root.list.some((notif) => notif.sender === appName)) {
                 delete root.latestTimeForApp[appName];
             }
         });
@@ -130,17 +132,17 @@ Singleton {
     function groupsForList(list) {
         const groups = {};
         list.forEach((notif) => {
-            if (!groups[notif.appName]) {
-                groups[notif.appName] = {
-                    appName: notif.appName,
+            if (!groups[notif.sender]) {
+                groups[notif.sender] = {
+                    appName: notif.sender,
                     appIcon: notif.appIcon,
                     notifications: [],
                     time: 0
                 };
             }
-            groups[notif.appName].notifications.push(notif);
+            groups[notif.sender].notifications.push(notif);
             // Always set to the latest time in the group
-            groups[notif.appName].time = latestTimeForApp[notif.appName] || notif.time;
+            groups[notif.sender].time = latestTimeForApp[notif.sender] || notif.time;
         });
         return groups;
     }
