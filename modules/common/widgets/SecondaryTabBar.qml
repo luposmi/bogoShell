@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.models
 
 TabBar {
@@ -36,6 +37,15 @@ TabBar {
             height: 3
             x: Math.min(idxPair.idx1, idxPair.idx2) * baseWidth + root.indicatorPadding
             width: ((Math.max(idxPair.idx1, idxPair.idx2) + 1) * baseWidth - root.indicatorPadding) - x
+        }
+
+        Rectangle { // The active tab, fading upwards
+            anchors { left: activeIndicator.left; right: activeIndicator.right; bottom: parent.bottom }
+            height: root.height * 0.85
+            gradient: Gradient {
+                GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 1) }
+                GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92) }
+            }
         }
 
         Rectangle { // Tabbar bottom border

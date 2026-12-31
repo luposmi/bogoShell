@@ -15,7 +15,13 @@ Rectangle {
     color: Appearance.colors.colMenuSection
     clip: true
 
+    SectionTint {
+        visible: focusFrame.visible
+        radius: root.radius
+    }
+
     SectionFocusFrame {
+        id: focusFrame
         focused: root.focused && !root.dayViewOpen
         radius: root.radius
     }
@@ -418,13 +424,19 @@ Rectangle {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: Appearance.rounding.verysmall
-                                color: tabButton.active
-                                    ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-                                    : tabMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                                color: !tabButton.active && tabMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
 
                                 Behavior on color {
                                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                                 }
+                            }
+                            SectionTint { // As in SelectionHighlight
+                                visible: tabButton.active
+                                radius: Appearance.rounding.verysmall
+                                fromLeft: true
+                                strength: 0.25
+                                endStrength: 0.07
+                                reach: width
                             }
 
                             ColumnLayout {

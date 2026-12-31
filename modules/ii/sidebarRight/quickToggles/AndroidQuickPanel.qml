@@ -26,6 +26,11 @@ Rectangle {
     Layout.fillWidth: true
     clip: true
 
+    SectionTint {
+        radius: root.radius
+        fromLeft: true
+    }
+
     // Sizes
     property real spacing: 4
     property real padding: 5

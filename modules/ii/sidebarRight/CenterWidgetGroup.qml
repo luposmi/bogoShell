@@ -5,6 +5,7 @@ import qs.modules.ii.sidebarRight.notifications
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 
 Rectangle {
     id: root
@@ -31,6 +32,11 @@ Rectangle {
 
     function deleteSelected() {
         return notificationList.deleteSelected();
+    }
+
+    SectionTint { // While the keys go here, as in the bottom section
+        visible: root.focused && !MenuFocus.withoutKeyboard(root.QsWindow.window)
+        radius: root.radius
     }
 
     NotificationList {

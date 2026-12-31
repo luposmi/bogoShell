@@ -1,13 +1,12 @@
 import qs.modules.common
-import qs.modules.common.functions
 import qs.services
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
 
 /**
- * The selected row or tile, the same in every menu: a light tint and a 3 px accent along the left edge
- * that follows the corners. Grey while the keyboard is somewhere else.
+ * The selected row or tile, the same in every menu: a light tint that fades to the right and a 3 px accent
+ * along the left edge that follows the corners. Grey while the keyboard is somewhere else.
  * Put it into the row (it fills it, below the content) and make the row's own background transparent:
  *     SelectionHighlight { visible: root.selected }
  */
@@ -22,10 +21,13 @@ Item {
     anchors.fill: parent
     z: -0.5 // Above a button's background, below its content
 
-    Rectangle {
-        anchors.fill: parent
+    SectionTint {
         radius: root.radius
-        color: ColorUtils.transparentize(root.shownAccent, 0.84)
+        accent: root.shownAccent
+        fromLeft: true
+        strength: 0.25
+        endStrength: 0.07
+        reach: width
     }
 
     Shape { // Between the left edge and the same edge moved 3 px to the right
