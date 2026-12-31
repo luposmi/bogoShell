@@ -137,27 +137,32 @@ Singleton {
         return { width: (turned ? monitor.height : monitor.width) / monitor.scale, height: (turned ? monitor.width : monitor.height) / monitor.scale };
     }
 
-    function shownWindows(monitor) {
-        const shown = [monitor.activeWorkspace?.id, monitor.specialWorkspace?.id].filter(Boolean);
-        return root.windowList.filter(w => w.mapped && !w.hidden && shown.includes(w.workspace?.id));
+    // Where two workspaces meet while they slide past each other, by the monitor's name: { y, active, other }, with the
+    // active one y px below its place, and the addresses of both ("" for a new one). y is 0 once it has arrived. From the scroll-limiter plugin.
+    property var workspaceSlides: ({})
+
+    // The functions below are about the active workspace of a monitor, or another one, by its address
+    function shownWindows(monitor, workspace) {
+        const shown = [workspace ?? monitor.activeWorkspace?.address, monitor.specialWorkspace?.address].filter(Boolean);
+        return root.windowList.filter(w => w.mapped && !w.hidden && shown.includes(w.workspace?.address));
     }
 
     // Whether the bar at a side of a monitor cuts off a window, as it does with columns scrolled partly out of view.
     // Scrolling itself sends no event; the dotfiles' scroll-limiter plugin sends one ("scrollcut") when this changes.
-    function barCutsWindow(monitor, right) {
+    function barCutsWindow(monitor, right, workspace) {
         const width = monitor?.reserved?.[right ? 2 : 0] ?? 0;
         if (!width)
             return false;
-        return WindowCover.crosses(root.shownWindows(monitor).filter(w => (w.fullscreen ?? 0) < 2),
+        return WindowCover.crosses(root.shownWindows(monitor, workspace).filter(w => (w.fullscreen ?? 0) < 2),
             monitor.x + (right ? root.monitorSize(monitor).width - width : width));
     }
 
     // Whether the wallpaper shows somewhere on a monitor (an entry of monitors), beside or between the
     // windows. Floating windows are only on top of it, unless they are maximized or fullscreen.
-    function wallpaperVisible(monitor) {
+    function wallpaperVisible(monitor, workspace) {
         if (!monitor)
             return true;
-        const windows = root.shownWindows(monitor).filter(w => !w.floating || (w.fullscreen ?? 0) > 0);
+        const windows = root.shownWindows(monitor, workspace).filter(w => !w.floating || (w.fullscreen ?? 0) > 0);
         const size = root.monitorSize(monitor);
         const [left, top, right, bottom] = monitor.reserved ?? [0, 0, 0, 0];
         return !WindowCover.covers(windows, {
@@ -178,6 +183,11 @@ Singleton {
         function onRawEvent(event) {
             // console.log("Hyprland raw event:", event.name);
             if (["openlayer", "closelayer", "screencast"].includes(event.name)) return;
+            if (event.name === "workspaceslide") { // With every frame
+                const [monitor, y, active, other] = event.data.split(",");
+                root.workspaceSlides = Object.assign({}, root.workspaceSlides, { [monitor]: { y: Number(y), active, other } });
+                return;
+            }
             if (event.name === "configreloaded")
                 getLayoutConfig.running = true;
             updateAll()

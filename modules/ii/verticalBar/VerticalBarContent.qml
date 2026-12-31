@@ -14,6 +14,7 @@ Item { // Bar content region
     id: root
 
     property color background: Appearance.colors.colBarCovered
+    property Gradient backgroundGradient: null // Instead of background
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
 
@@ -46,6 +47,7 @@ Item { // Bar content region
             margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0
         }
         color: Config.options.bar.showBackground ? root.background : "transparent"
+        gradient: Config.options.bar.showBackground ? root.backgroundGradient : null
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border

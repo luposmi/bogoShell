@@ -43,13 +43,73 @@ Scope {
                     return s.startsWith("0x") ? s : `0x${s}`;
                 }
 
-                property color background: HyprlandData.barCutsWindow(monitorData, Config.options.bar.bottom) ? Appearance.colors.colBarOverWindow
-                    : HyprlandData.wallpaperVisible(monitorData) ? Appearance.colors.colBarGlass : Appearance.colors.colBarCovered
-                Behavior on background {
+                function backgroundFor(workspace) {
+                    return HyprlandData.barCutsWindow(monitorData, Config.options.bar.bottom, workspace) ? Appearance.colors.colBarOverWindow
+                        : HyprlandData.wallpaperVisible(monitorData, workspace) ? Appearance.colors.colBarGlass : Appearance.colors.colBarCovered;
+                }
+                readonly property color wantedBackground: backgroundFor(undefined)
+                // The side beside the windows changes along with them, and the one at the screen's edge follows
+                property color background: Appearance.colors.colBarGlass
+                property color backgroundAtEdge: Appearance.colors.colBarGlass
+                function setBackground(color, animated) {
+                    backgroundFade.stop();
+                    if (!animated) {
+                        background = backgroundAtEdge = color;
+                        return;
+                    }
+                    backgroundFade.to = color;
+                    backgroundFade.start();
+                }
+                onWantedBackgroundChanged: {
+                    if (!slide)
+                        setBackground(wantedBackground, true);
+                }
+                ParallelAnimation {
+                    id: backgroundFade
+                    property color to
+                    readonly property int edgeMs: Config.options.appearance.occupiedTheme.transitionMs * 0.45 // A little ahead of the window
                     ColorAnimation {
-                        duration: Config.options.appearance.occupiedTheme.transitionMs * 3
+                        target: barRoot
+                        property: "background"
+                        to: backgroundFade.to
+                        duration: backgroundFade.edgeMs / 2
+                        easing.type: Easing.OutCubic
+                    }
+                    ColorAnimation {
+                        target: barRoot
+                        property: "backgroundAtEdge"
+                        to: backgroundFade.to
+                        duration: backgroundFade.edgeMs
                         easing.type: Easing.InOutCubic
                     }
+                }
+                Gradient {
+                    id: fadeGradient
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Config.options.bar.bottom ? barRoot.background : barRoot.backgroundAtEdge }
+                    GradientStop { position: 1; color: Config.options.bar.bottom ? barRoot.backgroundAtEdge : barRoot.background }
+                }
+
+                // While two workspaces slide past each other, the bar beside each has the background for it. Nothing
+                // is left to fade then.
+                readonly property var lastSlide: HyprlandData.workspaceSlides[barLoader.modelData?.name] ?? null
+                readonly property var slide: lastSlide?.y ? lastSlide : null
+                readonly property color slideActive: slide ? backgroundFor(slide.active) : background
+                readonly property color slideOther: slide ? backgroundFor(slide.other) : background
+                readonly property color slideTop: slide?.y < 0 ? slideActive : slideOther
+                readonly property color slideBottom: slide?.y < 0 ? slideOther : slideActive
+                readonly property real slideEdge: !slide ? 0 : slide.y < 0 ? height + slide.y : slide.y
+                readonly property real slideSoftness: Math.max(0, Math.min(24, slideEdge, height - slideEdge)) // Half of the edge
+                onLastSlideChanged: {
+                    if (lastSlide)
+                        setBackground(backgroundFor(lastSlide.active), false);
+                }
+                Gradient {
+                    id: slideGradient
+                    GradientStop { position: 0; color: barRoot.slideTop }
+                    GradientStop { position: Math.max(0, barRoot.slideEdge - barRoot.slideSoftness) / barRoot.height; color: barRoot.slideTop }
+                    GradientStop { position: Math.min(1, (barRoot.slideEdge + barRoot.slideSoftness) / barRoot.height); color: barRoot.slideBottom }
+                    GradientStop { position: 1; color: barRoot.slideBottom }
                 }
 
                 function cornerBorderState(isTop) {
@@ -162,6 +222,7 @@ Scope {
                     VerticalBarContent {
                         id: barContent
                         background: barRoot.background
+                        backgroundGradient: barRoot.slide ? slideGradient : backgroundFade.running ? fadeGradient : null
 
                         Connections {
                             target: bar
@@ -243,7 +304,7 @@ Scope {
                                 }
 
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? barRoot.background : "transparent"
+                                color: !showBarBackground ? "transparent" : !barRoot.slide ? barRoot.background : barRoot.slideEdge > height / 2 ? barRoot.slideTop : barRoot.slideBottom
                                 borderWidth: !showBarBackground ? 0 : (barRoot.topCornerBorderState !== "none" ? 2 : 1)
                                 borderColor: barRoot.topCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
@@ -268,7 +329,7 @@ Scope {
                                     right: Config.options.bar.bottom ? parent.right : undefined
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? barRoot.background : "transparent"
+                                color: !showBarBackground ? "transparent" : !barRoot.slide ? barRoot.background : barRoot.slideEdge > barRoot.height - height / 2 ? barRoot.slideTop : barRoot.slideBottom
                                 borderWidth: !showBarBackground ? 0 : (barRoot.bottomCornerBorderState !== "none" ? 2 : 1)
                                 borderColor: barRoot.bottomCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
