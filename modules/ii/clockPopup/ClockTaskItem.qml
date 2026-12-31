@@ -11,14 +11,17 @@ import qs.services
 Rectangle {
     id: root
     required property var task
-    required property var columns
     required property string dueText
-    property bool showTags: false
     property bool selected: false
+    property bool focused: true // False while the keyboard is in the task's fields
+    property bool ofDay: false // Belongs to the day under the calendar's cursor
+    property bool landed: false // Just pushed back to this place
     property bool dependsPickerMode: false
     property bool dependsChecked: false
     property bool finishedMode: false
     property string searchQuery: ""
+    property string shownProject: "" // If all tasks are of one project, the box shows where they stand instead
+    property string standing: "open" // For the box
     property string pendingState: ""
     signal selectedByPointer()
     signal completeRequested()
@@ -28,22 +31,18 @@ Rectangle {
         : pendingState === "starting" ? Translation.tr("Starting…")
         : pendingState === "stopping" ? Translation.tr("Stopping…")
         : pendingState === "postponing" ? Translation.tr("Pushing back…")
+        : pendingState === "saving" ? Translation.tr("Saving…")
         : pendingState === "restoring" ? Translation.tr("Restoring…")
         : pendingState === "undoing" ? Translation.tr("Undoing…") : ""
 
-    implicitHeight: content.implicitHeight + 8
+    implicitHeight: 30
     radius: Appearance.rounding.verysmall
-    color: !root.selected && (rowMouse.containsMouse || actionsHover.hovered) ? Appearance.colors.colLayer1Hover : "transparent"
-    ToolTip.visible: rowMouse.containsMouse && !actionsHover.hovered
-    ToolTip.delay: 600
-    ToolTip.text: [root.task.description, root.task.project, (root.task.tags || []).map(tag => "#" + tag).join(" "),
-        root.finishedMode
-            ? ((root.task.end || root.task.modified) ? Translation.tr("Finished") + ": " + Qt.formatDateTime(Taskwarrior.parseTaskDate(root.task.end || root.task.modified), "ddd, d MMM yyyy HH:mm") : "")
-            : (root.task.due ? Qt.formatDateTime(Taskwarrior.parseTaskDate(root.task.due), "ddd, d MMM yyyy HH:mm") : ""),
-        !root.finishedMode && root.task.isOverdue ? Translation.tr("Overdue") : "", root.pendingLabel].filter(value => value).join("\n")
+    color: root.landed ? ColorUtils.transparentize(icon.accent, 0.8)
+        : root.ofDay && !root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9)
+        : !root.selected && (rowMouse.containsMouse || actionsHover.hovered) ? Appearance.colors.colLayer1Hover : "transparent"
 
     function highlightedText(value) {
-        return StringUtils.highlightMatch(String(value || ""), root.searchQuery, Appearance.colors.colPrimaryContainer);
+        return StringUtils.highlightMatch(String(value || ""), root.searchQuery, Appearance.colors.colPrimary);
     }
 
     MouseArea {
@@ -56,69 +55,79 @@ Rectangle {
 
     SelectionHighlight {
         visible: root.selected
+        focused: root.focused || root.ofDay
     }
 
     RowLayout {
         id: content
-        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 4 }
-        spacing: 8
+        anchors { fill: parent; leftMargin: 8; rightMargin: 9 }
+        spacing: 9
 
+        ProjectIcon {
+            id: icon
+            visible: !root.dependsPickerMode && !root.shownProject
+            project: root.task.project || ""
+        }
+        TaskStateBox {
+            visible: !root.dependsPickerMode && Boolean(root.shownProject)
+            standing: root.standing
+            onClicked: { root.selectedByPointer(); root.completeRequested(); }
+        }
+        MaterialSymbol {
+            visible: root.dependsPickerMode
+            Layout.preferredWidth: 22
+            horizontalAlignment: Text.AlignHCenter
+            text: root.dependsChecked ? "check_box" : "check_box_outline_blank"
+            iconSize: 18
+            color: root.dependsChecked ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+        }
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             spacing: 6
-            MaterialSymbol {
-                visible: root.dependsPickerMode
-                text: root.dependsChecked ? "check_box" : "check_box_outline_blank"
-                iconSize: 16
-                color: root.dependsChecked ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-            }
             StyledText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+                Layout.maximumWidth: Math.ceil(implicitWidth)
                 text: root.highlightedText(root.task.description)
                 textFormat: Text.StyledText
                 color: Appearance.colors.colOnLayer0
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
             }
-            StyledText {
-                visible: Boolean(root.pendingState)
-                text: root.pendingLabel
-                textFormat: Text.PlainText
-                color: Appearance.colors.colPrimary
-                font.pixelSize: Appearance.font.pixelSize.smaller
+            MaterialSymbol { // One chevron for low, two for medium, three for high
+                readonly property int level: ["L", "M", "H"].indexOf(root.task.priority) + 1
+                visible: level > 0
+                text: "stat_" + Math.max(1, level)
+                iconSize: 15
+                color: Appearance.colors.colSubtext
             }
+            MaterialSymbol {
+                visible: Boolean(root.task.recur)
+                text: "repeat"
+                iconSize: 13
+                color: Appearance.colors.colSubtext
+            }
+            Item { Layout.fillWidth: true }
         }
-        ClockTaskColumn {
-            columnWidth: root.columns.project
-            text: root.highlightedText(root.task.project)
-            textFormat: Text.StyledText
+        StyledText {
+            visible: Boolean(root.shownProject) && Boolean(text) && !actions.visible
+            text: root.shownProject ? (root.task.project || "").slice(root.shownProject.length + 1) : ""
+            textFormat: Text.PlainText
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: icon.accent
+        }
+        StyledText {
+            visible: Boolean(root.pendingState)
+            text: root.pendingLabel
             color: Appearance.colors.colPrimary
-        }
-        ClockTaskColumn {
-            columnWidth: root.columns.due
-            text: root.dueText
-            horizontalAlignment: Text.AlignRight
-            color: !root.finishedMode && root.task.isOverdue ? Appearance.colors.colError : Appearance.colors.colSubtext
-        }
-        ClockTaskColumn {
-            visible: root.showTags
-            columnWidth: root.columns.tags
-            text: (root.task.tags || []).map(tag => "#" + tag).join(" ")
-        }
-        ClockTaskColumn {
-            columnWidth: root.columns.urgency
-            text: (Number(root.task.urgency) || 0).toFixed(1)
-            horizontalAlignment: Text.AlignRight
+            font.pixelSize: Appearance.font.pixelSize.smaller
         }
         RowLayout {
             id: actions
-            Layout.minimumWidth: root.columns.actions
-            Layout.maximumWidth: root.columns.actions
             spacing: 2
-            opacity: !root.dependsPickerMode && (root.selected || rowMouse.containsMouse || actionsHover.hovered) ? 1 : 0
-            enabled: opacity > 0 && !root.pendingState
+            visible: !root.dependsPickerMode && !root.pendingState
+                && ((root.selected && root.focused) || rowMouse.containsMouse || actionsHover.hovered)
             HoverHandler { id: actionsHover }
             Rectangle {
                 visible: !root.finishedMode
@@ -142,11 +151,6 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: { root.selectedByPointer(); root.toggleStartRequested(); }
                 }
-            }
-            Item {
-                visible: root.finishedMode
-                implicitWidth: 22
-                implicitHeight: 22
             }
             Rectangle {
                 implicitWidth: 22
@@ -173,6 +177,15 @@ Rectangle {
                     }
                 }
             }
+        }
+        StyledText {
+            visible: Boolean(root.dueText)
+            text: root.dueText
+            textFormat: Text.PlainText
+            font.pixelSize: Appearance.font.pixelSize.smallie
+            font.weight: root.landed ? Font.Bold : Font.Normal
+            color: root.landed ? icon.accent
+                : !root.finishedMode && root.task.isOverdue ? Appearance.colors.colError : Appearance.colors.colSubtext
         }
     }
 }

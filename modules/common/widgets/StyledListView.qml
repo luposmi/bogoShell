@@ -16,6 +16,7 @@ ListView {
     property bool animateAppearance: true
     property bool animateRemove: true
     property bool animateMovement: false
+    property bool animateScroll: true
     // Accumulated scroll destination so wheel deltas stack while animating
     property real scrollTargetY: 0
 
@@ -53,6 +54,7 @@ ListView {
     }
 
     Behavior on contentY {
+        enabled: root.animateScroll
         NumberAnimation {
             id: scrollAnim
             alwaysRunToEnd: true

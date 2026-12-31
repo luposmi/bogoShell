@@ -51,11 +51,11 @@ def main():
             (work / name).mkdir()
             environment[key] = str(work / name)
         result = subprocess.run([shutil.which("qs"), "-p", str(work), "--no-color"],
-                                env=environment, capture_output=True, text=True, timeout=20)
+                                env=environment, capture_output=True, text=True, timeout=30)
         output = result.stdout + result.stderr
         assert result.returncode == 0 and "PASS:" in output and "FAIL:" not in output, output
         assert not (work / "collision").exists(), "Task commands overlapped"
-        print("PASS: popup focus, keyboard navigation, search, selection stays on its row after start/stop, and completion")
+        print("PASS: popup focus, keyboard navigation, search, selection stays on its row after start/stop, completion, and the calendar's keys")
 
 
 if __name__ == "__main__":
