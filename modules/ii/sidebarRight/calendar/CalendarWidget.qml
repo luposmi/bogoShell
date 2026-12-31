@@ -196,9 +196,11 @@ Item {
                 delegate: CalendarDayButton {
                     implicitHeight: 26
                     day: Translation.tr(modelData.day)
-                    isToday: modelData.today
+                    isToday: -1
                     bold: true
+                    quietColor: Appearance.colors.colSubtext
                     enabled: false
+                    opacity: 1 // Only a heading, not a switched-off button
                 }
             }
         }

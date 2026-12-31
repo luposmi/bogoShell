@@ -17,9 +17,9 @@ GroupButton {
 
     buttonRadius: Appearance.rounding.verysmall
     buttonRadiusPressed: Appearance.rounding.unsharpenmore
-    colBackground: Appearance.colors.colMenuChromeOverlay
-    colBackgroundHover: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25)
-    colBackgroundActive: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20)
+    colBackground: Appearance.colors.colMenuButton
+    colBackgroundHover: Appearance.colors.colMenuButtonHover
+    colBackgroundActive: Appearance.colors.colMenuButtonActive
     property color colText: toggled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer1
 
     contentItem: Item {

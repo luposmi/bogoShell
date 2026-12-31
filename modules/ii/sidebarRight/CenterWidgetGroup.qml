@@ -13,7 +13,7 @@ Rectangle {
     signal focusRequested()
 
     radius: Appearance.rounding.small
-    color: Appearance.colors.colLayer1
+    color: Appearance.colors.colMenuSection
 
     readonly property real neededHeight: notificationList.neededHeight + notificationList.anchors.margins * 2
 

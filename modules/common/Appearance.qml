@@ -160,7 +160,8 @@ Singleton {
     }
 
     colors: QtObject {
-        property color colSubtext: m3colors.m3outline
+        property color colSubtext: m3colors.m3onSurfaceVariant // Labels, dates and small icons
+        property color colSubtextDim: ColorUtils.transparentize(colSubtext, 0.2) // Days outside the month
         // Layer 0
         property color colLayer0Base: {
             const extraTint = Config.options.appearance.extraBackgroundTint ? 0.01 * (1 - root.occupiedThemeBlend) : 0;
@@ -168,9 +169,14 @@ Singleton {
         }
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
         property color colBarBackground: ColorUtils.transparentize(m3colors.m3surfaceContainerLow, root.backgroundTransparency)
-        property color colMenuBackground: ColorUtils.transparentize(m3colors.m3surfaceContainerLow, 0.48)
+        property color colMenuBackground: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, 0.29) // Without sections: as dark as a section in colMenuWindow
         property color colMenuChrome: ColorUtils.transparentize(m3colors.m3surface, 0.16)
         property color colMenuChromeOverlay: ColorUtils.transparentize(m3colors.m3surfaceContainerLowest, 0.34)
+        property color colMenuWindow: ColorUtils.transparentize(m3colors.m3surfaceContainer, 0.44) // Behind sections, just light enough to show them on black
+        property color colMenuSection: ColorUtils.transparentize(m3colors.darkmode ? "#000000" : m3colors.m3surfaceContainerLowest, 0.66) // Large areas in a menu
+        property color colMenuButton: ColorUtils.transparentize(m3colors.m3surfaceContainer, 0.2) // Buttons and cards in a section: lighter than it on black, darker on white
+        property color colMenuButtonHover: ColorUtils.transparentize(m3colors.m3surfaceContainerHighest, 0.2)
+        property color colMenuButtonActive: ColorUtils.transparentize(m3colors.m3surfaceBright, 0.1)
         property color colMenuBorder: ColorUtils.transparentize(m3colors.m3outline, 0.25)
         property color colOnLayer0: m3colors.m3onBackground
         property color colLayer0Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.9, root.contentTransparency))

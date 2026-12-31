@@ -191,7 +191,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: lightContent.implicitHeight + 8
                         radius: Appearance.rounding.verysmall
-                        color: lightRow.selected ? "transparent" : Appearance.colors.colMenuChromeOverlay
+                        color: lightRow.selected ? "transparent" : Appearance.colors.colMenuButton
                         border.width: 0
                         opacity: lightRow.lightData.available ? 1 : 0.5
 

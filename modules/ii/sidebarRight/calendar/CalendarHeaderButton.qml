@@ -18,9 +18,9 @@ RippleButton {
 
     background.anchors.fill: button
     buttonRadius: Appearance.rounding.verysmall
-    colBackground: Appearance.colors.colMenuChromeOverlay
-    colBackgroundHover: Appearance.colors.colLayer2Hover
-    colRipple: Appearance.colors.colLayer2Active
+    colBackground: Appearance.colors.colMenuButton
+    colBackgroundHover: Appearance.colors.colMenuButtonHover
+    colRipple: Appearance.colors.colMenuButtonActive
 
     contentItem: StyledText {
         text: buttonText

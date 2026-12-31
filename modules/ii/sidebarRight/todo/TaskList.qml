@@ -97,8 +97,8 @@ Item {
                 implicitHeight: todoRow.implicitHeight + 12
                 color: todoItem.selected ? "transparent"
                     : itemMouse.containsMouse
-                        ? Appearance.colors.colLayer1Hover
-                        : Appearance.colors.colMenuChromeOverlay
+                        ? Appearance.colors.colMenuButtonHover
+                        : Appearance.colors.colMenuButton
                 radius: Appearance.rounding.verysmall
 
                 SelectionHighlight {
@@ -182,13 +182,13 @@ Item {
             MaterialSymbol {
                 Layout.alignment: Qt.AlignHCenter
                 iconSize: 48
-                color: Appearance.m3colors.m3outline
+                color: Appearance.colors.colSubtext
                 text: root.emptyPlaceholderIcon
             }
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
                 font.pixelSize: Appearance.font.pixelSize.normal
-                color: Appearance.m3colors.m3outline
+                color: Appearance.colors.colSubtext
                 horizontalAlignment: Text.AlignHCenter
                 text: root.emptyPlaceholderText
             }

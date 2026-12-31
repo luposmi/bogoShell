@@ -8,6 +8,7 @@ RippleButton {
     property string day
     property int isToday
     property bool bold
+    property color quietColor: Appearance.colors.colSubtextDim // For isToday -1: days of other months
     property var cellDate: null
 
     signal dayClicked(date clickedDate)
@@ -32,7 +33,7 @@ RippleButton {
         font.weight: bold ? Font.Bold : Font.Normal
         color: (isToday == 1) ? Appearance.m3colors.m3onPrimary : 
             (isToday == 0) ? Appearance.colors.colOnLayer1 : 
-            Appearance.colors.colOutlineVariant
+            button.quietColor
 
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)

@@ -530,9 +530,9 @@ Item {
                 implicitWidth: 32
                 implicitHeight: 32
                 buttonRadius: Appearance.rounding.verysmall
-                colBackground: Appearance.colors.colMenuChromeOverlay
-                colBackgroundHover: Appearance.colors.colLayer2Hover
-                colRipple: Appearance.colors.colLayer2Active
+                colBackground: Appearance.colors.colMenuButton
+                colBackgroundHover: Appearance.colors.colMenuButtonHover
+                colRipple: Appearance.colors.colMenuButtonActive
                 onClicked: root.backRequested()
                 contentItem: MaterialSymbol {
                     anchors.centerIn: parent
@@ -616,9 +616,9 @@ Item {
                 implicitHeight: 28
                 implicitWidth: todayLabel.implicitWidth + 16
                 buttonRadius: Appearance.rounding.verysmall
-                colBackground: Appearance.colors.colMenuChromeOverlay
-                colBackgroundHover: Appearance.colors.colLayer2Hover
-                colRipple: Appearance.colors.colLayer2Active
+                colBackground: Appearance.colors.colMenuButton
+                colBackgroundHover: Appearance.colors.colMenuButtonHover
+                colRipple: Appearance.colors.colMenuButtonActive
                 onClicked: root.jumpToToday()
                 contentItem: StyledText {
                     id: todayLabel
@@ -636,9 +636,9 @@ Item {
                 implicitWidth: weekToggleRow.implicitWidth + 16
                 buttonRadius: Appearance.rounding.verysmall
                 toggled: root.weekMode
-                colBackground: Appearance.colors.colMenuChromeOverlay
-                colBackgroundHover: Appearance.colors.colLayer2Hover
-                colRipple: Appearance.colors.colLayer2Active
+                colBackground: Appearance.colors.colMenuButton
+                colBackgroundHover: Appearance.colors.colMenuButtonHover
+                colRipple: Appearance.colors.colMenuButtonActive
                 colBackgroundToggled: Appearance.colors.colPrimaryContainer
                 colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
                 colRippleToggled: Appearance.colors.colPrimaryContainerActive
@@ -670,7 +670,7 @@ Item {
                 implicitHeight: 30
                 buttonRadius: Appearance.rounding.verysmall
                 toggled: root.showDueTasks
-                colBackground: Appearance.colors.colMenuChromeOverlay
+                colBackground: Appearance.colors.colMenuButton
                 colBackgroundToggled: Appearance.colors.colPrimaryContainer
                 colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
                 Accessible.name: Translation.tr("Toggle due tasks")
@@ -719,9 +719,9 @@ Item {
                 implicitWidth: 30
                 implicitHeight: 30
                 buttonRadius: Appearance.rounding.verysmall
-                colBackground: Appearance.colors.colMenuChromeOverlay
-                colBackgroundHover: Appearance.colors.colLayer2Hover
-                colRipple: Appearance.colors.colLayer2Active
+                colBackground: Appearance.colors.colMenuButton
+                colBackgroundHover: Appearance.colors.colMenuButtonHover
+                colRipple: Appearance.colors.colMenuButtonActive
                 onClicked: root.shiftPeriod(-1)
                 contentItem: MaterialSymbol {
                     anchors.centerIn: parent
@@ -738,9 +738,9 @@ Item {
                 implicitWidth: 30
                 implicitHeight: 30
                 buttonRadius: Appearance.rounding.verysmall
-                colBackground: Appearance.colors.colMenuChromeOverlay
-                colBackgroundHover: Appearance.colors.colLayer2Hover
-                colRipple: Appearance.colors.colLayer2Active
+                colBackground: Appearance.colors.colMenuButton
+                colBackgroundHover: Appearance.colors.colMenuButtonHover
+                colRipple: Appearance.colors.colMenuButtonActive
                 onClicked: root.shiftPeriod(1)
                 contentItem: MaterialSymbol {
                     anchors.centerIn: parent
@@ -757,9 +757,9 @@ Item {
                 implicitWidth: 30
                 implicitHeight: 30
                 buttonRadius: Appearance.rounding.verysmall
-                colBackground: Appearance.colors.colMenuChromeOverlay
-                colBackgroundHover: Appearance.colors.colLayer2Hover
-                colRipple: Appearance.colors.colLayer2Active
+                colBackground: Appearance.colors.colMenuButton
+                colBackgroundHover: Appearance.colors.colMenuButtonHover
+                colRipple: Appearance.colors.colMenuButtonActive
                 enabled: !Calendar.loading
                 opacity: Calendar.loading ? 0.55 : 1.0
                 onClicked: Calendar.refresh(true)
@@ -783,7 +783,7 @@ Item {
             radius: Appearance.rounding.verysmall
             color: Calendar.error.length > 0
                 ? ColorUtils.transparentize(Appearance.colors.colErrorContainer, 0.35)
-                : Appearance.colors.colMenuChromeOverlay
+                : Appearance.colors.colMenuButton
             border.width: 1
             border.color: Calendar.error.length > 0
                 ? ColorUtils.transparentize(Appearance.colors.colError, 0.5)
@@ -836,7 +836,7 @@ Item {
                             radius: Appearance.rounding.full
                             color: dayHeaderCell.modelData.isToday
                                 ? Appearance.colors.colPrimary
-                                : (dayHeaderMouse.containsMouse ? Appearance.colors.colMenuChromeOverlay : "transparent")
+                                : (dayHeaderMouse.containsMouse ? Appearance.colors.colMenuButton : "transparent")
                             border.width: root.inspectMode && dayHeaderCell.modelData.isSelected ? 2 : 0
                             border.color: Appearance.colors.colSecondary
 
@@ -1517,7 +1517,7 @@ Item {
             Layout.fillWidth: true
             implicitHeight: shortcutFlow.implicitHeight + 12
             radius: Appearance.rounding.verysmall
-            color: Appearance.colors.colMenuChromeOverlay
+            color: Appearance.colors.colMenuButton
 
             Flow {
                 id: shortcutFlow

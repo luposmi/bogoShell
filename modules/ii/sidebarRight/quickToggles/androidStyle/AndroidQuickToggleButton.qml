@@ -81,12 +81,12 @@ GroupButton {
     horizontalPadding: 3
     verticalPadding: 3
 
-    colBackground: Appearance.colors.colMenuChromeOverlay
-    colBackgroundHover: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25)
-    colBackgroundActive: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20)
-    colBackgroundToggled: splitStyle ? Appearance.colors.colMenuChromeOverlay : Appearance.colors.colPrimary
-    colBackgroundToggledHover: splitStyle ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.25) : Appearance.colors.colPrimaryHover
-    colBackgroundToggledActive: splitStyle ? ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, 0.20) : Appearance.colors.colPrimaryActive
+    colBackground: Appearance.colors.colMenuButton
+    colBackgroundHover: Appearance.colors.colMenuButtonHover
+    colBackgroundActive: Appearance.colors.colMenuButtonActive
+    colBackgroundToggled: splitStyle ? Appearance.colors.colMenuButton : Appearance.colors.colPrimary
+    colBackgroundToggledHover: splitStyle ? Appearance.colors.colMenuButtonHover : Appearance.colors.colPrimaryHover
+    colBackgroundToggledActive: splitStyle ? Appearance.colors.colMenuButtonActive : Appearance.colors.colPrimaryActive
     buttonRadius: Appearance.rounding.verysmall
     buttonRadiusPressed: Appearance.rounding.unsharpenmore
     property color colText: (toggled && !splitStyle && enabled) ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)

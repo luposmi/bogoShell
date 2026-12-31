@@ -18,7 +18,8 @@ Singleton {
     property var customOccupiedMap: ({})
 
     // Background and neutral surface tokens neutralized when a window occupies
-    // the active workspace (accent tokens like primary/secondary/tertiary stay intact).
+    // the active workspace (accent tokens like primary/secondary/tertiary and the small text in
+    // m3onSurfaceVariant stay intact).
     readonly property var backgroundColorKeys: [
         "m3background",
         "m3surface",
@@ -35,8 +36,7 @@ Singleton {
         "m3inverseSurface",
         "m3inverseOnSurface",
         "m3onBackground",
-        "m3onSurface",
-        "m3onSurfaceVariant"
+        "m3onSurface"
     ]
 
     readonly property string occupiedMode: Config.options?.appearance?.occupiedTheme?.mode ?? "neutralizeBackground"

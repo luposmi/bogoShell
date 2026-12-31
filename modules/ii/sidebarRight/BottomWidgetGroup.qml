@@ -12,7 +12,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     radius: Appearance.rounding.small
-    color: Appearance.colors.colLayer1
+    color: Appearance.colors.colMenuSection
     clip: true
 
     SectionFocusFrame {

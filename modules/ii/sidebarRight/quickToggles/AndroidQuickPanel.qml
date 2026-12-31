@@ -12,7 +12,7 @@ import "../../../common/functions/stable_entries.js" as StableEntries
 Rectangle {
     id: root
     radius: Appearance.rounding.small
-    color: Appearance.colors.colLayer1
+    color: Appearance.colors.colMenuSection
 
     signal openAudioOutputDialog()
     signal openAudioInputDialog()
