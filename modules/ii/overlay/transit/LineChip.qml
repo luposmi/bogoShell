@@ -17,6 +17,11 @@ Rectangle {
     StyledText {
         id: chipText
         anchors.centerIn: parent
+        width: Math.max(0, chip.width - 4)
+        horizontalAlignment: Text.AlignHCenter
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 8
+        elide: Text.ElideRight
         text: chip.line
         font.pixelSize: chip.pixelSize
         font.weight: Font.Bold

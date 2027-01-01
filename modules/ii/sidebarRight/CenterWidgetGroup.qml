@@ -14,6 +14,8 @@ Rectangle {
     property bool timerTabVisible: false
     signal focusRequested()
     signal openTimerRequested()
+    signal openMusicRequested()
+    signal openTrainRequested()
 
     radius: Appearance.rounding.small
     color: Appearance.colors.colMenuSection
@@ -22,6 +24,10 @@ Rectangle {
 
     function resetSelection() {
         notificationList.resetSelection();
+    }
+
+    function handleMusicKey(key) {
+        return notificationList.handleMusicKey(key);
     }
 
     function moveSelection(delta) {
@@ -37,7 +43,7 @@ Rectangle {
     }
 
     SectionTint { // While the keys go here, as in the bottom section
-        visible: root.focused && !MenuFocus.withoutKeyboard(root.QsWindow.window)
+        shown: root.focused && !MenuFocus.withoutKeyboard(root.QsWindow.window)
         radius: root.radius
     }
 
@@ -50,6 +56,8 @@ Rectangle {
         timerTabVisible: root.timerTabVisible
         onFocusRequested: root.focusRequested()
         onOpenTimerRequested: root.openTimerRequested()
+        onOpenMusicRequested: root.openMusicRequested()
+        onOpenTrainRequested: root.openTrainRequested()
     }
 
     // Pass-through press detector so clicking anywhere in the notifications area

@@ -28,7 +28,6 @@ Item {
     property bool showWifiDialog: false
     property bool closeSidebarOnDialogDismiss: false
     property bool closeSidebarOnCalendarDismiss: false
-    property bool editMode: false
     property bool showShortcutHints: false
     property string focusSection: "notifications" // "notifications" | "bottom"
     readonly property bool outerShortcutHintsVisible: root.showShortcutHints && root.focusSection === "notifications"
@@ -104,7 +103,7 @@ Item {
     }
 
     function handleShortcutKey(event) {
-        if (root.anyDialogOpen || root.editMode)
+        if (root.anyDialogOpen)
             return false;
         const focused = root.QsWindow?.window?.activeFocusItem;
         if (focused && focused.cursorPosition !== undefined && focused.text !== undefined)
@@ -133,6 +132,8 @@ Item {
                 centerWidgetGroup.moveSelection(-1);
                 return true;
             }
+            if (centerWidgetGroup.handleMusicKey(event.key))
+                return true;
             if (event.key === Qt.Key_Space) {
                 centerWidgetGroup.toggleSelectedExpanded();
                 return true;
@@ -271,7 +272,6 @@ Item {
                 Layout.fillWidth: !capWidth
                 Layout.preferredWidth: capWidth ? root.fiveDayInnerWidth : -1
 
-                editMode: root.editMode
                 extended: root.weekViewOpen
                 showShortcutHints: root.outerShortcutHintsVisible
 
@@ -313,6 +313,15 @@ Item {
                 onFocusRequested: {
                     bottomWidgetGroup.exitFocusMode();
                     root.focusSection = "notifications";
+                }
+                onOpenMusicRequested: {
+                    GlobalStates.musicPlayerScreen = root.QsWindow.window?.screen ?? null;
+                    GlobalStates.sidebarRightOpen = false;
+                    Qt.callLater(() => GlobalStates.musicPlayerOpen = true);
+                }
+                onOpenTrainRequested: {
+                    GlobalStates.sidebarRightOpen = false;
+                    Qt.callLater(Transit.openPinnedDeparture);
                 }
                 onOpenTimerRequested: {
                     root.closeSidebarOnCalendarDismiss = false;
@@ -499,14 +508,6 @@ Item {
                 onClicked: root.showShortcutHints = !root.showShortcutHints
                 StyledToolTip {
                     text: Translation.tr("Toggle keyboard shortcut hints (?)")
-                }
-            }
-            SidebarActionButton {
-                toggled: root.editMode
-                buttonIcon: "edit"
-                onClicked: root.editMode = !root.editMode
-                StyledToolTip {
-                    text: Translation.tr("Edit quick toggles") + (root.editMode ? Translation.tr("\nLMB to enable/disable\nRMB to toggle size\nScroll to swap position") : "")
                 }
             }
             SidebarActionButton {

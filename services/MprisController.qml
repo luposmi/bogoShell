@@ -41,6 +41,20 @@ Singleton {
             !(player.dbusName?.endsWith('.mpd') && !player.dbusName.endsWith('MediaPlayer2.mpd')));
     }
 
+	/**
+	 * A player appeared, started or stopped. The one that plays is shown, and our own music before a browser tab that
+	 * plays something too. One that stops stays, unless another still plays.
+	 */
+	function follow(player) {
+		const tracked = root.trackedPlayer;
+		if (player === tracked || tracked == null) {
+			root.trackedPlayer = player.isPlaying ? player
+				: Mpris.players.values.find(other => other.isPlaying && root.isRealPlayer(other)) ?? player;
+		} else if (player.isPlaying && root.isRealPlayer(player) && !(tracked.isPlaying && Music.owns(tracked) && !Music.owns(player))) {
+			root.trackedPlayer = player;
+		}
+	}
+
 	// Original stuff from fox below
 	Instantiator {
 		model: Mpris.players;
@@ -50,15 +64,14 @@ Singleton {
 			target: modelData;
 
 			Component.onCompleted: {
-				if (root.trackedPlayer == null || modelData.isPlaying) {
-					root.trackedPlayer = modelData;
-				}
+				if (root.trackedPlayer == null || modelData.isPlaying)
+					root.follow(modelData);
 			}
 
 			Component.onDestruction: {
 				if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
 					for (const player of Mpris.players.values) {
-						if (player.playbackState.isPlaying) {
+						if (player.isPlaying) {
 							root.trackedPlayer = player;
 							break;
 						}
@@ -71,7 +84,7 @@ Singleton {
 			}
 
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
+				root.follow(modelData);
 			}
 		}
 	}

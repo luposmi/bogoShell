@@ -102,7 +102,7 @@ ShellRoot {
                 root.check(w.adding === "" && Transit.routes.length === 1, "the route is added");
                 root.routeKey = Transit.routes[0].key;
                 root.check(!Transit.routes[0].favorite, "not starred yet");
-                root.check(!indicator.visible, "the bar shows starred routes only");
+                root.check(!indicator.visible, "the bar stays hidden without a pinned train");
                 root.phase = 3;
             } else if (root.phase === 3) { // Its connections arrive
                 const result = Transit.results[root.routeKey];
@@ -111,7 +111,7 @@ ShellRoot {
                 root.check(result.items[0].lines.length > 0 && result.items[0].arrival > result.items[0].departure, "connections are read");
                 root.key(Qt.Key_F);
                 root.check(Transit.routes[0].favorite, "f stars it");
-                root.check(indicator.visible, "the bar shows the starred route");
+                root.check(!indicator.visible, "starring alone does not show in the bar");
                 root.key(Qt.Key_W);
                 root.key(Qt.Key_W);
                 root.check(Transit.routes[0].walk === 2, "w adds walking time");
@@ -126,6 +126,24 @@ ShellRoot {
             } else if (root.phase === 4) {
                 if (!(Transit.results[Transit.extraKeys[0]]?.updated > 0))
                     return;
+                root.key(Qt.Key_Space);
+                const first = w.picker.selected;
+                root.check(first && first.source.key === Transit.extraKeys[0], "picker uses reversed route");
+                root.key(Qt.Key_Return);
+                root.check(Transit.pinnedDeparture?.line === first.line && Transit.pinnedDeparture.planned === first.planned,
+                    "pin uses first ride, independent of walk time");
+                root.check(indicator.visible, "pin shows in the bar");
+                root.key(Qt.Key_Space);
+                root.key(Qt.Key_S);
+                root.check(Transit.extraKeys.length === 0 && Transit.watchedKeys.includes(first.source.key), "pin keeps reversed query");
+                Transit.openPinnedDeparture();
+                root.phase = 41;
+            } else if (root.phase === 41) {
+                root.check(w.picking && w.picker.source.key === Transit.pinnedDeparture.source.key && Transit.isPinned(w.picker.selected),
+                    "reopening the pin restores reversed direction and selected train");
+                root.key(Qt.Key_Return);
+                root.key(Qt.Key_Escape);
+                root.check(!Transit.pinnedDeparture && !indicator.visible && Transit.routes[0].walk === 2, "unpinning hides bar indicator and preserves walking time");
                 root.key(Qt.Key_S);
                 root.check(Transit.extraKeys.length === 0, "s again goes back");
                 // Stations

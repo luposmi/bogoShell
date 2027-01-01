@@ -105,13 +105,117 @@ function delayMinutes(planned, estimated) {
     return planned !== null && estimated !== null ? Math.round((estimated - planned) / 60000) : null;
 }
 
+// EFA often identifies a platform instead of the stop. Platform changes must not break a pin.
+function identity(location, transport) {
+    const stop = location?.parent?.type === "stop" ? location.parent : location;
+    const props = transport?.properties ?? {};
+    return {
+        stopId: stop?.type === "stop" ? stop.id : stop?.properties?.stopId,
+        stopName: stop?.name ?? "",
+        directionId: transport?.destination?.id,
+        realtimeId: props.RealtimeTripId,
+        avmsId: props.AVMSTripID,
+        tripCode: props.tripCode,
+    };
+}
+
+// Project a journey onto its first actual ride. Its later transfers and walking time
+// have no bearing on the identity or countdown of the train being boarded.
+function boarding(item, source) {
+    const ride = item.legs?.find(leg => !leg.walk);
+    if (item.legs && (!ride || ride.departurePlanned == null))
+        return null;
+    const event = ride ? Object.assign({}, ride.identity, {
+        line: ride.line, mode: ride.mode, destination: ride.towards,
+        planned: ride.departurePlanned, estimated: ride.departureEstimated,
+        delay: ride.departureDelay, platform: ride.fromPlatform, platformChanged: ride.fromPlatformChanged,
+        notices: ride.notices, cancelled: ride.cancelled,
+    }) : item;
+    return Object.assign({}, event, { stopId: event.stopId || source.id, stopName: event.stopName || source.name, source });
+}
+
+function normalized(value) {
+    return String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function sameDeparture(a, b) {
+    // Include the planned occurrence even for a strong ID. Codes are reused across
+    // service days and a circular trip can visit its boarding stop more than once.
+    if (!a || !b || !a.stopId || a.stopId !== b.stopId || a.planned == null || a.planned !== b.planned)
+        return false;
+    let strong = false;
+    for (const field of ["realtimeId", "avmsId"]) {
+        if (a[field] && b[field]) {
+            if (a[field] !== b[field])
+                return false;
+            strong = true;
+        }
+    }
+    if (strong)
+        return true;
+    if (!a.line || normalized(a.line) !== normalized(b.line))
+        return false;
+    if (a.tripCode != null && b.tripCode != null)
+        return String(a.tripCode) === String(b.tripCode);
+    if (a.directionId && b.directionId)
+        return a.directionId === b.directionId;
+    return !!a.destination && normalized(a.destination) === normalized(b.destination);
+}
+
+function boardings(items, source) {
+    const result = [];
+    for (const item of items) {
+        const event = boarding(item, source);
+        // Different transfer choices can use the very same first train.
+        if (event && (!item.legs || !result.some(other => sameDeparture(other, event))))
+            result.push(event);
+    }
+    return result;
+}
+
+function departureTime(event) {
+    return event.estimated ?? event.planned;
+}
+
+function minutesLeft(event, now) {
+    return Math.max(0, Math.floor((departureTime(event) - now) / 60000));
+}
+
+function updatePin(pin, items) {
+    const source = pin.watchKey === pin.source.key ? pin.source : { id: pin.stopId, name: pin.stopName };
+    let matches = boardings(items ?? [], source).filter(event => sameDeparture(pin, event));
+    // A second service at the same time may have no live IDs. Prefer an explicit
+    // match, but never choose between equally plausible candidates by list order.
+    for (const field of ["realtimeId", "avmsId", "tripCode"]) {
+        if (pin[field] != null && matches.length > 1) {
+            const exact = matches.filter(event => event[field] != null && String(event[field]) === String(pin[field]));
+            if (exact.length)
+                matches = exact;
+        }
+    }
+    if (matches.length !== 1) {
+        const fallback = items && pin.watchKey.startsWith("route:") && pin.stopId;
+        return Object.assign({}, pin, { stale: true, watchKey: fallback ? stationKey(pin.stopId) : pin.watchKey });
+    }
+    const event = matches[0];
+    const lostEstimate = event.estimated == null && pin.estimated != null;
+    return Object.assign({}, pin, {
+        estimated: lostEstimate ? pin.estimated : event.estimated,
+        delay: lostEstimate ? pin.delay : event.delay, stale: lostEstimate,
+        platform: event.platform || pin.platform, platformChanged: event.platform ? event.platformChanged : pin.platformChanged,
+        cancelled: event.cancelled, notices: event.notices,
+        realtimeId: pin.realtimeId || event.realtimeId, avmsId: pin.avmsId || event.avmsId,
+        tripCode: pin.tripCode ?? event.tripCode,
+    });
+}
+
 function parseDepartures(data) {
     return (data?.stopEvents ?? []).map(event => {
         const transportation = event.transportation ?? {};
         const planned = time(event.departureTimePlanned);
         const estimated = time(event.departureTimeEstimated);
         const where = platform(event.location);
-        return {
+        return Object.assign(identity(event.location, transportation), {
             key: `${transportation.id ?? lineName(transportation)}@${event.departureTimePlanned}`,
             line: lineName(transportation),
             mode: mode(transportation),
@@ -123,7 +227,7 @@ function parseDepartures(data) {
             delay: delayMinutes(planned, estimated),
             cancelled: cancelled(event),
             notices: notices(event.infos),
-        };
+        });
     }).filter(departure => departure.planned !== null);
 }
 
@@ -137,6 +241,8 @@ function parseLeg(leg) {
     const from = platform(leg.origin);
     const to = platform(leg.destination);
     return {
+        identity: identity(leg.origin, transportation),
+        departureEstimated: departureEstimated,
         mode: legMode,
         walk: legMode === "walk",
         line: legMode === "walk" ? "" : lineName(transportation),

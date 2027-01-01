@@ -1,7 +1,9 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.modules.common
+import qs.modules.ii.overlay
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -11,7 +13,7 @@ import "../modules/ii/overlay/transit/transit.js" as TransitData
  * Connections and departures from the KVV journey planner (EFA) for the departures widget and the
  * bar. Routes (start -> stop) and stations added in the widget last until the shell restarts;
  * favorites are kept on this computer (state directory, transit.json). Results are fetched one
- * request at a time and refreshed while something shows them (widgetActive, the bar).
+ * request at a time while the widget or a pinned departure needs them.
  */
 Singleton {
     id: root
@@ -30,13 +32,76 @@ Singleton {
     property bool widgetActive: false // The widget is shown: refresh everything it lists
     property list<string> extraKeys: [] // More keys the widget shows (routes the other way round)
 
-    readonly property var barRoute: Config.options.transit.barIndicator ? (root.routes.find(route => route.favorite) ?? null) : null
+    // One session-only boarding event. source.key is the actual query (possibly reversed),
+    // source.cardKey identifies the saved card, and watchKey can fall back to the stop board.
+    property var pinnedDeparture: null
+    property int pinGeneration: 0
+    property bool openPinPending: false
+
+    function isPinned(event) {
+        return TransitData.sameDeparture(root.pinnedDeparture, event);
+    }
+    function clearPin() {
+        root.pinGeneration++;
+        root.openPinPending = false;
+        root.pinnedDeparture = null;
+    }
+    function togglePin(event) {
+        if (root.isPinned(event)) {
+            root.clearPin();
+        } else if (event?.stopId && event.planned != null && !event.cancelled && TransitData.departureTime(event) > Date.now()) {
+            root.pinGeneration++;
+            root.pinnedDeparture = Object.assign({}, event, {
+                watchKey: event.source.key, stale: !!root.results[event.source.key]?.error,
+            });
+        }
+    }
+    function expirePin() {
+        if (root.pinnedDeparture && root.now >= TransitData.departureTime(root.pinnedDeparture) + 30000)
+            root.clearPin();
+    }
+    function openPinnedDeparture() {
+        if (!root.pinnedDeparture)
+            return;
+        const overlay = Persistent.states.overlay;
+        if (!overlay.open.includes("departures"))
+            overlay.open = [...overlay.open, "departures"];
+        OverlayContext.focusedWidget = "departures";
+        GlobalStates.overlayOpen = true;
+        // The overlay loader can instantiate Departures after this call.
+        root.openPinPending = true;
+    }
+
+    function timeText(event) {
+        const planned = TransitData.clock(event.planned);
+        return event.delay ? planned + " → " + TransitData.clock(event.estimated) : planned;
+    }
+    function statusText(event) {
+        if (event.cancelled)
+            return Translation.tr("Cancelled");
+        if (event.stale)
+            return Translation.tr("Last known");
+        if (event.delay)
+            return Translation.tr("%1 min").arg((event.delay > 0 ? "+" : "") + event.delay);
+        return event.estimated == null ? Translation.tr("Scheduled") : Translation.tr("On time");
+    }
+    function statusColor(event) {
+        if (event.cancelled || event.stale)
+            return Appearance.colors.colError;
+        if (TransitData.departureTime(event) - root.now <= 120000)
+            return Appearance.colors.colTertiary;
+        return event.delay > 0 ? Appearance.colors.colError : Appearance.colors.colPrimary;
+    }
+    function stopText(event) {
+        return event.stopName + (event.platform ? "  ·  " + Translation.tr("Platform %1").arg(event.platform) : "");
+    }
 
     readonly property list<string> watchedKeys: {
         const keys = root.widgetActive ? [...root.routes.map(route => route.key), ...root.stations.map(station => station.key), ...root.extraKeys] : [];
-        if (root.barRoute && !keys.includes(root.barRoute.key))
-            keys.push(root.barRoute.key);
-        return keys;
+        const watch = root.pinnedDeparture?.watchKey;
+        if (watch && !keys.includes(watch))
+            keys.push(watch);
+        return Array.from(new Set(keys));
     }
     onWatchedKeysChanged: Qt.callLater(root.poll)
 
@@ -176,7 +241,7 @@ Singleton {
     function next() {
         if (root.current || root.queue.length === 0)
             return;
-        root.current = root.queue[0];
+        root.current = Object.assign({}, root.queue[0], { generation: root.pinGeneration });
         root.queue = root.queue.slice(1);
         if (root.current.key === "search")
             root.searching = true;
@@ -210,6 +275,10 @@ Singleton {
             } catch (e) {
                 items = null;
             }
+            if (request.key === root.pinnedDeparture?.watchKey && request.generation === root.pinGeneration) {
+                root.pinnedDeparture = TransitData.updatePin(root.pinnedDeparture, items);
+                root.expirePin();
+            }
             if (items)
                 root.setResult(request.key, { items: items, updated: Date.now(), error: "", loading: false });
             else
@@ -229,7 +298,8 @@ Singleton {
     function interval(key) {
         const items = root.results[key]?.items ?? [];
         const now = Date.now();
-        const soon = items.some(item => item.departure ?? item.estimated ?? item.planned) && items.some(item => {
+        const pinSoon = root.pinnedDeparture?.watchKey === key && TransitData.departureTime(root.pinnedDeparture) - now <= 600000;
+        const soon = pinSoon || items.some(item => {
             const leaves = item.departure ?? item.estimated ?? item.planned;
             return leaves > now && leaves - now < 10 * 60000;
         });
@@ -255,9 +325,10 @@ Singleton {
 
     // The clock for "in N min": once a second while something is shown, the bar's every 15 s is enough
     property real now: Date.now()
+    onNowChanged: root.expirePin()
     Timer {
         running: root.watchedKeys.length > 0
-        interval: root.widgetActive ? 1000 : 15000
+        interval: root.widgetActive || (root.pinnedDeparture && TransitData.departureTime(root.pinnedDeparture) - root.now <= 600000) ? 1000 : 15000
         repeat: true
         triggeredOnStart: true
         onTriggered: root.now = Date.now()

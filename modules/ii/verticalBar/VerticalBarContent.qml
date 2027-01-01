@@ -15,6 +15,7 @@ Item { // Bar content region
 
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
+    property bool dividerShown: true // Beside the windows
 
     function refreshUpdates() {
         updateReminder.refresh();
@@ -29,7 +30,7 @@ Item { // Bar content region
     }
 
     Rectangle { // Beside the windows. The background itself is VerticalBarBackground, in a window below.
-        visible: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 0
+        visible: root.dividerShown && Config.options.bar.showBackground && Config.options.bar.cornerStyle === 0
         anchors {
             top: parent.top
             bottom: parent.bottom
@@ -85,13 +86,14 @@ Item { // Bar content region
                 }
             }
 
-            Bar.BarGroup { // The next train of the first starred route
-                visible: transitIndicator.visible
+            Bar.BarGroup { // The pinned train
+                visible: !!Transit.pinnedDeparture
                 Layout.alignment: Qt.AlignHCenter
                 padding: 4
                 VerticalTransit {
-                    id: transitIndicator
-                    Layout.fillWidth: true
+                    id: pinnedTransit
+                    objectName: "pinnedTransit"
+                    Layout.alignment: Qt.AlignHCenter
                     Layout.fillHeight: false
                 }
             }
@@ -214,7 +216,9 @@ Item { // Bar content region
             }
 
             Item {
+                id: topSpace
                 Layout.fillHeight: true
+                Layout.fillWidth: true
             }
         }
     }
@@ -226,6 +230,7 @@ Item { // Bar content region
 
         Bar.Workspaces {
             id: workspacesWidget
+            objectName: "barWorkspaces"
             width: Appearance.sizes.verticalBarWidth
             MouseArea {
                 // Right-click to toggle overview
@@ -259,6 +264,7 @@ Item { // Bar content region
             spacing: 8
 
             Item {
+                id: bottomSpace
                 Layout.fillWidth: true
                 Layout.fillHeight: true
             }

@@ -21,6 +21,8 @@ Singleton {
     property var clockPopupScreen: null
     property bool sidebarRightOpen: false
     property bool mediaControlsOpen: false
+    property bool musicPlayerOpen: false
+    property var musicPlayerScreen: null
     property bool osdBrightnessOpen: false
     property bool osdVolumeOpen: false
     property bool oskOpen: false

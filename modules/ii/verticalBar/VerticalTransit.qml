@@ -1,99 +1,143 @@
 import qs
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import qs.modules.ii.bar as Bar
-import qs.modules.ii.overlay
 import qs.modules.ii.overlay.transit
 import "../overlay/transit/transit.js" as TransitData
 
-// The next connection of the first starred route: its first line and the minutes until it leaves
-// (until you have to leave, with a walking time). Click: the departures widget.
+// Shows the currently pinned KVV departure in the vertical bar as a unified
+// two-part badge: flush line-colored top cap joined to a dark countdown body.
 MouseArea {
     id: root
-    readonly property var route: Transit.barRoute
-    readonly property var result: route ? Transit.results[route.key] ?? null : null
-    readonly property list<var> trips: route ? TransitData.reachable(result?.items ?? [], Transit.now, route.walk) : []
-    readonly property var next: trips[0] ?? null
-    readonly property real leaves: next ? next.departure - (route.walk ?? 0) * 60000 : 0
-    readonly property int minutes: next ? Math.max(0, Math.floor((leaves - Transit.now) / 60000)) : 0
+    readonly property alias ticket: barTicket
+    readonly property alias ticketVisible: ticketPopup.active
+    readonly property var pin: Transit.pinnedDeparture
+    readonly property var lineColors: TransitData.lineColor(pin?.line ?? "", pin?.mode ?? "train")
+    readonly property int minutes: pin ? TransitData.minutesLeft(pin, Transit.now) : 0
+    readonly property bool urgent: !!pin && TransitData.departureTime(pin) - Transit.now <= 120000
+    readonly property bool hasError: !!pin && (pin.cancelled || pin.stale || (pin.delay ?? 0) > 0)
+    readonly property bool showDelay: !!pin?.delay && !pin.cancelled && !pin.stale
+    readonly property bool showStatusIcon: !!pin && !showDelay && (pin.cancelled || pin.stale || urgent)
+    readonly property color statusAccent: !pin ? Appearance.colors.colOnLayer1
+        : pin.cancelled || pin.stale ? Appearance.colors.colError
+        : urgent ? Appearance.colors.colTertiary
+        : (pin.delay ?? 0) > 0 ? Appearance.colors.colError
+        : Appearance.colors.colOnSurface
+    readonly property color frameBorder: root.hasError ? ColorUtils.transparentize(Appearance.colors.colError, 0.45)
+        : root.urgent ? ColorUtils.transparentize(Appearance.colors.colTertiary, 0.35)
+        : root.containsMouse ? Appearance.colors.colOutline
+        : Appearance.colors.colOutlineVariant
 
-    visible: route !== null && next !== null
-    implicitWidth: Appearance.sizes.verticalBarWidth
-    implicitHeight: visible ? content.implicitHeight + 8 : 0
-    hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    visible: !!pin
+    implicitWidth: 36
+    implicitHeight: badgeColumn.implicitHeight
+    hoverEnabled: true
     acceptedButtons: Qt.LeftButton
     cursorShape: Qt.PointingHandCursor
 
-    onPressed: event => {
-        if (!Persistent.states.overlay.open.includes("departures"))
-            Persistent.states.overlay.open = [...Persistent.states.overlay.open, "departures"];
-        Persistent.states.overlay.departures.tab = 0;
-        OverlayContext.focusedWidget = "departures";
-        GlobalStates.overlayOpen = true;
-    }
+    onPressed: Transit.openPinnedDeparture()
 
-    Column {
-        id: content
-        anchors.centerIn: parent
-        spacing: 2
-        LineChip {
-            anchors.horizontalCenter: parent.horizontalCenter
-            line: root.next?.lines[0]?.line ?? ""
-            mode: root.next?.lines[0]?.mode ?? "train"
-            pixelSize: Appearance.font.pixelSize.smallest
-        }
-        StyledText {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: root.next?.cancelled ? "✕" : `${root.minutes}′`
-            font.family: Appearance.font.family.numbers
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: root.next?.cancelled || (root.next?.delay ?? 0) >= 3 ? Appearance.colors.colError : Appearance.colors.colOnLayer1
+    Rectangle {
+        id: badgeFrame
+        anchors.fill: parent
+        radius: 6
+        color: root.containsMouse
+            ? Appearance.colors.colLayer1Hover
+            : (root.urgent ? ColorUtils.transparentize(Appearance.colors.colTertiary, 0.86)
+                : root.hasError ? ColorUtils.transparentize(Appearance.colors.colError, 0.90)
+                : Appearance.colors.colLayer1)
+        border.width: 1
+        border.color: root.frameBorder
+
+        Column {
+            id: badgeColumn
+            anchors.left: parent.left
+            anchors.right: parent.right
+            topPadding: 1
+            bottomPadding: 1
+
+            // Flush line-colored top cap joined directly to the countdown body
+            Rectangle {
+                width: parent.width - 2
+                x: 1
+                height: lineText.implicitHeight + 4
+                topLeftRadius: badgeFrame.radius - 1
+                topRightRadius: badgeFrame.radius - 1
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
+                color: root.lineColors.background
+
+                StyledText {
+                    id: lineText
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - 4)
+                    horizontalAlignment: Text.AlignHCenter
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 8
+                    elide: Text.ElideRight
+                    text: root.pin?.line ?? ""
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    font.weight: Font.Bold
+                    color: root.lineColors.text
+                }
+            }
+
+            // Countdown & optional alert/delay body
+            Item {
+                width: parent.width
+                height: bodyColumn.implicitHeight + 8
+
+                Column {
+                    id: bodyColumn
+                    anchors.centerIn: parent
+                    spacing: 1
+
+                    StyledText {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        objectName: "barDepartureMinutes"
+                        text: root.pin?.cancelled ? "✕"
+                            : !root.minutes ? Translation.tr("Now")
+                            : root.minutes >= 60 ? Math.floor(root.minutes / 60) + "h+" : `${root.minutes}′`
+                        font.family: Appearance.font.family.numbers
+                        font.pixelSize: !root.minutes || root.minutes >= 60 ? Appearance.font.pixelSize.smallie : Appearance.font.pixelSize.small
+                        font.weight: Font.Bold
+                        color: root.statusAccent
+                    }
+                    MaterialSymbol {
+                        objectName: "barDepartureStatusIcon"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: root.showStatusIcon
+                        text: root.pin?.cancelled ? "cancel" : root.pin?.stale ? "cloud_off" : "alarm"
+                        fill: 1
+                        color: root.statusAccent
+                        iconSize: 14
+                    }
+                    StyledText {
+                        objectName: "barDepartureDelay"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: root.showDelay
+                        text: root.showDelay ? (root.pin.delay > 0 ? "+" : "") + root.pin.delay : ""
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: Font.Bold
+                        color: Appearance.colors.colError
+                    }
+                }
+            }
         }
     }
 
     Bar.StyledPopup {
+        id: ticketPopup
         hoverTarget: root
-
-        Column {
+        active: !!root.pin && root.visible && root.containsMouse
+        DepartureTicket {
+            id: barTicket
             anchors.centerIn: parent
-            spacing: 4
-
-            Bar.StyledPopupHeaderRow {
-                icon: "train"
-                label: root.route ? `${root.route.from.name} → ${root.route.to.name}` : ""
-            }
-
-            Repeater {
-                model: root.trips.slice(0, 3)
-                delegate: StyledText {
-                    required property var modelData
-                    color: modelData.cancelled ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
-                    text: `${TransitData.clock(modelData.departurePlanned)}`
-                        + (modelData.delay ? ` (${modelData.delay > 0 ? "+" : ""}${modelData.delay})` : "")
-                        + `  ${modelData.lines.map(line => line.line).join(" → ")}`
-                        + (modelData.platform ? `  ·  ${Translation.tr("Pl.")} ${modelData.platform}` : "")
-                        + `  ·  ${Translation.tr("arr")} ${TransitData.clock(modelData.arrival)}`
-                        + (modelData.cancelled ? `  ·  ${Translation.tr("cancelled")}` : "")
-                }
-            }
-
-            StyledText {
-                visible: (root.route?.walk ?? 0) > 0
-                color: Appearance.colors.colSubtext
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                text: Translation.tr("Leave in %1 min (%2 min walk)").arg(root.minutes).arg(root.route?.walk ?? 0)
-            }
-
-            StyledText {
-                visible: (root.next?.notices.length ?? 0) > 0
-                color: Appearance.colors.colError
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                text: root.next?.notices[0]?.title ?? ""
-            }
+            departure: root.pin
         }
     }
 }

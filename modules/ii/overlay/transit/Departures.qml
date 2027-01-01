@@ -26,6 +26,8 @@ StyledOverlayWidget {
     readonly property int selectedIndex: Math.max(0, root.items.findIndex(item => item.key === root.selectedKey))
     readonly property var selected: root.items[root.selectedIndex] ?? null
     property string expandedKey: ""
+    readonly property alias picker: trainPicker
+    readonly property bool picking: !!trainPicker.source
     property bool deleteArmed: false
     property var swapped: ({}) // route key -> shown the other way round (until the shell restarts)
 
@@ -47,6 +49,35 @@ StyledOverlayWidget {
         return { key: TransitData.routeKey(from.id, to.id), from: from, to: to };
     }
 
+    function sourceFor(item) {
+        const shown = root.view(item);
+        const stop = shown.from ?? item;
+        return { key: shown.key, cardKey: item.key, id: stop.id, name: stop.name };
+    }
+    function openPin() {
+        if (!Transit.openPinPending || !Transit.pinnedDeparture || !GlobalStates.overlayOpen)
+            return;
+        Transit.openPinPending = false;
+        const source = Transit.pinnedDeparture.source;
+        if (root.adding)
+            root.stopAdding();
+        root.setTab(source.cardKey.startsWith("route:") ? 0 : 1);
+        if (root.routesTab)
+            root.swapped = Object.assign({}, root.swapped, { [source.cardKey]: source.key !== source.cardKey });
+        root.selectedKey = source.cardKey;
+        trainPicker.show(source);
+        OverlayContext.requestKeyFocus();
+        MenuFocus.focusIfBackground(root.QsWindow.window);
+    }
+    Component.onCompleted: Qt.callLater(root.openPin)
+    Connections {
+        target: Transit
+        function onOpenPinPendingChanged() {
+            if (Transit.openPinPending)
+                Qt.callLater(root.openPin);
+        }
+    }
+
     Binding {
         target: Transit
         property: "widgetActive"
@@ -55,7 +86,12 @@ StyledOverlayWidget {
     Binding {
         target: Transit
         property: "extraKeys"
-        value: Transit.routes.filter(route => root.swapped[route.key]).map(route => root.view(route).key)
+        value: {
+            const keys = Transit.routes.filter(route => root.swapped[route.key]).map(route => root.view(route).key);
+            if (root.picking && !Transit.find(trainPicker.source.cardKey))
+                keys.push(trainPicker.source.key);
+            return keys;
+        }
     }
 
     function select(index) {
@@ -116,12 +152,21 @@ StyledOverlayWidget {
         target: GlobalStates
         function onOverlayOpenChanged() {
             root.deleteArmed = false;
+            if (!GlobalStates.overlayOpen)
+                trainPicker.source = null;
             if (!GlobalStates.overlayOpen && root.adding)
                 root.stopAdding();
         }
     }
 
-    keyHints: root.adding ? [
+    keyHints: root.picking ? [
+        { keys: ["j", "k"], label: Translation.tr("Train") },
+        { keys: ["↵"], label: Transit.isPinned(trainPicker.selected) ? Translation.tr("Unpin")
+            : Transit.pinnedDeparture ? Translation.tr("Replace pin")
+            : root.routesTab ? Translation.tr("Pin first train") : Translation.tr("Pin train") },
+        { keys: ["Space"], label: Translation.tr("Back") },
+        { keys: ["r"], label: Translation.tr("Refresh") },
+    ] : root.adding ? [
         { keys: ["↑", "↓"], label: Translation.tr("Select") },
         { keys: ["↵"], label: Translation.tr("Pick") },
         { keys: ["Esc"], label: Translation.tr("Cancel") },
@@ -131,6 +176,7 @@ StyledOverlayWidget {
     ] : [
         { keys: ["h", "l"], label: Translation.tr("Tab") },
         { keys: ["j", "k"], label: Translation.tr("Select") },
+        { keys: ["Space"], label: Translation.tr("Expand") },
         { keys: ["/"], label: root.routesTab ? Translation.tr("Add route") : Translation.tr("Add station") },
         { keys: ["f"], label: Translation.tr("Keep (star)") },
         { keys: ["↵"], label: Translation.tr("Details") },
@@ -141,12 +187,31 @@ StyledOverlayWidget {
     ]
 
     onKeyPressed: event => {
-        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
+        if (root.adding || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
             return;
         const shift = event.modifiers & Qt.ShiftModifier;
         const item = root.selected;
-        if (root.deleteArmed && event.key === Qt.Key_Escape) {
+        if (root.picking) {
+            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Space) {
+                if (!event.isAutoRepeat)
+                    trainPicker.back();
+            } else if (event.key === Qt.Key_J || event.key === Qt.Key_Down) {
+                trainPicker.select(trainPicker.cursor + 1);
+            } else if (event.key === Qt.Key_K || event.key === Qt.Key_Up) {
+                trainPicker.select(trainPicker.cursor - 1);
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                if (!event.isAutoRepeat)
+                    Transit.togglePin(trainPicker.selected);
+            } else if (event.key === Qt.Key_R) {
+                trainPicker.refresh();
+            } else {
+                return;
+            }
+        } else if (root.deleteArmed && event.key === Qt.Key_Escape) {
             root.deleteArmed = false;
+        } else if (event.key === Qt.Key_Space && !shift && item && !root.deleteArmed) {
+            if (!event.isAutoRepeat)
+                trainPicker.show(root.sourceFor(item));
         } else if (event.key === Qt.Key_D && !shift && item) {
             if (root.deleteArmed) {
                 root.deleteArmed = false;
@@ -214,8 +279,21 @@ StyledOverlayWidget {
             }
             spacing: 6
 
+            DeparturePicker {
+                id: trainPicker
+                visible: root.picking
+                focused: root.keyboardFocused
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                onBack: {
+                    trainPicker.source = null;
+                    Qt.callLater(() => list.positionViewAtIndex(root.selectedIndex, ListView.Contain));
+                }
+            }
+
             SecondaryTabBar {
                 id: tabBar
+                visible: !root.picking
                 Layout.fillWidth: true
                 currentIndex: root.tab
                 onCurrentIndexChanged: if (currentIndex !== root.tab) root.setTab(currentIndex)
@@ -333,9 +411,10 @@ StyledOverlayWidget {
 
             ListView {
                 id: list
+                objectName: "stationList"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: root.adding === ""
+                visible: !root.picking && root.adding === ""
                 clip: true
                 spacing: 6
                 model: root.items
@@ -347,6 +426,7 @@ StyledOverlayWidget {
                     readonly property bool expanded: root.expandedKey === modelData.key
                     readonly property var shown: root.routesTab ? root.view(modelData) : null
                     readonly property string resultKey: root.routesTab ? shown.key : modelData.key
+                    readonly property var source: root.sourceFor(modelData)
                     readonly property var result: Transit.results[resultKey] ?? null
                     readonly property list<var> entries: {
                         const items = card.result?.items ?? [];
@@ -433,6 +513,25 @@ StyledOverlayWidget {
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 color: card.result?.error ? Appearance.colors.colError : Appearance.colors.colSubtext
                             }
+                            RippleButton {
+                                objectName: "expandDepartures" + card.index
+                                focusPolicy: Qt.NoFocus
+                                implicitWidth: 26
+                                implicitHeight: 24
+                                enabled: !root.deleteArmed
+                                onClicked: {
+                                    OverlayContext.focusedWidget = root.identifier;
+                                    OverlayContext.requestKeyFocus();
+                                    root.select(card.index);
+                                    trainPicker.show(card.source);
+                                }
+                                contentItem: MaterialSymbol {
+                                    text: "open_in_full"
+                                    iconSize: 17
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
+                                StyledToolTip { text: Translation.tr("Expand (Space)") }
+                            }
                         }
 
                         StyledText {
@@ -490,6 +589,13 @@ StyledOverlayWidget {
                                             : TransitData.until(trip.modelData.departure, Transit.now)
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         color: trip.modelData.cancelled ? Appearance.colors.colError : Appearance.colors.colOnLayer1
+                                    }
+                                    MaterialSymbol {
+                                        visible: !!Transit.pinnedDeparture && Transit.isPinned(TransitData.boarding(trip.modelData, card.source))
+                                        text: "keep"
+                                        fill: 1
+                                        iconSize: 16
+                                        color: Appearance.colors.colPrimary
                                     }
                                 }
                                 Repeater { // Details: every leg
@@ -549,6 +655,13 @@ StyledOverlayWidget {
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: departure.modelData.cancelled ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                                 }
+                                MaterialSymbol {
+                                    visible: !!Transit.pinnedDeparture && Transit.isPinned(TransitData.boarding(departure.modelData, card.source))
+                                    text: "keep"
+                                    fill: 1
+                                    iconSize: 16
+                                    color: Appearance.colors.colPrimary
+                                }
                             }
                         }
 
@@ -582,7 +695,7 @@ StyledOverlayWidget {
             StyledText { // Nothing saved yet
                 Layout.alignment: Qt.AlignHCenter
                 Layout.bottomMargin: 8
-                visible: root.adding === "" && root.items.length === 0
+                visible: !root.picking && root.adding === "" && root.items.length === 0
                 text: root.routesTab ? Translation.tr("No routes yet: / adds one") : Translation.tr("No stations yet: / adds one")
                 color: Appearance.colors.colSubtext
             }

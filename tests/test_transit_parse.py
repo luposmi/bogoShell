@@ -20,7 +20,7 @@ const vm = require("vm");
 const source = require("fs").readFileSync(process.argv[1], "utf8").replace(/^\.pragma library\s*$/m, "");
 const context = { result: null, input: JSON.parse(require("fs").readFileSync(0, "utf8")) };
 vm.runInNewContext(source + "\nresult = (function (T) {" + context.input.code + "})({ stopsUrl, departuresUrl, tripsUrl, "
-    + "parseStops, parseDepartures, parseTrips, lineColor, until, clock, reachable, notices, stripHtml, lineName });", context);
+    + "boarding, boardings, sameDeparture, updatePin, minutesLeft, departureTime, parseStops, parseDepartures, parseTrips, lineColor, until, clock, reachable, notices, stripHtml, lineName });", context);
 console.log(JSON.stringify(context.result));
 """
 
@@ -107,6 +107,57 @@ class TransitParseTest(unittest.TestCase):
         self.assertTrue(trip["legs"][0]["walk"])
         self.assertEqual(len(trip["lines"]), 1, "walking is not a line")
         self.assertEqual(trip["legs"][0]["duration"], 3)
+
+    def test_boarding_identity(self):
+        actual = run("""const e = T.parseDepartures(input.events)[0];
+            const trip = T.parseTrips(input.trips)[0];
+            const source = {key: "route:a>b", id: "a"};
+            const first = T.boarding(trip, source);
+            return [e.stopId, e.tripCode, first.stopId, first.realtimeId, first.avmsId, first.destination,
+                T.boarding({legs: [{walk:true}]}, source),
+                T.boardings([trip, {legs: [{walk:true}, trip.legs[0]]}], source).length];""",
+                     events=fixture("departures"), trips=fixture("trips"))
+        self.assertEqual(actual, ["de:08212:90", 90, "de:08212:90", "de:rlp:s3::38344|1556",
+                                  "38344-801539-8000191-155600", "Germersheim, Bahnhof", None, 1])
+
+    def test_pin_matching(self):
+        out = run("""const base = {stopId:"A", line:"S2", destination:"Spöck", planned:300000};
+            const matches = (a,b) => T.sameDeparture({...base,...a}, {...base,...b});
+            return [matches({}, {line:" s2 ", destination:"SPÖCK", platform:"3", estimated:480000}),
+                matches({}, {planned:360000}), matches({}, {stopId:"B"}), matches({}, {line:"2"}),
+                matches({}, {destination:"Ettlingen"}), matches({directionId:"1"}, {directionId:"2"}),
+                matches({tripCode:0},{tripCode:1}), matches({tripCode:12},{tripCode:"12",line:"S3"}),
+                matches({avmsId:"a"}, {avmsId:"b"}), matches({realtimeId:"a"}, {realtimeId:"b"}),
+                matches({realtimeId:"a"}, {realtimeId:"a",destination:"Short turn"}),
+                matches({avmsId:"a"}, {avmsId:"a",planned:86700000}),
+                matches({realtimeId:"x",avmsId:"a"}, {realtimeId:"x",avmsId:"b"})];""")
+        self.assertEqual(out, [True] + [False] * 9 + [True, False, False])
+
+    def test_prefer_strong_match_to_identical_timetable(self):
+        actual = run("""const e = {stopId:"A", line:"4", destination:"Waldstadt", planned:300000};
+            const pin = {...e, realtimeId:"mine", source:{key:"station:A"}, watchKey:"station:A"};
+            const result = T.updatePin(pin,[{...e,delay:0,estimated:e.planned},
+                {...e,realtimeId:"mine",estimated:540000,delay:4}]);
+            return [result.stale,result.delay];""")
+        self.assertEqual(actual, [False, 4])
+
+    def test_refresh_and_station_fallback(self):
+        out = run("""const source = {key:"route:b>a",cardKey:"route:a>b",id:"b"};
+            const e = {stopId:"S",line:"S2",destination:"Spöck",planned:480000,estimated:480000,delay:0,platform:"1"};
+            const pin = {...e,source,watchKey:source.key};
+            const late = T.updatePin(pin,[{...e,estimated:660000,delay:3,platform:"2",platformChanged:true}]);
+            const missing = T.updatePin(late,[{...e,planned:600000}]);
+            const failed = T.updatePin(missing,null);
+            const ambiguous = T.updatePin(failed,[{...e,tripCode:1},{...e,tripCode:2}]);
+            const noEstimate = T.updatePin(failed,[{...e,estimated:null,delay:null}]);
+            const recovered = T.updatePin(failed,[{...e,estimated:720000,delay:4,realtimeId:"train"}]);
+            const cancelled = T.updatePin(recovered,[{...e,cancelled:true}]);
+            return [late.platform,late.platformChanged,late.delay,T.minutesLeft(late,0),missing.watchKey,
+                failed.stale,ambiguous.stale,T.departureTime(ambiguous),noEstimate.stale,T.departureTime(noEstimate),
+                recovered.stale,recovered.delay,recovered.source.key,recovered.realtimeId,cancelled.cancelled,
+                T.minutesLeft(recovered,670000),T.minutesLeft(recovered,740000)];""")
+        self.assertEqual(out, ["2", True, 3, 11, "station:S", True, True, 660000, True, 660000,
+                               False, 4, "route:b>a", "train", True, 0, 0])
 
     def test_colors_and_times(self):
         out = run("""const now = Date.parse("2026-12-15T14:00:00Z");

@@ -1,75 +1,68 @@
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.services
-import qs
-import qs.modules.common.functions
-
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Services.Mpris
-
+import Quickshell
+import qs
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
 import qs.modules.ii.bar as Bar
 
 MouseArea {
     id: root
-    property bool borderless: Config.options.bar.borderless
-    readonly property MprisPlayer activePlayer: MprisController.activePlayer
-    readonly property bool isPlaying: activePlayer?.isPlaying ?? false
-    readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle) || Translation.tr("No media")
-
+    visible: NowPlaying.available
     Layout.fillHeight: false
-    implicitHeight: mediaCircProg.implicitHeight
+    implicitHeight: ring.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
-
-    Timer {
-        running: activePlayer?.playbackState == MprisPlaybackState.Playing
-        interval: Config.options.resources.updateInterval
-        repeat: true
-        onTriggered: activePlayer?.positionChanged()
-    }
-
     acceptedButtons: Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
-    onPressed: (event) => {
-        if (event.button === Qt.LeftButton) {
-            activePlayer?.togglePlaying();
-        } else if (event.button === Qt.BackButton) {
-            activePlayer?.previous();
-        } else if (event.button === Qt.ForwardButton) {
-            activePlayer?.next();
-        } else if (event.button === Qt.RightButton) {
-            GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen;
+    cursorShape: Qt.PointingHandCursor
+
+    function openPlayer() {
+        GlobalStates.musicPlayerScreen = root.QsWindow.window?.screen ?? null;
+        GlobalStates.musicPlayerOpen = true;
+    }
+    function togglePlayer() {
+        if (GlobalStates.musicPlayerOpen) {
+            GlobalStates.musicPlayerOpen = false;
+            return;
         }
+        root.openPlayer();
+    }
+    onPressed: event => {
+        if (event.button === Qt.RightButton)
+            root.togglePlayer();
+        else
+            NowPlaying.transport(event.button === Qt.LeftButton ? "toggle" : event.button === Qt.BackButton ? "previous" : "next");
     }
 
     BarRing {
-        id: mediaCircProg
+        id: ring
+        objectName: "mediaRing"
         anchors.centerIn: parent
-        // Paused keeps its place, in grey
-        value: root.activePlayer?.length > 0 ? root.activePlayer.position / root.activePlayer.length : root.isPlaying ? 1 : 0
-        icon: root.isPlaying ? "pause" : root.activePlayer ? "play_arrow" : "music_off"
-        colArc: root.isPlaying ? Appearance.colors.colTertiary : Appearance.colors.colOutline
-        colIcon: root.isPlaying ? Appearance.colors.colOnSurface : root.activePlayer ? Appearance.colors.colOnSurfaceVariant : Appearance.colors.colOutline
+        value: NowPlaying.progress
+        colArc: NowPlaying.ink
+        icon: NowPlaying.playing ? "pause" : "play_arrow"
+        colIcon: NowPlaying.playing ? Appearance.colors.colOnSurface : Appearance.colors.colSubtext
     }
 
+    // Bridge the shadow gap between two layer surfaces.
+    Timer { id: grace; interval: 270 }
+    readonly property bool hovering: containsMouse || card.hovered
+    onHoveringChanged: {
+        if (hovering)
+            grace.stop();
+        else
+            grace.restart();
+    }
     Bar.StyledPopup {
         hoverTarget: root
-        active: GlobalStates.mediaControlsOpen ? false : root.containsMouse
-
-        Column {
+        active: root.visible && !GlobalStates.mediaControlsOpen && !GlobalStates.musicPlayerOpen
+            && (root.hovering || grace.running)
+        NowPlayingCard {
+            id: card
+            objectName: "mediaHoverCard"
             anchors.centerIn: parent
-            spacing: 4
-
-            Bar.StyledPopupHeaderRow {
-                icon: "music_note"
-                label: Translation.tr("Media")
-            }
-
-            StyledText {
-                color: Appearance.colors.colOnSurfaceVariant
-                text: `${cleanedTitle}${activePlayer?.trackArtist ? '\n' + activePlayer.trackArtist : ''}`
-            }
+            onOpenRequested: root.openPlayer()
         }
     }
-
 }
