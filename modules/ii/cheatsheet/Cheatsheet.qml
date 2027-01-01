@@ -15,9 +15,18 @@ Scope { // Scope
     property bool initialized: false
 
     function setOpen(nextOpen) {
-        if (nextOpen)
+        if (nextOpen) {
             root.initialized = true;
+            if (root.open)
+                MenuFocus.raise(cheatsheetLoader.item);
+        }
         root.open = nextOpen;
+    }
+
+    function toggle() {
+        if (root.open && MenuFocus.focusIfBackground(cheatsheetLoader.item))
+            return;
+        root.setOpen(!root.open);
     }
 
     LazyLoader {
@@ -95,6 +104,7 @@ Scope { // Scope
             implicitWidth: cheatsheetBackground.width + Appearance.sizes.elevationMargin * 2
             implicitHeight: cheatsheetBackground.height + Appearance.sizes.elevationMargin * 2
             WlrLayershell.namespace: "quickshell:cheatsheet"
+            WlrLayershell.layer: MenuFocus.layer(cheatsheetRoot)
             WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(cheatsheetRoot)
             color: "transparent"
 
@@ -272,7 +282,7 @@ Scope { // Scope
         target: "cheatsheet"
 
         function toggle(): void {
-            root.setOpen(!root.open);
+            root.toggle();
         }
 
         function close(): void {
@@ -289,7 +299,7 @@ Scope { // Scope
         description: "Toggles cheatsheet on press"
 
         onPressed: {
-            root.setOpen(!root.open);
+            root.toggle();
         }
     }
 

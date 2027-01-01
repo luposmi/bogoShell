@@ -25,6 +25,7 @@ Scope {
     property var items: []
     property string searchText: ""
     property bool showSelectionIndicator: false
+    readonly property var menuWindow: popupLoader.item
 
     signal itemActivated(var item)
     signal dismissed()
@@ -39,7 +40,7 @@ Scope {
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: root.layerNamespace
-            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.layer: MenuFocus.layer(panelWindow)
             WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
             color: "transparent"
 
@@ -203,16 +204,22 @@ Scope {
                                 }
 
                                 Keys.onPressed: event => {
+                                    const shiftOnly = (event.modifiers & Qt.ShiftModifier)
+                                        && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
                                     if (event.key === Qt.Key_Escape) {
                                         root.dismissed();
                                         event.accepted = true;
                                     } else if (event.key === Qt.Key_U && (event.modifiers & Qt.ControlModifier)) {
                                         searchInput.text = "";
                                         event.accepted = true;
-                                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab || (event.key === Qt.Key_N && (event.modifiers & Qt.ControlModifier))) {
+                                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab
+                                        || (event.key === Qt.Key_N && (event.modifiers & Qt.ControlModifier))
+                                        || (event.key === Qt.Key_J && shiftOnly)) {
                                         panelWindow.moveSelection(1);
                                         event.accepted = true;
-                                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier))) {
+                                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab
+                                        || (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier))
+                                        || (event.key === Qt.Key_K && shiftOnly)) {
                                         panelWindow.moveSelection(-1);
                                         event.accepted = true;
                                     } else if (event.key === Qt.Key_PageDown) {

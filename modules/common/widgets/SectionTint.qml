@@ -14,9 +14,21 @@ Rectangle {
     property real strength: root.fromLeft ? 0.13 : 0.09
     property real endStrength: 0
     property real reach: root.fromLeft ? root.width * 0.85 : 172 // Where it ends, in px
+    property bool shown: true
 
     anchors.fill: parent
     color: "transparent"
+    opacity: root.shown ? 1 : 0
+    visible: opacity > 0.005
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: Appearance.animation.elementMoveFast.duration
+            easing.type: Appearance.animation.elementMoveFast.type
+            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+        }
+    }
+
     gradient: Gradient {
         orientation: root.fromLeft ? Gradient.Horizontal : Gradient.Vertical
         GradientStop { position: 0; color: ColorUtils.transparentize(root.accent, 1 - root.strength) }

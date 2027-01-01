@@ -9,7 +9,6 @@ import Quickshell.Bluetooth
 
 DelegateChooser {
     id: root
-    property bool editMode: false
     property bool showShortcutHints: false
     required property real baseCellWidth
     property real smallCellWidth: baseCellWidth
@@ -29,7 +28,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -47,7 +45,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -60,27 +57,11 @@ DelegateChooser {
         }
     } }
 
-    DelegateChoice { roleValue: "cloudflareWarp"; AndroidCloudflareWarpToggle {
-        required property int index
-        required property var modelData
-        buttonIndex: root.startingIndex + index
-        buttonData: modelData
-        editMode: root.editMode
-        showShortcutHints: root.showShortcutHints
-        expandedSize: modelData.size > 1
-        baseCellWidth: root.baseCellWidth
-        smallCellWidth: root.smallCellWidth
-        baseCellHeight: root.baseCellHeight
-        cellSpacing: root.spacing
-        cellSize: modelData.size
-    } }
-
     DelegateChoice { roleValue: "colorPicker"; AndroidColorPickerToggle {
         required property int index
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -95,7 +76,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -110,7 +90,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -125,7 +104,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -140,7 +118,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -158,7 +135,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -176,7 +152,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -194,7 +169,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -209,7 +183,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -224,7 +197,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth
@@ -239,7 +211,6 @@ DelegateChooser {
         required property var modelData
         buttonIndex: root.startingIndex + index
         buttonData: modelData
-        editMode: root.editMode
         showShortcutHints: root.showShortcutHints
         expandedSize: modelData.size > 1
         baseCellWidth: root.baseCellWidth

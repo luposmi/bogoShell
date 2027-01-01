@@ -25,10 +25,14 @@ Scope {
     // The same shortcut closes its own mode and switches from the other one
     function toggleMode(all) {
         if (GlobalStates.windowSearchOpen && GlobalStates.windowSearchAllWorkspaces === all) {
+            if (MenuFocus.focusIfBackground(menu.menuWindow))
+                return;
             GlobalStates.windowSearchOpen = false;
             return;
         }
         GlobalStates.windowSearchAllWorkspaces = all;
+        if (GlobalStates.windowSearchOpen)
+            MenuFocus.raise(menu.menuWindow);
         GlobalStates.windowSearchOpen = true;
     }
 

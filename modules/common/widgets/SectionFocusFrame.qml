@@ -10,11 +10,21 @@ import Quickshell
 Rectangle {
     id: root
     property bool focused: false
+    readonly property bool shown: root.focused && !MenuFocus.withoutKeyboard(root.QsWindow.window)
 
     anchors.fill: parent
     z: 50
-    visible: root.focused && !MenuFocus.withoutKeyboard(root.QsWindow.window)
+    opacity: root.shown ? 1 : 0
+    visible: opacity > 0.005
     color: "transparent"
     border.width: 1.5
     border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: Appearance.animation.elementMoveFast.duration
+            easing.type: Appearance.animation.elementMoveFast.type
+            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+        }
+    }
 }

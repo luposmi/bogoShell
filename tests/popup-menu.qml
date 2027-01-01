@@ -97,6 +97,13 @@ ShellRoot {
                 root.check(root.list.currentIndex === 4, "moving the pointer selects its row: " + root.list.currentIndex);
                 root.move(1, root.rowHeight);
                 root.check(root.list.currentIndex === 5, "moving on selects the next row: " + root.list.currentIndex);
+                root.input.forceActiveFocus();
+                driver.keyClick(Qt.Key_J, Qt.ShiftModifier);
+                root.check(root.list.currentIndex === 6, "Shift+J moves down: " + root.list.currentIndex);
+                root.check(root.input.text === "", "Shift+J does not type into search: " + JSON.stringify(root.input.text));
+                driver.keyClick(Qt.Key_K, Qt.ShiftModifier);
+                root.check(root.list.currentIndex === 5, "Shift+K moves up: " + root.list.currentIndex);
+                root.check(root.input.text === "", "Shift+K does not type into search: " + JSON.stringify(root.input.text));
                 menu.open = false;
             } else if (root.phase === 9) {
                 driver.parent = null;

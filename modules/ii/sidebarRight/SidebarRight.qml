@@ -60,6 +60,8 @@ Scope {
         function onSidebarRightOpenChanged() {
             if (GlobalStates.sidebarRightOpen) {
                 closeDelayTimer.stop();
+                MenuFocus.push(panelWindow);
+                GlobalFocusGrab.addDismissable(panelWindow);
                 root.windowVisible = true;
                 if (sidebarContentLoader.item) {
                     root.applyPendingWeekAndSlideIn();
@@ -68,8 +70,6 @@ Scope {
                     sidebarContentLoader.slideOffset = root.instantOpen ? 0 : (root.targetContentWidth + Appearance.sizes.hyprlandGapsOut + 24);
                     root.suppressSlideAnim = false;
                 }
-                MenuFocus.push(panelWindow);
-                GlobalFocusGrab.addDismissable(panelWindow);
             } else {
                 root.pendingOpenWeek = false;
                 MenuFocus.remove(panelWindow);
@@ -107,6 +107,7 @@ Scope {
         // animated content so expanding/collapsing Week view never moves the right edge.
         implicitWidth: root.maxSidebarWidth
         WlrLayershell.namespace: root.instantOpen ? "quickshell:sidebarRightInstant" : "quickshell:sidebarRight"
+        WlrLayershell.layer: MenuFocus.layer(panelWindow)
         WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
         color: "transparent"
 
@@ -200,6 +201,8 @@ Scope {
 
     function toggleNormalSidebar() {
         const content = sidebarContentLoader.item;
+        if (GlobalStates.sidebarRightOpen && MenuFocus.focusIfBackground(panelWindow))
+            return;
         if (GlobalStates.sidebarRightOpen && content && content.dayViewOpen) {
             content.closeCalendarView();
             return;
@@ -210,6 +213,8 @@ Scope {
     function toggleDialog(propName) {
         const content = sidebarContentLoader.item;
         if (GlobalStates.sidebarRightOpen && content && content[propName]) {
+            if (MenuFocus.focusIfBackground(panelWindow))
+                return;
             content[propName] = false;
             content.closeSidebarOnDialogDismiss = false;
             GlobalStates.sidebarRightOpen = false;
@@ -240,6 +245,8 @@ Scope {
     function toggleCalendarWeek() {
         const content = sidebarContentLoader.item;
         if (GlobalStates.sidebarRightOpen && content && content.weekViewOpen) {
+            if (MenuFocus.focusIfBackground(panelWindow))
+                return;
             root.instantOpen = false;
             GlobalStates.sidebarRightOpen = false;
             return;
@@ -254,6 +261,7 @@ Scope {
             root.pendingCloseOnCalendarDismiss = shouldCloseBoth;
             GlobalStates.sidebarRightOpen = true;
         } else if (content) {
+            MenuFocus.raise(panelWindow);
             content.openCalendarWeek(new Date(), shouldCloseBoth);
         }
     }
@@ -270,6 +278,8 @@ Scope {
         }
 
         function open(): void {
+            if (GlobalStates.sidebarRightOpen)
+                MenuFocus.raise(panelWindow);
             GlobalStates.sidebarRightOpen = true;
         }
 
@@ -302,22 +312,6 @@ Scope {
 
         onPressed: {
             root.toggleNormalSidebar();
-        }
-    }
-    GlobalShortcut {
-        name: "bluetoothToggle"
-        description: "Toggles Bluetooth devices dialog on press"
-
-        onPressed: {
-            root.toggleDialog("showBluetoothDialog");
-        }
-    }
-    GlobalShortcut {
-        name: "audioOutputToggle"
-        description: "Toggles audio output mixer dialog on press"
-
-        onPressed: {
-            root.toggleDialog("showAudioOutputDialog");
         }
     }
     GlobalShortcut {

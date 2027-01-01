@@ -50,8 +50,6 @@ GroupButton {
             + StringUtils.escapeHtml(text.slice(idx + 1));
     }
 
-    // Edit mode state
-    property bool editMode: false
     property bool showShortcutHints: false
 
     // Sizing shenanigans
@@ -60,14 +58,6 @@ GroupButton {
     baseHeight: root.baseCellHeight
     enableImplicitWidthAnimation: false
     enableImplicitHeightAnimation: false
-    Behavior on baseWidth {
-        enabled: root.editMode
-        animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-    }
-    Behavior on baseHeight {
-        enabled: root.editMode
-        animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-    }
     opacity: 0
     Component.onCompleted: {
         opacity = 1
@@ -76,7 +66,7 @@ GroupButton {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
 
-    enabled: available || editMode
+    enabled: available
     padding: 3
     horizontalPadding: 3
     verticalPadding: 3
@@ -240,7 +230,7 @@ GroupButton {
     }
 
     StyledText {
-        visible: root.showShortcutHints && !root.expandedSize && !root.editMode && root.shortcutKey.length > 0
+        visible: root.showShortcutHints && !root.expandedSize && root.shortcutKey.length > 0
         anchors {
             right: parent.right
             bottom: parent.bottom
@@ -254,68 +244,6 @@ GroupButton {
         text: "<u>" + StringUtils.escapeHtml(root.shortcutKey.toUpperCase()) + "</u>"
         textFormat: Text.StyledText
         z: 5
-    }
-
-    MouseArea { // Blocking MouseArea for edit interactions
-        id: editModeInteraction
-        visible: root.editMode
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        hoverEnabled: true
-        acceptedButtons: Qt.AllButtons
-
-        function toggleEnabled() {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            if (!toggleList.find(toggle => toggle.type === buttonType)) {
-                toggleList.push({ type: buttonType, size: 1 });
-            } else {
-                toggleList.splice(index, 1);
-            }
-        }
-
-        function toggleSize() {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            if (!toggleList.find(toggle => toggle.type === buttonType)) return;
-            toggleList[index].size = 3 - toggleList[index].size; // Alternate between 1 and 2
-        }
-
-        function movePositionBy(offset) {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            const targetIndex = index + offset;
-            if (!toggleList.find(toggle => toggle.type === buttonType)) return;
-            if (targetIndex < 0 || targetIndex >= toggleList.length) return;
-            const temp = toggleList[index];
-            toggleList[index] = toggleList[targetIndex];
-            toggleList[targetIndex] = temp;
-        }
-
-        onReleased: (event) => {
-            if (event.button === Qt.LeftButton)
-                toggleEnabled();
-        }
-        onPressed: (event) => {
-            if (event.button === Qt.RightButton) toggleSize();
-        }
-        onPressAndHold: (event) => { // Also toggle size
-            toggleSize();
-        }
-        onWheel: (event) => {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            if (event.angleDelta.y < 0) { // Move to right
-                movePositionBy(1);
-            } else if (event.angleDelta.y > 0) { // Move to left
-                movePositionBy(-1);
-            }
-            event.accepted = true;
-        }
     }
 
     StyledToolTip {

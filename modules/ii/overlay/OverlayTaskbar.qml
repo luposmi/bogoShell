@@ -115,6 +115,10 @@ Rectangle {
         id: widgetButton
         required property string identifier
         required property string materialSymbol
+        readonly property int keyNumber: OverlayContext.keyNumber(identifier)
+        readonly property bool keyboardFocused: widgetButton.toggled
+            && OverlayContext.focusedWidget === identifier
+            && !MenuFocus.withoutKeyboard(root.QsWindow.window)
 
         Layout.alignment: Qt.AlignVCenter
 
@@ -137,6 +141,35 @@ Rectangle {
         colRippleToggled: Appearance.colors.colSecondaryContainerActive
 
         buttonRadius: root.radius - (root.height - height) / 2
+
+        Rectangle {
+            z: 1
+            anchors.fill: parent
+            radius: widgetButton.buttonEffectiveRadius
+            color: "transparent"
+            visible: widgetButton.keyboardFocused
+            border.width: 1.5
+            border.color: Appearance.colors.colPrimary
+        }
+
+        StyledText {
+            z: 1
+            visible: widgetButton.keyNumber > 0 && widgetButton.keyNumber < 10
+            anchors {
+                right: parent.right
+                bottom: parent.bottom
+                rightMargin: 5
+                bottomMargin: 2
+            }
+            text: String(widgetButton.keyNumber)
+            color: widgetButton.keyboardFocused
+                ? Appearance.colors.colPrimary
+                : (widgetButton.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurfaceVariant)
+            font {
+                pixelSize: 10
+                weight: Font.Bold
+            }
+        }
 
         contentItem: Item {
             anchors.centerIn: parent

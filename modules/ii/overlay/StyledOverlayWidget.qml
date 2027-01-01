@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs
+import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -32,7 +33,9 @@ AbstractOverlayWidget {
     // Why the widget should not close now (unapplied changes, an armed action); empty when it can.
     // Pressing its number again while it has the keyboard closes it only when this is empty.
     property string closeBlocker: ""
-    readonly property bool keyboardFocused: GlobalStates.overlayOpen && OverlayContext.focusedWidget === identifier
+    readonly property bool keyboardFocused: GlobalStates.overlayOpen
+        && OverlayContext.focusedWidget === identifier
+        && !MenuFocus.withoutKeyboard(root.QsWindow.window)
 
     // Defaults n stuff
     required property var modelData

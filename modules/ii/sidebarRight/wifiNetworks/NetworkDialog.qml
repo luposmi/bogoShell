@@ -427,15 +427,26 @@ WindowDialog {
 
         ColumnLayout { // Wi-Fi
             spacing: 0
-            StyledText {
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.margins: 16
                 visible: !Network.wifiEnabled || root.wifiList.length === 0
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: !Network.wifiEnabled ? Translation.tr("Wi-Fi is off. Shift+W turns it on.")
-                    : root.searchQuery ? Translation.tr("No network matches") : Translation.tr("No networks found")
-                color: Appearance.colors.colSubtext
+                spacing: 6
+                StyledText {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: !Network.wifiEnabled ? Translation.tr("Wi-Fi is off")
+                        : root.searchQuery ? Translation.tr("No network matches") : Translation.tr("No networks found")
+                    color: Appearance.colors.colSubtext
+                }
+                KeyHint {
+                    visible: !Network.wifiEnabled
+                    Layout.alignment: Qt.AlignHCenter
+                    key: "⇧w"
+                    label: Translation.tr("turn on")
+                    pixelSize: Appearance.font.pixelSize.smaller
+                }
             }
             ListView {
                 id: wifiView
@@ -475,7 +486,7 @@ WindowDialog {
                 visible: root.allVpns.length === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: Translation.tr("No VPN profiles. Import one with\nnmcli connection import type openvpn file <profile.ovpn>")
+                text: Translation.tr("No VPN profiles")
                 color: Appearance.colors.colSubtext
             }
             ListView {
@@ -511,11 +522,34 @@ WindowDialog {
 
     // Footer: what just happened, or the keys
     Rectangle {
+        id: footerBar
+        readonly property var footerHints: root.forgetArmed ? [
+            { key: "⇧x", label: Translation.tr("again: forget %1").arg(root.forgetArmed), error: true },
+            { key: "Esc", label: Translation.tr("keep it"), error: false },
+        ] : root.tab === 0 ? [
+            { key: "Enter", label: Translation.tr("connect") },
+            { key: "← →", label: Translation.tr("tab") },
+            { key: "⇧r", label: Translation.tr("rescan") },
+            { key: "⇧w", label: Translation.tr("on/off") },
+            { key: "⇧a", label: Translation.tr("auto-connect") },
+            { key: "⇧x", label: Translation.tr("forget") },
+            { key: "⇧c", label: Translation.tr("check") },
+            { key: "⇧y", label: Translation.tr("copy IP") },
+            { key: Translation.tr("Type"), label: Translation.tr("to filter") },
+        ] : [
+            { key: "Enter", label: Translation.tr("connect/disconnect") },
+            { key: "← →", label: Translation.tr("tab") },
+            { key: "⇧e", label: Translation.tr("login") },
+            { key: "⇧a", label: Translation.tr("auto-connect") },
+            { key: "⇧c", label: Translation.tr("check") },
+            { key: "⇧y", label: Translation.tr("copy IP") },
+            { key: Translation.tr("Type"), label: Translation.tr("to filter") },
+        ]
         Layout.fillWidth: true
         Layout.bottomMargin: 1
         Layout.leftMargin: 1
         Layout.rightMargin: 1
-        implicitHeight: footerText.implicitHeight + 14
+        implicitHeight: (root.notice ? footerNotice.implicitHeight : footerFlow.implicitHeight) + 14
         bottomLeftRadius: Math.max(0, root.dialogRadius - 1)
         bottomRightRadius: Math.max(0, root.dialogRadius - 1)
         color: Appearance.colors.colMenuChromeOverlay
@@ -529,7 +563,8 @@ WindowDialog {
             color: Appearance.colors.colOutlineVariant
         }
         StyledText {
-            id: footerText
+            id: footerNotice
+            visible: Boolean(root.notice)
             anchors {
                 left: parent.left
                 right: parent.right
@@ -537,12 +572,34 @@ WindowDialog {
                 leftMargin: 12
                 rightMargin: 12
             }
-            text: root.notice || (root.forgetArmed ? Translation.tr("Shift+X again: forget %1 · Esc: keep it").arg(root.forgetArmed)
-                : root.tab === 0 ? Translation.tr("Type to filter · Enter connect · ←/→ tab\nShift + r rescan · w on/off · a auto-connect · x forget · c check · y copy IP")
-                : Translation.tr("Type to filter · Enter connect/disconnect · ←/→ tab\nShift + e login · a auto-connect · c check · y copy IP"))
+            text: root.notice
             font.pixelSize: Appearance.font.pixelSize.smaller
-            color: root.forgetArmed ? Appearance.colors.colError : Appearance.colors.colSubtext
+            color: Appearance.colors.colSubtext
             wrapMode: Text.Wrap
+        }
+        Flow {
+            id: footerFlow
+            visible: !root.notice
+            anchors {
+                left: parent.left
+                right: parent.right
+                verticalCenter: parent.verticalCenter
+                leftMargin: 12
+                rightMargin: 12
+            }
+            spacing: 5
+            Repeater {
+                model: footerBar.footerHints
+                delegate: KeyHint {
+                    required property var modelData
+                    rightPadding: 6
+                    key: modelData.key
+                    label: modelData.label
+                    pixelSize: Appearance.font.pixelSize.smaller
+                    keyColor: modelData.error ? Appearance.colors.colError : Appearance.colors.colOnLayer0
+                    labelColor: modelData.error ? Appearance.colors.colError : Appearance.colors.colSubtext
+                }
+            }
         }
     }
 

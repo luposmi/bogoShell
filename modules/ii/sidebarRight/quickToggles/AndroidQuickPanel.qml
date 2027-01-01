@@ -20,7 +20,6 @@ Rectangle {
     signal openNightLightDialog()
     signal openWifiDialog()
 
-    property bool editMode: false
     property bool extended: false
     property bool showShortcutHints: false
     Layout.fillWidth: true
@@ -34,7 +33,7 @@ Rectangle {
     // Sizes
     property real spacing: 4
     property real padding: 5
-    implicitHeight: (editMode ? contentItem.implicitHeight : Math.max(usedRows.implicitHeight, root.extended ? extendedRows.implicitHeight : 0)) + root.padding * 2
+    implicitHeight: Math.max(usedRows.implicitHeight, root.extended ? extendedRows.implicitHeight : 0) + root.padding * 2
     Behavior on implicitHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
@@ -83,7 +82,6 @@ Rectangle {
     }
 
     // Toggles
-    readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile"]
     readonly property int columns: Config.options.sidebar.quickToggles.android.columns
     readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles : []
     // Rows are plain arrays of reused entries, for the toggles' ScriptModel: see stable_entries.js
@@ -97,14 +95,8 @@ Rectangle {
         { type: "onScreenKeyboard", size: 1 }
     ]
     readonly property var extendedToggleRows: toggleRowsForList(extendedToggles, extendedToggleCache)
-    readonly property list<var> unusedToggles: {
-        const types = availableToggleTypes.filter(type => !toggles.some(toggle => (toggle && toggle.type === type)))
-        return types.map(type => { return { type: type, size: 1 } })
-    }
-    readonly property var unusedToggleRows: toggleRowsForList(unusedToggles, unusedToggleCache)
     readonly property var toggleCache: ({})
     readonly property var extendedToggleCache: ({})
-    readonly property var unusedToggleCache: ({})
 
     function toggleRowsForList(allToggles, cache) {
         const togglesList = StableEntries.reuse(cache, Array.from(allToggles).filter(toggle => !!toggle));
@@ -159,7 +151,7 @@ Rectangle {
     }
 
     function triggerShortcut(letter, shifted) {
-        if (!letter || root.editMode)
+        if (!letter)
             return false;
         const normalized = String(letter).toLowerCase();
         if (triggerShortcutInColumn(usedRows, normalized, shifted))
@@ -211,7 +203,6 @@ Rectangle {
                             }
                             delegate: AndroidToggleDelegateChooser {
                                 startingIndex: toggleRow.startingIndex
-                                editMode: root.editMode
                                 showShortcutHints: root.showShortcutHints
                                 baseCellWidth: root.rowBaseCellWidth(toggleRow.modelData)
                                 smallCellWidth: root.rowSmallWidth(toggleRow.modelData)
@@ -250,7 +241,6 @@ Rectangle {
                             }
                             delegate: AndroidToggleDelegateChooser {
                                 startingIndex: -1
-                                editMode: false
                                 showShortcutHints: root.showShortcutHints
                                 baseCellWidth: root.rowBaseCellWidth(extendedToggleRow.modelData)
                                 smallCellWidth: root.rowSmallWidth(extendedToggleRow.modelData)
@@ -261,55 +251,6 @@ Rectangle {
                                 onOpenBluetoothDialog: root.openBluetoothDialog()
                                 onOpenNightLightDialog: root.openNightLightDialog()
                                 onOpenWifiDialog: root.openWifiDialog()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        FadeLoader {
-            shown: root.editMode
-            anchors {
-                left: parent.left
-                right: parent.right
-                leftMargin: root.baseCellHeight / 2
-                rightMargin: root.baseCellHeight / 2
-            }
-            sourceComponent: Rectangle {
-                implicitHeight: 1
-                color: Appearance.colors.colOutlineVariant
-            }
-        }
-
-        FadeLoader {
-            shown: root.editMode
-            sourceComponent: Column {
-                id: unusedRows
-                spacing: root.spacing
-
-                Repeater {
-                    model: ScriptModel {
-                        values: Array(root.unusedToggleRows.length)
-                    }
-                    delegate: ButtonGroup {
-                        id: unusedToggleRow
-                        required property int index
-                        property var modelData: root.unusedToggleRows[index]
-                        spacing: root.spacing
-
-                        Repeater {
-                            model: ScriptModel {
-                                values: unusedToggleRow?.modelData ?? []
-                                objectProp: "type"
-                            }
-                            delegate: AndroidToggleDelegateChooser {
-                                startingIndex: -1
-                                editMode: root.editMode
-                                baseCellWidth: root.baseCellWidth
-                                smallCellWidth: root.baseCellWidth
-                                baseCellHeight: root.baseCellHeight
-                                spacing: root.spacing
                             }
                         }
                     }

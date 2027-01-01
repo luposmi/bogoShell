@@ -20,6 +20,7 @@ Item {
     readonly property list<string> openWidgets: OverlayContext.availableWidgets.map(w => w.identifier)
         .filter(id => Persistent.states.overlay.open.includes(id))
     readonly property var focusedItem: OverlayContext.widget(OverlayContext.focusedWidget)
+    readonly property var visibleParts: [taskbar, hintBar, ...OverlayContext.widgetItems].filter(part => part?.visible)
 
     function focusWidget(identifier) {
         if (!Persistent.states.overlay.open.includes(identifier))
@@ -136,6 +137,7 @@ Item {
         onClicked: GlobalStates.overlayOpen = false
 
         OverlayTaskbar {
+            id: taskbar
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top

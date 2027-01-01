@@ -155,7 +155,7 @@ Singleton {
     HyprlandFocusGrab {
         id: grab
         windows: root.grabbed.every(w => !w?.focusable) || root.grabbed.some(w => hasActive(w?.contentItem)) ? [...root.grabbed, ...root.persistent] : [...root.grabbed]
-        active: root.dismissable.length > 0 && !root.paused
+        active: root.dismissable.length > 0 && !root.paused && (!MenuFocus.top || root.dismissable.includes(MenuFocus.top))
         onCleared: () => {
             root.afterCleared(() => root.clickedOutside(), () => root.pauseForHandover());
         }

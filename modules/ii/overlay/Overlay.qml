@@ -49,7 +49,7 @@ Scope {
             id: overlayWindow
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:overlay"
-            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.layer: MenuFocus.layer(overlayWindow)
             // Use OnDemand for pinned widgets to allow focus switching with mouse clicks
             WlrLayershell.keyboardFocus: GlobalStates.overlayOpen || MenuFocus.closing.includes(overlayWindow) ? MenuFocus.keyboardFocus(overlayWindow)
                 : (OverlayContext.clickableWidgets.length > 0 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
@@ -58,9 +58,12 @@ Scope {
             Component.onCompleted: MenuFocus.track(overlayWindow, GlobalStates.overlayOpen)
             Component.onDestruction: MenuFocus.remove(overlayWindow)
 
+            // While another menu is selected, the overlay only takes clicks where it can be seen: what shows
+            // between its widgets can be a menu below it
+            readonly property bool inBackground: GlobalStates.overlayOpen && MenuFocus.top !== null && MenuFocus.top !== overlayWindow
             mask: Region {
-                item: GlobalStates.overlayOpen ? overlayContent : null
-                regions: OverlayContext.clickableWidgets.map((widget) => regionComponent.createObject(this, {
+                item: GlobalStates.overlayOpen && !overlayWindow.inBackground ? overlayContent : null
+                regions: (overlayWindow.inBackground ? overlayContent.visibleParts : OverlayContext.clickableWidgets).map((widget) => regionComponent.createObject(this, {
                     item: widget
                 }));
             }
@@ -113,7 +116,26 @@ Scope {
             OverlayContent {
                 id: overlayContent
                 anchors.fill: parent
+                HoverHandler { // Like MenuShade, for the parts without one
+                    enabled: overlayWindow.inBackground
+                    onHoveredChanged: {
+                        if (hovered)
+                            MenuFocus.hovered = overlayWindow;
+                        else if (MenuFocus.hovered === overlayWindow)
+                            MenuFocus.hovered = null;
+                    }
+                }
             }
+        }
+    }
+
+    function toggle() {
+        if (GlobalStates.overlayOpen) {
+            if (MenuFocus.focusIfBackground(overlayLoader.item))
+                return;
+            GlobalStates.overlayOpen = false;
+        } else {
+            GlobalStates.overlayOpen = true;
         }
     }
 
@@ -121,7 +143,7 @@ Scope {
         target: "overlay"
 
         function toggle(): void {
-            GlobalStates.overlayOpen = !GlobalStates.overlayOpen;
+            root.toggle();
         }
     }
 
@@ -130,7 +152,7 @@ Scope {
         description: "Toggles overlay on press"
 
         onPressed: {
-            GlobalStates.overlayOpen = !GlobalStates.overlayOpen;
+            root.toggle();
         }
     }
 }

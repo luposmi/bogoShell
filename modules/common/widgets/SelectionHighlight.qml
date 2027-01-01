@@ -16,7 +16,16 @@ Item {
     property real radius: Appearance.rounding.verysmall
     property color accent: Appearance.colors.colPrimary
     readonly property bool hasKeyboard: root.focused && !MenuFocus.withoutKeyboard(root.QsWindow.window)
-    readonly property color shownAccent: root.hasKeyboard ? root.accent : Appearance.colors.colOutline
+    property color shownAccent: root.hasKeyboard ? root.accent : Appearance.colors.colOutline
+
+    Behavior on shownAccent {
+        enabled: root.visible
+        ColorAnimation {
+            duration: Appearance.animation.elementMoveFast.duration
+            easing.type: Appearance.animation.elementMoveFast.type
+            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+        }
+    }
 
     anchors.fill: parent
     z: -0.5 // Above a button's background, below its content

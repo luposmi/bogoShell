@@ -23,14 +23,19 @@ Scope {
     function open(stackedMode = false) {
         root.stacked = stackedMode;
         root.launchAnchor = root.activeWindow?.address || "";
+        if (GlobalStates.searchOpen)
+            MenuFocus.raise(menu.menuWindow);
         GlobalStates.searchOpen = true;
     }
 
     function toggle(stackedMode = false) {
-        if (GlobalStates.searchOpen && root.stacked === stackedMode)
+        if (GlobalStates.searchOpen && root.stacked === stackedMode) {
+            if (MenuFocus.focusIfBackground(menu.menuWindow))
+                return;
             GlobalStates.searchOpen = false;
-        else
+        } else {
             root.open(stackedMode);
+        }
     }
 
     function executePendingLaunch() {

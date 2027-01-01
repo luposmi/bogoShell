@@ -181,7 +181,7 @@ WindowDialog {
         Layout.bottomMargin: 1
         Layout.leftMargin: 1
         Layout.rightMargin: 1
-        implicitHeight: footerHint.implicitHeight + 14
+        implicitHeight: footerFlow.implicitHeight + 14
         topLeftRadius: 0
         topRightRadius: 0
         bottomLeftRadius: Math.max(0, root.dialogRadius - 1)
@@ -198,8 +198,8 @@ WindowDialog {
             color: Appearance.colors.colOutlineVariant
         }
 
-        StyledText {
-            id: footerHint
+        Flow {
+            id: footerFlow
             anchors {
                 left: parent.left
                 right: parent.right
@@ -207,12 +207,24 @@ WindowDialog {
                 leftMargin: 12
                 rightMargin: 12
             }
-            text: "←/→ " + Translation.tr("Output/Input")
-                + " · Enter " + Translation.tr("Activate")
-                + " · " + Translation.tr("Type to filter")
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
-            wrapMode: Text.Wrap
+            spacing: 5
+            KeyHint {
+                rightPadding: 7
+                key: "← →"
+                label: Translation.tr("Output/Input")
+                pixelSize: Appearance.font.pixelSize.smaller
+            }
+            KeyHint {
+                rightPadding: 7
+                key: "Enter"
+                label: Translation.tr("Activate")
+                pixelSize: Appearance.font.pixelSize.smaller
+            }
+            KeyHint {
+                key: Translation.tr("Type")
+                label: Translation.tr("to filter")
+                pixelSize: Appearance.font.pixelSize.smaller
+            }
         }
     }
 }

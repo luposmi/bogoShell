@@ -21,7 +21,7 @@ Scope {
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:overview"
-            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.layer: MenuFocus.layer(panelWindow)
             WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
             color: "transparent"
 
@@ -78,16 +78,28 @@ Scope {
         }
     }
 
+    function toggle() {
+        if (GlobalStates.overviewOpen) {
+            if (MenuFocus.focusIfBackground(overviewWindowLoader.item))
+                return;
+            GlobalStates.overviewOpen = false;
+        } else {
+            GlobalStates.overviewOpen = true;
+        }
+    }
+
     IpcHandler {
         target: "overview"
 
         function toggle(): void {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+            root.toggle();
         }
         function close(): void {
             GlobalStates.overviewOpen = false;
         }
         function open(): void {
+            if (GlobalStates.overviewOpen)
+                MenuFocus.raise(overviewWindowLoader.item);
             GlobalStates.overviewOpen = true;
         }
     }
@@ -105,7 +117,7 @@ Scope {
         description: "Toggles overview on press"
 
         onPressed: {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+            root.toggle();
         }
     }
 }
