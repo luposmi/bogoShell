@@ -15,7 +15,7 @@ Rectangle {
     clip: true
 
     SectionTint {
-        visible: focusFrame.visible
+        shown: focusFrame.shown
         radius: root.radius
     }
 
@@ -29,9 +29,13 @@ Rectangle {
     // Room the notifications leave. A tab that can use it (wantedExtraHeight) grows into it.
     property real spareHeight: 0
     readonly property real extraHeight: {
+        if (root.collapsed)
+            return 0;
         const wanted = tabStack.item?.wantedExtraHeight ?? 0;
-        if (root.collapsed || wanted <= root.spareHeight)
-            return root.collapsed ? 0 : wanted;
+        if (tabStack.item?.fillSpareHeight)
+            return root.spareHeight >= Math.min(120, wanted) ? root.spareHeight : 0;
+        if (wanted <= root.spareHeight)
+            return wanted;
         return root.spareHeight >= 120 ? root.spareHeight : 0;
     }
     implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : root.baseHeight + root.extraHeight

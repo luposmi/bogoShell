@@ -612,6 +612,27 @@ ShellRoot {
                 root.phase = 44;
             } else if (root.phase === 44 && root.controller.activeFocus && Taskwarrior.currentJob === null && Taskwarrior.jobs.length === 0) {
                 root.check(!root.controller.calendarDay, "the menu opens in the list");
+                const cal = driver.qtest_results.findChild(root.controller, "clockTaskCalendar");
+                const currentWeek = cal.weekOf(Taskwarrior.now);
+                // No tasks before current week: calendar trims empty leading rows up to current week, still showing 8 weeks
+                Taskwarrior.tasks = [{
+                    uuid: "55555555-5555-5555-5555-000000000001", id: 1,
+                    description: "future", status: "pending", urgency: 5,
+                    due: root.dayAfter(10) + "T12:00:00"
+                }];
+                root.check(cal.firstDay.getTime() === currentWeek.getTime(),
+                    "leading empty rows trimmed to current week: " + Qt.formatDate(cal.firstDay, "yyyy-MM-dd") + " vs " + Qt.formatDate(currentWeek, "yyyy-MM-dd"));
+                root.check(Math.round((cal.lastDay - cal.firstDay) / 86400000) + 1 === cal.weeks * 7,
+                    "trimmed calendar still shows all 8 weeks");
+                // Task in the week before current week: calendar keeps that week at the top
+                const prevWeekDay = Qt.formatDate(cal.addDays(currentWeek, -3), "yyyy-MM-dd");
+                Taskwarrior.tasks = [{
+                    uuid: "55555555-5555-5555-5555-000000000002", id: 2,
+                    description: "overdue", status: "pending", urgency: 10,
+                    due: prevWeekDay + "T12:00:00"
+                }];
+                root.check(cal.firstDay.getTime() === cal.addDays(currentWeek, -7).getTime(),
+                    "earlier week with a task is kept at top: " + Qt.formatDate(cal.firstDay, "yyyy-MM-dd"));
                 // A long list: the cursor stays in the middle two thirds, except near the list's ends
                 Taskwarrior.tasks = Array.from({ length: 40 }, (_, i) => ({
                     uuid: "22222222-2222-2222-2222-" + String(i).padStart(12, "0"),

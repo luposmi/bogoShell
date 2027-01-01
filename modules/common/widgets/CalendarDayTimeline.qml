@@ -61,22 +61,23 @@ Item {
     // Shortcut hints ("?" in the sidebar): the keys that work right now
     property bool showShortcutHints: false
     readonly property var shortcutHints: root.gotoMode ? [
-        { keys: ["0-9"], label: Translation.tr("Month and day (MMDD, or MDD for months 2-9)") },
-        { keys: ["↵"], label: Translation.tr("After 1-2 digits: next day with that number") },
-        { keys: ["T"], label: Translation.tr("Today") },
+        { keys: ["0–9"], label: Translation.tr("Month and day (MMDD, or MDD for months 2–9)") },
+        { keys: ["Enter"], label: Translation.tr("After 1–2 digits: next day with that number") },
+        { keys: ["t"], label: Translation.tr("Today") },
         { keys: ["⌫"], label: Translation.tr("Delete digit") },
         { keys: ["Esc"], label: Translation.tr("Cancel") },
     ] : root.inspectMode ? [
-        { keys: ["J", "K"], label: Translation.tr("Previous / next item") },
-        { keys: ["H", "L"], label: root.weekMode ? Translation.tr("Day left / right") : Translation.tr("Previous / next day") },
-        { keys: ["⇧J", "⇧K"], label: Translation.tr("Scroll details") },
-        { keys: ["S", "Esc"], label: Translation.tr("Stop inspecting") },
-        { keys: ["G"], label: Translation.tr("Go to day") },
+        { keys: ["j k"], label: Translation.tr("Previous / next item") },
+        { keys: ["h l"], label: root.weekMode ? Translation.tr("Day left / right") : Translation.tr("Previous / next day") },
+        { keys: ["⇧j ⇧k"], label: Translation.tr("Scroll details") },
+        { keys: ["s"], label: Translation.tr("Stop inspecting") },
+        { keys: ["g"], label: Translation.tr("Go to day") },
+        { keys: ["Esc"], label: Translation.tr("Back") },
     ] : [
-        { keys: ["H", "L"], label: root.weekMode ? Translation.tr("Previous / next week") : Translation.tr("Previous / next day") },
-        { keys: ["S"], label: Translation.tr("Inspect appointments") },
-        { keys: ["G"], label: Translation.tr("Go to day (MMDD)") },
-        { keys: ["T"], label: root.showDueTasks ? Translation.tr("Hide due tasks") : Translation.tr("Show due tasks") },
+        { keys: ["h l"], label: root.weekMode ? Translation.tr("Previous / next week") : Translation.tr("Previous / next day") },
+        { keys: ["s"], label: Translation.tr("Inspect appointments") },
+        { keys: ["g"], label: Translation.tr("Go to day (MMDD)") },
+        { keys: ["t"], label: root.showDueTasks ? Translation.tr("Hide due tasks") : Translation.tr("Show due tasks") },
         { keys: ["Esc"], label: Translation.tr("Close calendar") },
     ]
     property string inspectKey: ""
@@ -1413,41 +1414,40 @@ Item {
         }
 
         // Keyboard shortcuts of the current mode, shown while the sidebar's "?" hints are on
-        Rectangle {
+        Item {
             visible: root.showShortcutHints
             Layout.fillWidth: true
-            implicitHeight: shortcutFlow.implicitHeight + 12
-            radius: Appearance.rounding.verysmall
-            color: Appearance.colors.colMenuButton
+            implicitHeight: shortcutFlow.implicitHeight + 10
+
+            Rectangle {
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                }
+                height: 1
+                color: Appearance.colors.colOutlineVariant
+            }
 
             Flow {
                 id: shortcutFlow
                 anchors {
-                    fill: parent
-                    margins: 6
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                    topMargin: 8
+                    leftMargin: 4
+                    rightMargin: 4
                 }
-                spacing: 12
+                spacing: 5
                 Repeater {
                     model: root.shortcutHints
-                    delegate: Row {
+                    delegate: KeyHint {
                         required property var modelData
-                        spacing: 4
-                        Repeater {
-                            model: modelData.keys
-                            delegate: KeyboardKey {
-                                required property string modelData
-                                anchors.verticalCenter: parent.verticalCenter
-                                key: modelData
-                                pixelSize: Appearance.font.pixelSize.smallest
-                            }
-                        }
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            leftPadding: 2
-                            text: modelData.label
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colOnLayer1
-                        }
+                        rightPadding: 9
+                        key: modelData.keys.join(" ")
+                        label: modelData.label
+                        pixelSize: Appearance.font.pixelSize.smaller
                     }
                 }
             }

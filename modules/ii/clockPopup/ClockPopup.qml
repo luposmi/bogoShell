@@ -18,6 +18,18 @@ Scope {
     // The bar supplies its screen on click; keyboard/IPC opens use the focused one.
     property var popupScreen: null
     property bool initialized: false
+    Timer {
+        id: openRefreshTimer
+        interval: 220
+        repeat: false
+        onTriggered: {
+            if (!GlobalStates.clockPopupOpen)
+                return;
+            Taskwarrior.refresh();
+            Taskwarrior.refreshProjects();
+            Taskwarrior.refreshCompleted();
+        }
+    }
     Connections {
         target: GlobalStates
         function onClockPopupOpenChanged() {
@@ -25,14 +37,15 @@ Scope {
                 root.initialized = true;
                 root.popupScreen = GlobalStates.clockPopupScreen
                     || Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name) || null;
-                Taskwarrior.refresh();
-                Taskwarrior.refreshProjects();
-                Taskwarrior.refreshCompleted();
+                openRefreshTimer.restart();
+            } else {
+                openRefreshTimer.stop();
             }
         }
     }
 
     LazyLoader {
+        id: clockLoader
         active: root.initialized || GlobalStates.clockPopupOpen
         component: PanelWindow {
             id: panelWindow
@@ -44,7 +57,7 @@ Scope {
             implicitWidth: Math.min(878, (screen?.width || 1920) - Appearance.sizes.verticalBarWidth - 40)
             implicitHeight: Math.min(864, (screen?.height || 1200) - 40)
             WlrLayershell.namespace: "quickshell:clockPopup"
-            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.layer: MenuFocus.layer(panelWindow)
             WlrLayershell.keyboardFocus: MenuFocus.keyboardFocus(panelWindow)
             anchors {
                 top: true
@@ -74,6 +87,7 @@ Scope {
                     controller.selectedUuid = "";
                     controller.selectedPosition = 0;
                     controller.reconcileSelection();
+                    taskCalendar.resetView();
                     Qt.callLater(() => controller.forceActiveFocus());
                 } else {
                     GlobalFocusGrab.removeDismissable(panelWindow);
@@ -1254,40 +1268,53 @@ Scope {
                                 font.pixelSize: Appearance.font.pixelSize.smallie
                                 color: Appearance.colors.colSubtext
                             }
-                            Repeater { // What else the menu can show
-                                model: controller.viewHints()
-                                delegate: KeyHint {
-                                    required property var modelData
-                                    required property int index
-                                    Layout.leftMargin: index === 0 ? 6 : 0
-                                    shift: modelData[0].startsWith("⇧")
-                                    key: modelData[0].replace("⇧", "")
-                                    label: modelData[1]
-                                    keyColor: Appearance.colors.colOnSurfaceVariant
-                                    opacity: 0.85
-                                }
-                            }
-                            Rectangle {
-                                visible: controller.urgencyLensActive && !controller.formMode && !controller.calendarDay
-                                implicitWidth: urgencyPillHint.implicitWidth + 16
-                                implicitHeight: 24
-                                radius: Appearance.rounding.verysmall
-                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-                                border.width: 1
-                                border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
+                            Row { // What else the menu can show
+                                visible: viewHintsRepeater.count > 0
+                                Layout.leftMargin: 2
+                                spacing: 2
+                                Repeater {
+                                    id: viewHintsRepeater
+                                    model: controller.viewHints()
+                                    delegate: Rectangle {
+                                        id: hintButton
+                                        required property var modelData
+                                        readonly property bool active: Boolean(hintButton.modelData[3])
+                                        implicitWidth: hintContent.implicitWidth + (hintButton.active ? 14 : 10)
+                                        implicitHeight: 24
+                                        radius: Appearance.rounding.verysmall
+                                        color: hintButton.active
+                                            ? ColorUtils.transparentize(Appearance.colors.colPrimary, hintMouse.containsMouse ? 0.76 : 0.84)
+                                            : hintMouse.pressed ? Appearance.colors.colLayer1Active
+                                            : hintMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                                        border.width: hintButton.active ? 1 : 0
+                                        border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, hintMouse.containsMouse ? 0.25 : 0.45)
 
-                                KeyHint {
-                                    id: urgencyPillHint
-                                    anchors.centerIn: parent
-                                    key: "g"
-                                    label: Translation.tr("Urgency")
-                                    keyColor: Appearance.colors.colPrimary
-                                    labelColor: Appearance.colors.colOnLayer0
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: controller.urgencyLens = false
+                                        Behavior on color {
+                                            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                                        }
+
+                                        KeyHint {
+                                            id: hintContent
+                                            anchors.centerIn: parent
+                                            shift: hintButton.modelData[0].startsWith("⇧")
+                                            key: hintButton.modelData[0].replace("⇧", "")
+                                            label: hintButton.modelData[1]
+                                            keyColor: hintButton.active ? Appearance.colors.colPrimary
+                                                : hintMouse.containsMouse ? Appearance.colors.colOnLayer0 : Appearance.colors.colOnSurfaceVariant
+                                            labelColor: hintButton.active || hintMouse.containsMouse ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+                                            opacity: hintButton.active || hintMouse.containsMouse ? 1 : 0.85
+                                        }
+                                        MouseArea {
+                                            id: hintMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                controller.triggerViewHint(hintButton.modelData[2]);
+                                                controller.forceActiveFocus();
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             Item { Layout.fillWidth: true }
@@ -1650,15 +1677,39 @@ Scope {
                 }
 
                 // "⇧" stands for the shift arrow
+                function triggerViewHint(action) {
+                    landed = null;
+                    if (action === "search")
+                        startSearching();
+                    else if (action === "project")
+                        startPicking();
+                    else if (action === "repeating")
+                        toggleRepeating();
+                    else if (action === "calendar")
+                        enterCalendar();
+                    else if (action === "finished")
+                        toggleFinishedMode();
+                    else if (action === "urgency" && !finishedMode && !shownRepeating)
+                        urgencyLens = !urgencyLens;
+                }
+
                 function viewHints() {
                     if (picking || searching || searchQuery || formMode || field || calendarDay || width < 740)
                         return [];
                     if (shownProject)
-                        return [["/", Translation.tr("Search")], ["c", Translation.tr("Calendar")]];
-                    return [["/", Translation.tr("Search")], ["p", Translation.tr("Project")],
-                        ...(shownRepeating ? [] : [["r", Translation.tr("Repeating")]]),
-                        ["c", Translation.tr("Calendar")], ...(finishedMode ? [] : [["f", Translation.tr("Finished")]]),
-                        ...(!finishedMode && !shownRepeating && !urgencyLens && width >= 820 ? [["g", Translation.tr("Urgency")]] : [])];
+                        return [
+                            ["/", Translation.tr("Search"), "search", false],
+                            ["c", Translation.tr("Calendar"), "calendar", false]
+                        ];
+                    return [
+                        ["/", Translation.tr("Search"), "search", false],
+                        ["p", Translation.tr("Project"), "project", false],
+                        ["r", Translation.tr("Repeating"), "repeating", shownRepeating],
+                        ["c", Translation.tr("Calendar"), "calendar", false],
+                        ["f", Translation.tr("Finished"), "finished", finishedMode],
+                        ...(!finishedMode && !shownRepeating && width >= 820
+                            ? [["g", Translation.tr("Urgency"), "urgency", urgencyLensActive]] : [])
+                    ];
                 }
 
                 function keyHints() {
@@ -1708,12 +1759,24 @@ Scope {
 
     function open() {
         GlobalStates.clockPopupScreen = null;
+        if (GlobalStates.clockPopupOpen)
+            MenuFocus.raise(clockLoader.item);
         GlobalStates.clockPopupOpen = true;
+    }
+
+    function toggle() {
+        if (GlobalStates.clockPopupOpen) {
+            if (MenuFocus.focusIfBackground(clockLoader.item))
+                return;
+            GlobalStates.clockPopupOpen = false;
+        } else {
+            root.open();
+        }
     }
 
     IpcHandler {
         target: "clockPopup"
-        function toggle(): void { GlobalStates.clockPopupOpen ? GlobalStates.clockPopupOpen = false : root.open(); }
+        function toggle(): void { root.toggle(); }
         function open(): void { root.open(); }
         function close(): void { GlobalStates.clockPopupOpen = false; }
     }
@@ -1721,6 +1784,6 @@ Scope {
     GlobalShortcut {
         name: "clockPopupToggle"
         description: "Toggles the clock task popup"
-        onPressed: GlobalStates.clockPopupOpen ? GlobalStates.clockPopupOpen = false : root.open()
+        onPressed: root.toggle()
     }
 }

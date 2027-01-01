@@ -25,11 +25,12 @@ Rectangle {
     signal dayClicked(date day)
     signal cursorMoved(date day) // By a month
 
-    readonly property int weeks: 8 // Any month and a row on either side
+    readonly property int weeks: 8 // Always shown; leading empty rows are trimmed above the first task or current week
     readonly property int rowStep: 29
-    property date firstDay: root.monthView(Taskwarrior.now)
+    property bool userScrolled: false
+    property date firstDay: root.trimmedView(Taskwarrior.now)
     readonly property date lastDay: root.addDays(root.firstDay, root.weeks * 7 - 1)
-    readonly property date month: root.firstOfMonth(root.hasKeyboard && root.selectedDate ? root.selectedDate : root.addDays(root.firstDay, 24))
+    readonly property date month: root.firstOfMonth(root.hasKeyboard && root.selectedDate ? root.selectedDate : root.addDays(root.firstDay, 6))
     readonly property var taskDays: Array.from(new Set(root.entries.map(entry => TaskText.day(entry.date).getTime()))).sort((a, b) => a - b)
     property real shift: 0 // While the weeks move
     property real wheelRest: 0
@@ -59,6 +60,34 @@ Rectangle {
     function weekOf(date) { return root.addDays(date, -root.column(date)); }
     function monthView(date) { return root.addDays(root.weekOf(root.firstOfMonth(date)), -7); }
     function firstOfMonth(date) { return new Date(date.getFullYear(), date.getMonth(), 1); }
+    function weekHasTask(weekStart) {
+        const from = weekStart.getTime();
+        const to = root.addDays(weekStart, 7).getTime();
+        return root.taskDays.some(day => day >= from && day < to);
+    }
+    // Trim leading empty rows up to the first week containing a task or the stop week, keeping `weeks` rows
+    function trimmedView(date) {
+        let start = root.monthView(date);
+        const now = Taskwarrior.now;
+        const currentWeek = root.weekOf(now);
+        const dateWeek = root.weekOf(date);
+        const sameMonth = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+        const stop = sameMonth && dateWeek >= currentWeek ? currentWeek : dateWeek;
+        while (start < stop && !root.weekHasTask(start))
+            start = root.addDays(start, 7);
+        return start;
+    }
+    function defaultFirstDay() {
+        const base = root.trimmedView(Taskwarrior.now);
+        const target = root.shownDate ? TaskText.day(root.shownDate) : null;
+        if (target && (target < base || target > root.addDays(base, root.weeks * 7 - 1)))
+            return root.trimmedView(target);
+        return base;
+    }
+    function resetView() {
+        root.userScrolled = false;
+        root.firstDay = root.defaultFirstDay();
+    }
     function dayKey(date) { return date.getFullYear() + "-" + date.getMonth() + "-" + date.getDate(); }
     function sameDay(a, b) { return Boolean(a) && Boolean(b) && root.dayKey(a) === root.dayKey(b); }
 
@@ -122,8 +151,9 @@ Rectangle {
                 root.cursorMoved(day);
             return;
         }
+        root.userScrolled = true;
         const match = direction < 0 ? root.earlier : root.later;
-        root.showFrom(root.monthView(match || new Date(root.month.getFullYear(), root.month.getMonth() + direction, 1)));
+        root.showFrom(root.trimmedView(match || new Date(root.month.getFullYear(), root.month.getMonth() + direction, 1)));
     }
 
     // Without the keyboard, a day that is in view already moves nothing
@@ -131,11 +161,18 @@ Rectangle {
         const day = TaskText.day(root.shownDate || Taskwarrior.now);
         if (!root.hasKeyboard) {
             if (day < root.firstDay || day > root.lastDay)
-                root.showFrom(root.monthView(day));
+                root.showFrom(root.trimmedView(day));
         } else if (day < root.addDays(root.firstDay, 7)) {
             root.showFrom(root.addDays(root.weekOf(day), -7));
         } else if (day >= root.addDays(root.lastDay, -6)) {
             root.showFrom(root.addDays(root.weekOf(day), -7 * (root.weeks - 2)));
+        }
+    }
+    onTaskDaysChanged: {
+        if (!root.hasKeyboard && !root.userScrolled) {
+            const target = root.defaultFirstDay();
+            if (target.getTime() !== root.firstDay.getTime())
+                root.firstDay = target;
         }
     }
     onHasKeyboardChanged: root.follow()
@@ -183,7 +220,10 @@ Rectangle {
             root.wheelRest -= event.angleDelta.y;
             const moved = Math.trunc(root.wheelRest / 120);
             root.wheelRest -= moved * 120;
-            root.showFrom(root.addDays(root.firstDay, moved * 7));
+            if (moved !== 0) {
+                root.userScrolled = true;
+                root.showFrom(root.addDays(root.firstDay, moved * 7));
+            }
         }
     }
 

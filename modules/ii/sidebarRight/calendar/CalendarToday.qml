@@ -17,18 +17,32 @@ import "today_layout.js" as TodayLayout
 Item {
     id: root
     property real availableHeight: 0 // Room for the whole item
+    property date displayDate: DateTime.clock.date
     signal openDay()
 
     readonly property color quietColor: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.3)
 
     readonly property date nowDate: DateTime.clock.date
-    readonly property var today: Calendar.eventsForDate(root.nowDate)
+    readonly property string displayKey: Calendar.dateKey(root.displayDate)
+    readonly property string todayKey: Calendar.dateKey(root.nowDate)
+    readonly property bool isToday: root.displayKey === root.todayKey
+    readonly property bool isPastDay: root.displayKey < root.todayKey
+    readonly property var today: Calendar.eventsForDate(root.displayDate)
     readonly property real nowMinute: root.nowDate.getHours() * 60 + root.nowDate.getMinutes()
-    readonly property list<var> remaining: root.today.timed.filter(event => event.displayEndMin > root.nowMinute)
+    readonly property list<var> remaining: root.isToday
+        ? root.today.timed.filter(event => event.displayEndMin > root.nowMinute)
+        : root.today.timed
     readonly property bool hasTimeline: root.remaining.length > 0
-    readonly property var next: root.hasTimeline ? null : Calendar.nextAppointment(root.nowDate)
-    // An appointment running since yesterday would start the timeline at midnight
-    readonly property real startMinute: Math.min(root.nowMinute, ...root.remaining.filter(event => !event.continuesBefore).map(event => event.displayStartMin))
+    readonly property var next: root.isToday && !root.hasTimeline ? Calendar.nextAppointment(root.nowDate) : null
+    // For today, start at now (or an ongoing event's start); for other days, start at the day's first event
+    readonly property real startMinute: {
+        const starts = root.remaining.filter(event => !event.continuesBefore).map(event => event.displayStartMin);
+        if (root.isToday)
+            return Math.min(root.nowMinute, ...starts);
+        if (starts.length > 0)
+            return Math.min(...starts);
+        return root.remaining.length > 0 ? Math.min(...root.remaining.map(event => event.displayStartMin)) : 0;
+    }
 
     readonly property real minHourHeight: 34
     readonly property real maxHourHeight: 56
@@ -42,7 +56,8 @@ Item {
     readonly property real wantedHeight: !Calendar.hasConfiguredCalendars ? 0
         : Math.ceil(column.spacing + header.implicitHeight + column.anchors.topMargin + column.anchors.bottomMargin
             + (root.today.allDay.length > 0 ? allDayRow.implicitHeight + column.spacing : 0)
-            + (root.hasTimeline ? root.dayLayout.hours * root.maxHourHeight + root.fixedHeight : nothingLeft.implicitHeight))
+            + (root.hasTimeline ? root.dayLayout.hours * root.maxHourHeight + root.fixedHeight
+                : (root.today.allDay.length === 0 || root.isToday ? nothingLeft.implicitHeight : 0)))
 
     function yFor(minute) {
         return root.timelinePadding + TodayLayout.offsetFor(root.dayLayout, minute, root.hourHeight);
@@ -71,20 +86,22 @@ Item {
             spacing: 8
             StyledText {
                 Layout.leftMargin: 6
-                text: Translation.tr("Today")
+                text: root.isToday ? Translation.tr("Today") : root.displayDate.toLocaleDateString(Qt.locale(), "dddd")
                 font.weight: Font.Bold
                 color: Appearance.colors.colOnLayer1
             }
             StyledText {
                 Layout.fillWidth: true
-                text: root.nowDate.toLocaleDateString(Qt.locale(), "ddd, d MMM")
+                text: root.displayDate.toLocaleDateString(Qt.locale(), root.isToday ? "ddd, d MMM" : "d MMM")
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: root.quietColor
             }
             StyledText {
                 visible: root.hasTimeline
                 Layout.rightMargin: 4
-                text: Translation.tr("%1 left").arg(root.remaining.length)
+                text: root.isToday
+                    ? Translation.tr("%1 left").arg(root.remaining.length)
+                    : Translation.tr("%1 events").arg(root.remaining.length)
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: root.quietColor
             }
@@ -110,12 +127,14 @@ Item {
 
         StyledText {
             id: nothingLeft
-            visible: !root.hasTimeline
+            visible: !root.hasTimeline && (root.isToday || root.today.allDay.length === 0)
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 6
             verticalAlignment: Text.AlignTop
             text: {
+                if (!root.isToday)
+                    return Translation.tr("No events");
                 const nothing = Translation.tr("Nothing more today");
                 if (!root.next)
                     return nothing;
@@ -128,6 +147,11 @@ Item {
             elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: root.quietColor
+        }
+
+        Item {
+            visible: !root.hasTimeline && !nothingLeft.visible
+            Layout.fillHeight: true
         }
 
         Flickable {
@@ -163,7 +187,7 @@ Item {
                     width: timeline.width
                     StyledText {
                         // Not under the label of the current time
-                        visible: Math.abs(hourLine.y - root.yFor(root.nowMinute)) > 12
+                        visible: !root.isToday || Math.abs(hourLine.y - root.yFor(root.nowMinute)) > 12
                         anchors.verticalCenter: parent.top
                         width: timeline.gutter - 6
                         horizontalAlignment: Text.AlignRight
@@ -211,6 +235,7 @@ Item {
 
             // Current-time horizontal line behind cards so it never crosses titles
             Rectangle {
+                visible: root.isToday
                 z: 8
                 x: timeline.gutter + 4
                 y: root.yFor(root.nowMinute) - 0.75
@@ -237,6 +262,7 @@ Item {
                         eventData: modelData
                         rawHeight: (modelData.displayEndMin - card.fromMinute) / 60 * root.hourHeight - 2
                         timeRangeText: `${root.timeText(modelData.displayStartMin)}–${root.timeText(modelData.displayEndMin)}`
+                        isPast: root.isPastDay
                         inlineWhenTight: true
                         clickable: false
 
@@ -250,6 +276,7 @@ Item {
 
             // Current-time gutter readout & leading dot above cards
             Item {
+                visible: root.isToday
                 z: 20
                 y: root.yFor(root.nowMinute)
                 width: timeline.width
