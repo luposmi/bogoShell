@@ -49,10 +49,10 @@ ShellRoot {
                     task.description + " after " + task.due + ": " + Taskwarrior.nextInstance(task) + " instead of " + (next && next.due));
             }
             root.check(root.rounds("Check monthly").length > 4 && root.rounds("Check 2w").length > 6 && root.rounds("Check weekdays").length > 5, "enough rounds to compare");
-            // "/" lists the projects
+            // "p" lists the projects
             root.select("Loose");
-            root.type("/");
-            root.check(root.menu.listingProjects && root.part("clockProjectList").visible && !root.menu.searchQuery, "/ lists the projects");
+            root.key(Qt.Key_P);
+            root.check(root.menu.listingProjects && root.part("clockProjectList").visible && !root.menu.searchQuery, "p lists the projects");
             root.check(root.menu.projectEntries.map(entry => entry.name + entry.count).join() === "home5,home.garden2,hosting4,server1,server.hosting1,work1",
                 "projects with their sub-projects: " + root.menu.projectEntries.map(entry => entry.name + entry.count));
             root.key(Qt.Key_Down);
@@ -72,19 +72,19 @@ ShellRoot {
             root.check(root.menu.picking, "Enter does nothing then");
             root.key(Qt.Key_Escape);
             root.check(!root.menu.picking && !root.menu.project && root.menu.selectedTask.description === "Loose" && GlobalStates.clockPopupOpen, "Esc goes back to the old cursor");
-            root.type("/home");
+            root.type("phome");
             root.key(Qt.Key_Return);
-            root.check(root.menu.project === "home" && !root.menu.picking && root.menu.overview && root.part("clockTimeline").visible && !root.part("clockTaskCalendar").visible, "/home opens the project");
+            root.check(root.menu.project === "home" && !root.menu.picking && root.menu.overview && root.part("clockTimeline").visible && !root.part("clockTaskCalendar").visible, "p home opens the project");
             root.check(root.names() === "Cellar,Bath,Bill,Frost cover,Photos", "repeating ones first, each by date: " + root.names());
             root.check(root.part("clockTimelineList").count === 2 && root.menu.listRows.filter(row => row.type === "task").length === 3, "two on the timeline, three below");
             const cellar = root.menu.selectedChore;
             root.check(cellar.open.length === 3 && cellar.missed === 3 && cellar.state === "late", "the missed rounds are one line");
             root.check(root.chore("Bath").rounds.map(round => round.late).join() === "1,0,2", "how late the last rounds were: " + JSON.stringify(root.chore("Bath").rounds));
-            // Letters filter, and the action keys stay
-            root.type("ph");
-            root.check(root.names() === "Photos" && root.menu.overview, "letters filter the project");
+            // "/" filters, and the action keys stay
+            root.type("/ph");
+            root.check(root.names() === "Photos" && root.menu.overview, "/ filters the project");
             root.key(Qt.Key_Escape);
-            root.key(Qt.Key_T, Qt.ShiftModifier);
+            root.key(Qt.Key_T);
             root.check(root.menu.draft.project === "home", "a new task belongs to the project");
             root.key(Qt.Key_Escape);
             root.select("Cellar");
@@ -97,23 +97,23 @@ ShellRoot {
             root.select("Cellar");
             root.key(Qt.Key_Return);
             root.check(Object.keys(Taskwarrior.pendingStates).length === 0, "a second Enter does nothing");
-            root.key(Qt.Key_U, Qt.ShiftModifier);
+            root.key(Qt.Key_U);
         }],
         [() => root.chore("Cellar").missed === 3, () => {
             root.check(root.chore("Cellar").rounds.length === 2 && root.chore("Cellar").state === "late", "undo brings all of them back");
             root.select("Cellar");
-            root.key(Qt.Key_P, Qt.ShiftModifier);
+            root.key(Qt.Key_B);
             root.type("3d");
         }],
         [() => root.chore("Cellar").missed === 0, () => {
             const cellar = root.chore("Cellar");
             root.check(cellar.open.length === 3 && root.day(cellar.due) === root.dayAfter(3) && cellar.state === "open", "pushing back moves all of them: " + JSON.stringify(cellar));
-            root.key(Qt.Key_U, Qt.ShiftModifier);
+            root.key(Qt.Key_U);
         }],
         [() => root.chore("Cellar").missed === 3, () => {
             root.check(root.day(root.chore("Cellar").due) === root.dayAfter(-16), "undo restores each date");
             root.select("Bath");
-            root.key(Qt.Key_S, Qt.ShiftModifier);
+            root.key(Qt.Key_S);
         }],
         [() => root.chore("Bath").state === "started", () => {
             root.select("Bath");
@@ -124,35 +124,35 @@ ShellRoot {
             root.check(bath.state === "done" && bath.locked && root.day(bath.due) === root.dayAfter(9), "finished early, it comes back a week after its date: " + bath.due);
             root.select("Bath");
             root.check(!root.menu.canChange, "there is no round to change");
-            for (const [code, modifier] of [[Qt.Key_Return, 0], [Qt.Key_Space, 0], [Qt.Key_S, Qt.ShiftModifier], [Qt.Key_P, Qt.ShiftModifier]])
+            for (const [code, modifier] of [[Qt.Key_Return, 0], [Qt.Key_Space, 0], [Qt.Key_S, 0], [Qt.Key_B, 0]])
                 root.key(code, modifier);
             root.check(!root.menu.formMode && !root.menu.field && Object.keys(Taskwarrior.pendingStates).length === 0 && Taskwarrior.currentJob === null, "so no key does");
-            root.key(Qt.Key_U, Qt.ShiftModifier);
+            root.key(Qt.Key_U);
         }],
         [() => root.chore("Bath").open.length === 1, () => {
             root.check(root.chore("Bath").state === "started" && root.chore("Bath").rounds.length === 3, "undo brings it back, still started");
             // The calendar and marking tasks need the list
-            root.key(Qt.Key_C, Qt.ShiftModifier);
-            root.check(root.menu.calendarDay && !root.menu.overview && root.part("clockTaskCalendar").visible && root.menu.listRows.length === 7, "Shift+C shows the project's days");
+            root.key(Qt.Key_C);
+            root.check(root.menu.calendarDay && !root.menu.overview && root.part("clockTaskCalendar").visible && root.menu.listRows.length === 7, "c shows the project's days");
             root.key(Qt.Key_Escape);
             root.check(root.menu.overview && root.menu.project === "home", "and Esc the timeline again");
-            root.type("/ga");
+            root.type("pga");
             root.key(Qt.Key_Return);
             root.check(root.menu.project === "home.garden", "the name of a sub-project is enough");
             root.key(Qt.Key_Backspace);
             root.check(root.menu.project === "home", "Backspace goes up");
-            root.key(Qt.Key_R, Qt.ShiftModifier);
-            root.check(root.menu.shownRepeating && root.menu.taskRows.length === 7 && root.part("clockTaskDetails").wide, "Shift+R shows all repeating tasks");
+            root.key(Qt.Key_R);
+            root.check(root.menu.shownRepeating && root.menu.taskRows.length === 7 && root.part("clockTaskDetails").wide, "r shows all repeating tasks");
             root.key(Qt.Key_Escape);
             root.check(root.menu.project === "home" && root.menu.overview, "Esc goes back to the project");
-            root.key(Qt.Key_F, Qt.ShiftModifier);
-            root.check(root.menu.finishedMode && !root.menu.overview, "Shift+F still shows the finished tasks");
-            root.key(Qt.Key_R, Qt.ShiftModifier);
-            root.check(root.menu.shownRepeating && !root.menu.finishedMode, "Shift+R works from there, too");
-            root.key(Qt.Key_R, Qt.ShiftModifier);
+            root.key(Qt.Key_F);
+            root.check(root.menu.finishedMode && !root.menu.overview, "f still shows the finished tasks");
+            root.key(Qt.Key_R);
+            root.check(root.menu.shownRepeating && !root.menu.finishedMode, "r works from there, too");
+            root.key(Qt.Key_R);
             root.key(Qt.Key_Escape);
             root.check(!root.menu.project && !root.menu.repeating && GlobalStates.clockPopupOpen && !root.menu.overview, "Esc shows all tasks");
-            root.type("/server");
+            root.type("pserver");
             root.key(Qt.Key_Return);
             root.check(!root.menu.overview && root.part("clockTaskCalendar").visible && root.names() === "Rack", "a project without repeating tasks keeps the calendar");
             root.key(Qt.Key_Escape);

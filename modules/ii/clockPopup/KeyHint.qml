@@ -11,6 +11,7 @@ Row {
     property string key: ""
     property string label: ""
     property color keyColor: Appearance.colors.colOnLayer0
+    property color labelColor: Appearance.colors.colSubtext
     spacing: 5
 
     Row {
@@ -37,6 +38,6 @@ Row {
         text: root.label
         textFormat: Text.PlainText
         font.pixelSize: Appearance.font.pixelSize.smallie
-        color: Appearance.colors.colSubtext
+        color: root.labelColor
     }
 }

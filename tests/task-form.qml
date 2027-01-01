@@ -137,12 +137,13 @@ ShellRoot {
             root.fill(Qt.Key_W, false, "3d");
         }],
         [() => !root.task("Delta") && !root.menu.formMode, () => {
-            root.key(Qt.Key_U, Qt.ShiftModifier);
+            root.key(Qt.Key_U);
         }],
         [() => root.task("Delta"), () => {
             // Filtering: only days with a match stay lit, and the arrow names a match elsewhere
             root.menu.selectTask(root.task("Delta").uuid);
-            root.type("home");
+            root.type("/home");
+            root.key(Qt.Key_Return);
         }],
         [() => root.menu.taskRows.length === 2, () => {
             root.check(root.calendar.filtered && root.calendar.entries.length === 2, "the calendar has only the matches");
@@ -155,7 +156,7 @@ ShellRoot {
             root.key(Qt.Key_Escape);
             root.check(!root.calendar.filtered && GlobalStates.clockPopupOpen, "Esc clears the filter first");
             // A new repeating task with a note, and undoing it
-            root.key(Qt.Key_T, Qt.ShiftModifier);
+            root.key(Qt.Key_T);
             root.type("Echo");
             root.key(Qt.Key_Tab);
             root.fill(Qt.Key_R, false, "weekly");
@@ -164,7 +165,7 @@ ShellRoot {
         }],
         [() => root.task("Echo"), () => {
             root.check(root.task("Echo").recur === "weekly" && Taskwarrior.latestNote(root.task("Echo")) === "remember", "added with repeat and note");
-            root.key(Qt.Key_U, Qt.ShiftModifier);
+            root.key(Qt.Key_U);
         }],
         [() => !root.task("Echo"), () => {
             root.check(Object.keys(Taskwarrior.series).length === 0, "undo removes the series, too");

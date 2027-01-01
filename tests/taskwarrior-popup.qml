@@ -127,22 +127,22 @@ ShellRoot {
                 driver.keyClick(Qt.Key_N, Qt.ControlModifier);
                 driver.keyClick(Qt.Key_P, Qt.ControlModifier);
                 root.check(root.controller.selectedUuid === root.activeUuid, "Ctrl N/P");
-                driver.keyClick(Qt.Key_J, Qt.ShiftModifier);
-                driver.keyClick(Qt.Key_K, Qt.ShiftModifier);
-                root.check(root.controller.selectedUuid === root.activeUuid && !root.controller.searchQuery, "Shift J/K reserved");
+                driver.keyClick(Qt.Key_J);
+                driver.keyClick(Qt.Key_K);
+                root.check(root.controller.selectedUuid === root.activeUuid && !root.controller.searchQuery && !root.controller.searching, "plain J/K move selection");
                 driver.keyClick(Qt.Key_Up);
                 root.check(root.controller.selectedUuid.indexOf("dddd") === 0, "selection wraps backwards");
                 driver.keyClick(Qt.Key_Down);
                 root.check(root.controller.selectedUuid === root.activeUuid, "selection wraps forwards");
-                driver.keyClick(Qt.Key_S, Qt.ShiftModifier);
-                root.check(!root.controller.searchQuery && Taskwarrior.pendingStates[root.activeUuid] === "stopping", "Shift S reserved and optimistic stop");
+                driver.keyClick(Qt.Key_S);
+                root.check(!root.controller.searchQuery && Taskwarrior.pendingStates[root.activeUuid] === "stopping", "plain S stops task");
                 root.phase = 1;
             } else if (root.phase === 1 && !Taskwarrior.pendingStates[root.activeUuid] && Taskwarrior.currentJob === null) {
                 root.check(root.controller.selectedUuid.indexOf("aaaa") === 0
                     && root.controller.selectedPosition === 0 && Taskwarrior.activeTasks.length === 0, "stop keeps selection at its row instead of following the task");
                 root.controller.selectTask(root.activeUuid);
                 root.check(root.controller.selectedPosition === 2, "stopped task is now the third task");
-                driver.keyClick(Qt.Key_S, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_S);
                 root.phase = 2;
             } else if (root.phase === 2 && !Taskwarrior.pendingStates[root.activeUuid] && Taskwarrior.currentJob === null) {
                 root.check(root.controller.selectedUuid.indexOf("bbbb") === 0
@@ -153,19 +153,29 @@ ShellRoot {
             } else if (root.phase === 3 && !Taskwarrior.tasks.some(t => t.uuid === root.activeUuid) && Taskwarrior.currentJob === null) {
                 root.check(root.controller.selectedUuid.indexOf("aaaa") === 0, "completion selects next task");
                 driver.keyClick(Qt.Key_E);
-                root.check(root.controller.searchQuery === "e" && root.controller.taskRows.length === 1, "project search");
+                root.check(!root.controller.searchQuery && !root.controller.searching && root.controller.taskRows.length === 3, "plain letter does not search outside / mode");
+                root.type("/");
+                root.check(root.controller.searching && !root.controller.searchQuery, "/ enters search mode");
+                driver.keyClick(Qt.Key_E);
+                root.check(root.controller.searchQuery === "e" && root.controller.taskRows.length === 1, "project search in / mode");
+                driver.keyClick(Qt.Key_Return);
+                root.check(!root.controller.searching && root.controller.searchQuery === "e" && root.controller.taskRows.length === 1, "Enter keeps the filter and leaves search mode");
                 driver.keyClick(Qt.Key_Escape);
                 root.check(!root.controller.searchQuery && GlobalStates.clockPopupOpen, "Escape clears search first");
-                driver.keyClick(Qt.Key_Z);
-                root.check(root.controller.taskRows.length === 0, "empty search result");
+                root.type("/z");
+                root.check(root.controller.searching && root.controller.taskRows.length === 0, "empty search result");
                 driver.keyClick(Qt.Key_Backspace);
-                root.check(root.controller.taskRows.length === 3, "Backspace restores rows");
-                driver.keyClick(Qt.Key_A);
+                root.check(root.controller.searching && root.controller.taskRows.length === 3, "Backspace restores rows");
+                driver.keyClick(Qt.Key_Backspace);
+                root.check(!root.controller.searching, "Backspace on empty search exits search mode");
+                root.type("/a");
                 driver.keyClick(Qt.Key_U, Qt.ControlModifier);
-                root.check(!root.controller.searchQuery, "Ctrl U clears query");
-                // Shift+T: the name comes first, Tab goes on to the other fields, each opened by its letter
-                driver.keyClick(Qt.Key_T, Qt.ShiftModifier);
-                root.check(root.controller.formMode === "new" && root.controller.field === "description", "Shift+T starts with the name");
+                root.check(root.controller.searching && !root.controller.searchQuery, "Ctrl U clears query inside search");
+                driver.keyClick(Qt.Key_Escape);
+                root.check(!root.controller.searching && !root.controller.searchQuery && GlobalStates.clockPopupOpen, "Escape cancels search mode");
+                // t: the name comes first, Tab goes on to the other fields, each opened by its letter
+                driver.keyClick(Qt.Key_T);
+                root.check(root.controller.formMode === "new" && root.controller.field === "description", "t starts with the name");
                 root.check(root.controller.draft.due === root.dayAfter(0) + "T23:59:59", "a new task is due today");
                 driver.keyClick(Qt.Key_Return);
                 root.check(root.controller.formMode === "new" && Boolean(root.controller.inputError), "Enter without a name adds nothing");
@@ -195,7 +205,7 @@ ShellRoot {
                 driver.keyClick(Qt.Key_Return);
                 root.check(!root.controller.formMode, "Enter adds the task and closes the fields");
                 // A date Taskwarrior knows; Enter comes before it has answered
-                driver.keyClick(Qt.Key_T, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_T);
                 root.type("exam");
                 driver.keyClick(Qt.Key_Tab);
                 driver.keyClick(Qt.Key_D);
@@ -206,7 +216,7 @@ ShellRoot {
                 root.check(root.controller.draft.due === root.dayAfter(1) + "T00:00:00", "tomorrow is resolved: " + root.controller.draft.due);
                 driver.keyClick(Qt.Key_Return);
                 // Wrong dates and names are refused
-                driver.keyClick(Qt.Key_T, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_T);
                 root.type("rep");
                 driver.keyClick(Qt.Key_Tab);
                 driver.keyClick(Qt.Key_D);
@@ -239,7 +249,7 @@ ShellRoot {
                 driver.keyClick(Qt.Key_Return);
                 root.check(!root.controller.formMode, "Enter between the fields adds the task");
                 // No due date, a scheduled one, and dependencies marked in the list
-                driver.keyClick(Qt.Key_T, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_T);
                 root.type("lat");
                 driver.keyClick(Qt.Key_Tab);
                 driver.keyClick(Qt.Key_D);
@@ -262,6 +272,7 @@ ShellRoot {
                 root.type("b");
                 root.phase = 34;
             } else if (root.phase === 34 && Taskwarrior.currentJob === null) {
+                root.phase = 45;
                 root.controller.selectTask("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
                 driver.keyClick(Qt.Key_Return);
                 root.check(root.controller.field === "" && root.controller.draft.depends.length === 2, "Enter also takes the task that was searched for");
@@ -276,7 +287,7 @@ ShellRoot {
             } else if (root.phase === 35 && root.controller.field === "") {
                 root.check(root.controller.draft.scheduled === root.dayAfter(14) + "T00:00:00", "scheduled counts from the start of the day");
                 driver.keyClick(Qt.Key_Return);
-                driver.keyClick(Qt.Key_T, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_T);
                 driver.keyClick(Qt.Key_C, Qt.ControlModifier);
                 root.check(!root.controller.formMode, "Ctrl+C cancels at once");
                 root.phase = 4;
@@ -299,14 +310,14 @@ ShellRoot {
                 root.check(!lat.due && lat.scheduled === root.dayAfter(14) + "T00:00:00"
                     && lat.depends === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa,bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
                     "scheduled date and both dependencies are saved, without a due date: " + JSON.stringify(lat));
-                // Test Shift+P push back on a Today task (buy milk -> due+3d) keeps cursor at row 0 (bread)
+                // Test b push back on a Today task (buy milk -> due+3d) keeps cursor at row 0 (bread)
                 root.controller.selectTask(milk.uuid);
                 root.check(root.controller.selectedPosition === 0, "buy milk is at row 0 before push back");
-                driver.keyClick(Qt.Key_P, Qt.ShiftModifier);
-                root.check(root.controller.field === "postpone" && root.controller.selectedUuid === milk.uuid, "Shift+P asks how far");
+                driver.keyClick(Qt.Key_B);
+                root.check(root.controller.field === "postpone" && root.controller.selectedUuid === milk.uuid, "b asks how far");
                 driver.keyClick(Qt.Key_Escape);
                 root.check(!root.controller.field, "Esc cancels pushing back");
-                driver.keyClick(Qt.Key_P, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_B);
                 driver.keyClick(Qt.Key_3);
                 driver.keyClick(Qt.Key_D);
                 root.check(!root.controller.field, "3d pushes back at once");
@@ -321,9 +332,9 @@ ShellRoot {
                     && root.controller.landed.fromRow === 1 && root.controller.landed.toRow > 1, "it is shown where the task landed: " + JSON.stringify(root.controller.landed));
                 driver.keyClick(Qt.Key_Down);
                 root.check(!root.controller.landed, "the next key ends that");
-                // Also test Shift+P on a no-due task (a -> eod+2w)
+                // Also test b on a no-due task (a -> eod+2w)
                 root.controller.selectTask("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-                driver.keyClick(Qt.Key_P, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_B);
                 driver.keyClick(Qt.Key_2);
                 driver.keyClick(Qt.Key_W);
                 root.phase = 6;
@@ -332,33 +343,33 @@ ShellRoot {
                 && Taskwarrior.currentJob === null) {
                 // Undo postpone on no-due task a -> due cleared
                 root.check(Taskwarrior.canUndo, "canUndo is true after postpone");
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
-                root.check(!Taskwarrior.canUndo && !root.controller.searchQuery, "Shift+U consumes undo and does not pollute search");
+                driver.keyClick(Qt.Key_U);
+                root.check(!Taskwarrior.canUndo && !root.controller.searchQuery, "u consumes undo and does not pollute search");
                 root.phase = 7;
             } else if (root.phase === 7
                 && Taskwarrior.generalTasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" && !t.due)
                 && Taskwarrior.currentJob === null) {
-                // Second Shift+U when nothing to undo is a safe no-op and reserved
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
-                root.check(!root.controller.searchQuery && !Taskwarrior.canUndo, "Shift+U with no lastAction is reserved no-op");
-                // Postpone task with existing due (bread), then Shift+U restores exact due
+                // Second u when nothing to undo is a safe no-op and reserved
+                driver.keyClick(Qt.Key_U);
+                root.check(!root.controller.searchQuery && !Taskwarrior.canUndo, "u with no lastAction is reserved no-op");
+                // Postpone task with existing due (bread), then u restores exact due
                 const bread = Taskwarrior.todayTasks.find(t => t.description === "bread");
                 root.savedBreadDue = bread.due;
                 root.controller.selectTask(bread.uuid);
-                driver.keyClick(Qt.Key_P, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_B);
                 driver.keyClick(Qt.Key_2);
                 driver.keyClick(Qt.Key_D);
                 root.phase = 8;
             } else if (root.phase === 8
                 && Taskwarrior.generalTasks.some(t => t.description === "bread" && t.due_raw === "due+2d")
                 && Taskwarrior.currentJob === null) {
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_U);
                 root.phase = 9;
             } else if (root.phase === 9
                 && Taskwarrior.todayTasks.some(t => t.description === "bread" && t.due === root.savedBreadDue)
                 && Taskwarrior.currentJob === null) {
-                // Add task, then Shift+U deletes it
-                driver.keyClick(Qt.Key_T, Qt.ShiftModifier);
+                // Add task, then u deletes it
+                driver.keyClick(Qt.Key_T);
                 root.type("tmp");
                 driver.keyClick(Qt.Key_Return);
                 root.phase = 10;
@@ -366,26 +377,26 @@ ShellRoot {
                 && Taskwarrior.todayTasks.some(t => t.description === "tmp")
                 && Taskwarrior.currentJob === null) {
                 root.check(Taskwarrior.canUndo && Taskwarrior.lastAction.kind === "add", "canUndo records added task uuid");
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_U);
                 root.phase = 11;
             } else if (root.phase === 11
                 && !Taskwarrior.tasks.some(t => t.description === "tmp")
                 && Taskwarrior.currentJob === null) {
-                // Start task a, then Shift+U stops it
+                // Start task a, then u stops it
                 root.controller.selectTask("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-                driver.keyClick(Qt.Key_S, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_S);
                 root.phase = 12;
             } else if (root.phase === 12
                 && Taskwarrior.activeTasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
                 && Taskwarrior.currentJob === null) {
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_U);
                 root.phase = 13;
             } else if (root.phase === 13
                 && !Taskwarrior.activeTasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
                 && Taskwarrior.currentJob === null) {
-                // Start task a again, stop it, then Shift+U restarts it with original start stamp
+                // Start task a again, stop it, then u restarts it with original start stamp
                 root.controller.selectTask("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-                driver.keyClick(Qt.Key_S, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_S);
                 root.phase = 14;
             } else if (root.phase === 14
                 && Taskwarrior.activeTasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
@@ -393,31 +404,31 @@ ShellRoot {
                 const taskA = Taskwarrior.activeTasks.find(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
                 root.savedStartStamp = taskA.start;
                 root.controller.selectTask(taskA.uuid);
-                driver.keyClick(Qt.Key_S, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_S);
                 root.phase = 15;
             } else if (root.phase === 15
                 && !Taskwarrior.activeTasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
                 && Taskwarrior.currentJob === null) {
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_U);
                 root.phase = 16;
             } else if (root.phase === 16
                 && Taskwarrior.activeTasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" && t.start === root.savedStartStamp)
                 && Taskwarrior.currentJob === null) {
-                // Finish active task a, then Shift+U restores it to active with original start stamp
+                // Finish active task a, then u restores it to active with original start stamp
                 root.controller.selectTask("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
                 driver.keyClick(Qt.Key_Return);
                 root.phase = 17;
             } else if (root.phase === 17
                 && !Taskwarrior.tasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
                 && Taskwarrior.currentJob === null) {
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_U);
                 root.phase = 18;
             } else if (root.phase === 18
                 && Taskwarrior.activeTasks.some(t => t.uuid === "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" && t.start === root.savedStartStamp)
                 && Taskwarrior.currentJob === null) {
-                // Test Shift+F toggle to last 15 finished tasks, restore with Enter, undo restore with Shift+U, toggle back
-                driver.keyClick(Qt.Key_F, Qt.ShiftModifier);
-                root.check(root.controller.finishedMode && !root.controller.searchQuery, "Shift+F enters finished tasks view");
+                // Test f toggle to last 15 finished tasks, restore with Enter, undo restore with u, toggle back
+                driver.keyClick(Qt.Key_F);
+                root.check(root.controller.finishedMode && !root.controller.searchQuery, "f enters finished tasks view");
                 root.phase = 19;
             } else if (root.phase === 19
                 && Taskwarrior.completedTasks.length === 15
@@ -438,21 +449,33 @@ ShellRoot {
                 && Taskwarrior.currentJob === null) {
                 root.check(Taskwarrior.completedTasks.length === 15 && Taskwarrior.completedTasks[0].description === "done-17",
                     "restored task leaves finished view and next oldest backfills to 15");
-                // Shift+U undoes restore and marks c finished again
-                driver.keyClick(Qt.Key_U, Qt.ShiftModifier);
+                // u undoes restore and marks c finished again
+                driver.keyClick(Qt.Key_U);
                 root.phase = 21;
             } else if (root.phase === 21
                 && !Taskwarrior.tasks.some(t => t.uuid === root.activeUuid)
                 && Taskwarrior.completedTasks.some(t => t.uuid === root.activeUuid)
                 && Taskwarrior.currentJob === null) {
-                // Shift+F toggles back to normal view
-                driver.keyClick(Qt.Key_F, Qt.ShiftModifier);
-                root.check(!root.controller.finishedMode, "Shift+F toggles back to normal view");
+                // f toggles back to normal view
+                driver.keyClick(Qt.Key_F);
+                root.check(!root.controller.finishedMode, "f toggles back to normal view");
                 // Esc from finished mode returns to normal view instead of closing popup
-                driver.keyClick(Qt.Key_F, Qt.ShiftModifier);
-                root.check(root.controller.finishedMode, "Shift+F re-enters finished view");
+                driver.keyClick(Qt.Key_F);
+                root.check(root.controller.finishedMode, "f re-enters finished view");
+                driver.keyClick(Qt.Key_G);
+                root.check(!root.controller.urgencyLens, "g is ignored in finished view");
                 driver.keyClick(Qt.Key_Escape);
                 root.check(!root.controller.finishedMode && GlobalStates.clockPopupOpen, "Esc exits finished view before closing popup");
+                // g toggles urgency bar lens; Esc clears it before closing popup; always-on spine marks cliffs
+                const urgencyAxis = driver.qtest_results.findChild(root.controller, "clockUrgencyAxis");
+                root.check(urgencyAxis && !urgencyAxis.visible, "urgency axis starts hidden");
+                driver.keyClick(Qt.Key_G);
+                root.check(root.controller.urgencyLens && root.controller.urgencyLensActive && urgencyAxis.visible, "g enables urgency lens and shows axis");
+                driver.keyClick(Qt.Key_G);
+                root.check(!root.controller.urgencyLens && !urgencyAxis.visible, "g toggles urgency lens back off");
+                driver.keyClick(Qt.Key_G);
+                driver.keyClick(Qt.Key_Escape);
+                root.check(!root.controller.urgencyLens && GlobalStates.clockPopupOpen, "Esc hides urgency lens before closing popup");
                 root.phase = 39;
             } else if (root.phase === 39 && !Taskwarrior.syncNeeded && Taskwarrior.currentJob === null && Taskwarrior.jobs.length === 0) {
                 // From here on with made-up tasks; the refresh after the last sync would have replaced them
@@ -463,7 +486,7 @@ ShellRoot {
                 root.phase = 45;
                 const days = root.fixedDays;
                 root.controller.selectTask("44444444-4444-4444-4444-000000000001");
-                driver.keyClick(Qt.Key_C, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_C);
                 root.pressTo(Qt.Key_J, days[3], "J goes to the next week with a task, to the closest weekday");
                 root.pressTo(Qt.Key_K, days[1], "K goes back to the same weekday");
                 root.pressTo(Qt.Key_L, days[2], "L goes to the next day with a task");
@@ -483,14 +506,14 @@ ShellRoot {
                 root.phase = 40;
             } else if (root.phase === 40 && root.controller.taskRows.length === 16) {
                 root.phase = 45; // Key presses let the timer run: these take longer than its interval
-                // Shift+C: the keyboard moves through the calendar's days
+                // c: the keyboard moves through the calendar's days
                 const calendar = driver.qtest_results.findChild(root.controller, "clockTaskCalendar");
                 const details = driver.qtest_results.findChild(root.controller, "clockTaskDetails");
                 const before = JSON.stringify(Taskwarrior.tasks);
                 root.dayView = driver.qtest_results.findChild(root.controller, "clockTaskDay");
                 root.controller.selectTask(root.calendarUuid("undated"));
-                driver.keyClick(Qt.Key_C, Qt.ShiftModifier);
-                root.checkDay(1, "Shift+C starts on the next day with a task for a task without a date");
+                driver.keyClick(Qt.Key_C);
+                root.checkDay(1, "c starts on the next day with a task for a task without a date");
                 root.check(calendar.hasKeyboard && details.visible && !root.dayView.visible && details.task.description === "one", "a single task shows its details");
                 driver.keyClick(Qt.Key_J);
                 root.checkDay(8, "J goes to the next week");
@@ -517,16 +540,16 @@ ShellRoot {
                 driver.keyClick(Qt.Key_Escape);
                 root.check(!root.controller.calendarDay && !calendar.hasKeyboard && GlobalStates.clockPopupOpen
                     && root.controller.selectedUuid === root.calendarUuid("undated"), "Esc goes back to the list's old cursor");
-                for (const modifier of [Qt.ShiftModifier, Qt.ControlModifier]) {
-                    driver.keyClick(Qt.Key_C, Qt.ShiftModifier);
+                for (const modifier of [Qt.NoModifier, Qt.ControlModifier]) {
+                    driver.keyClick(Qt.Key_C);
                     driver.keyClick(Qt.Key_L);
                     driver.keyClick(Qt.Key_C, modifier);
                     root.check(!root.controller.calendarDay && GlobalStates.clockPopupOpen
-                        && root.controller.selectedUuid === root.calendarUuid("undated"), "Shift+C and Ctrl+C go back, too");
+                        && root.controller.selectedUuid === root.calendarUuid("undated"), "c and Ctrl+C go back, too");
                 }
                 // Several tasks on a day
                 root.controller.selectTask(root.calendarUuid("pair-b"));
-                driver.keyClick(Qt.Key_C, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_C);
                 root.checkDay(8, "the cursor starts on the selected task's day");
                 root.check(root.controller.dayTasks.length === 2 && root.dayView.visible && root.controller.dayTask.description === "pair-b", "with that task highlighted");
                 root.check(root.listRow("pair-a").ofDay && !root.listRow("pair-a").selected && root.listRow("pair-b").ofDay && root.listRow("pair-b").selected
@@ -539,15 +562,16 @@ ShellRoot {
                 driver.keyClick(Qt.Key_Return);
                 root.check(!root.controller.calendarDay && root.controller.selectedUuid === root.calendarUuid("pair-a"), "Enter shows the task in the list");
                 // A filter stays, and no key changes it or a task
-                root.type("pair");
-                driver.keyClick(Qt.Key_C, Qt.ShiftModifier);
-                for (const key of [Qt.Key_S, Qt.Key_P, Qt.Key_T, Qt.Key_F, Qt.Key_U, Qt.Key_J])
-                    driver.keyClick(key, Qt.ShiftModifier);
-                root.type("aepx ");
+                root.type("/pair");
+                driver.keyClick(Qt.Key_Return);
+                driver.keyClick(Qt.Key_C);
+                for (const key of [Qt.Key_S, Qt.Key_B, Qt.Key_P, Qt.Key_T, Qt.Key_F, Qt.Key_G, Qt.Key_U, Qt.Key_R])
+                    driver.keyClick(key);
+                root.type("aex /");
                 driver.keyClick(Qt.Key_Backspace);
                 driver.keyClick(Qt.Key_U, Qt.ControlModifier);
                 root.checkDay(8, "other keys do not move the cursor");
-                root.check(root.controller.searchQuery === "pair" && !root.controller.formMode && !root.controller.field && !root.controller.finishedMode, "other keys do nothing");
+                root.check(root.controller.searchQuery === "pair" && !root.controller.searching && !root.controller.picking && !root.controller.formMode && !root.controller.field && !root.controller.finishedMode && !root.controller.urgencyLens, "other keys do nothing");
                 driver.keyClick(Qt.Key_L);
                 root.checkDay(8, "the filter holds for the calendar's days");
                 driver.keyClick(Qt.Key_Escape);
@@ -556,7 +580,7 @@ ShellRoot {
                 root.check(JSON.stringify(Taskwarrior.tasks) === before && Taskwarrior.currentJob === null
                     && Object.keys(Taskwarrior.pendingStates).length === 0, "no task is changed");
                 // More tasks than fit
-                driver.keyClick(Qt.Key_C, Qt.ShiftModifier);
+                driver.keyClick(Qt.Key_C);
                 driver.keyClick(Qt.Key_L);
                 root.check(root.controller.dayTasks.length === 12, "a full day");
                 root.settle = 3;
@@ -597,6 +621,10 @@ ShellRoot {
             } else if (root.phase === 22 && root.controller.taskRows.length === 40) {
                 const headers = root.controller.rows.filter(row => row.type === "header");
                 root.check(headers.length === 1 && headers[0].count === 40, "sections without tasks are hidden");
+                const firstRow = root.controller.taskRows[0];
+                const lastRow = root.controller.taskRows[39];
+                root.check(firstRow.hasSpine && firstRow.spineFirst && !firstRow.spineLast && !firstRow.cliffAbove
+                    && lastRow.hasSpine && !lastRow.spineFirst && lastRow.spineLast, "urgency spine spans section cleanly");
                 root.controller.selectTask(root.controller.taskRows[0].task.uuid);
                 root.settle = 4;
                 root.phase = 25;
@@ -628,7 +656,7 @@ ShellRoot {
                     "the list stays where it was when tasks change: " + root.placeBefore + " " + root.selectedPlace().top);
                 driver.keyClick(Qt.Key_Escape);
                 root.check(!GlobalStates.clockPopupOpen, "Second Escape closes popup");
-                console.log("PASS: focus, keyboard navigation, search, selection stays on its row after start/stop, completion, Shift+T with all fields, Shift+P push back and where it landed, Shift+U undo, Shift+F finished view, and Shift+C calendar keys");
+                console.log("PASS: focus, keyboard navigation, / search, selection stays on its row after start/stop, completion, t with all fields, b push back and where it landed, u undo, f finished view, and c calendar keys");
                 Qt.quit();
             }
         }

@@ -41,7 +41,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
             color: "transparent"
-            implicitWidth: Math.min(772, (screen?.width || 1920) - Appearance.sizes.verticalBarWidth - 40)
+            implicitWidth: Math.min(878, (screen?.width || 1920) - Appearance.sizes.verticalBarWidth - 40)
             implicitHeight: Math.min(864, (screen?.height || 1200) - 40)
             WlrLayershell.namespace: "quickshell:clockPopup"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -63,9 +63,11 @@ Scope {
                 controller.leaveForm();
                 controller.leaveCalendar();
                 controller.picking = false;
+                controller.searching = false;
                 controller.finishedMode = false;
                 controller.repeating = false;
                 controller.project = "";
+                controller.urgencyLens = false;
                 if (visible) {
                     GlobalFocusGrab.addDismissable(panelWindow);
                     controller.searchQuery = "";
@@ -105,17 +107,64 @@ Scope {
                 }
 
                 property string searchQuery: ""
+                property bool searching: false
                 property string selectedUuid: ""
                 property int selectedPosition: 0
                 property bool selectedTaskStarted: false
                 property string selectedTaskDue: ""
                 property bool finishedMode: false
+                property bool urgencyLens: false
+                readonly property bool urgencyLensActive: urgencyLens && !finishedMode && !shownRepeating && !picking && !pickingDepends
+                readonly property real rawMaxUrgency: {
+                    const list = Taskwarrior.tasks || [];
+                    let maxU = 0;
+                    for (let i = 0; i < list.length; i++) {
+                        const u = Number(list[i]?.urgency) || 0;
+                        if (u > maxU)
+                            maxU = u;
+                    }
+                    return maxU;
+                }
+                readonly property real urgencyAxisMax: Math.max(1, rawMaxUrgency)
+                readonly property real urgencyTierMax: Math.max(12, rawMaxUrgency)
+                readonly property var urgencyTicks: {
+                    const maxU = urgencyAxisMax;
+                    const step = maxU <= 8 ? 2 : maxU <= 25 ? 5 : maxU <= 50 ? 10 : maxU <= 120 ? 25 : 50;
+                    const ticks = [];
+                    for (let v = step; v < maxU; v += step)
+                        ticks.push(v);
+                    return ticks;
+                }
+
+                function urgencyColor(value) {
+                    const u = Number(value) || 0;
+                    const ratio = Math.max(0, Math.min(1, u / urgencyTierMax));
+                    if (ratio >= 0.78)
+                        return Appearance.colors.colError;
+                    if (ratio >= 0.48)
+                        return Appearance.colors.colPaletteOrange;
+                    if (ratio >= 0.22)
+                        return Appearance.colors.colPaletteYellow;
+                    return Appearance.colors.colSubtext;
+                }
+
+                function urgencySpineColor(value) {
+                    const u = Number(value) || 0;
+                    const ratio = Math.max(0, Math.min(1, u / urgencyTierMax));
+                    const alpha = ratio >= 0.78 ? 0.92 : ratio >= 0.48 ? 0.82 : ratio >= 0.22 ? 0.70 : Math.max(0.28, 0.30 + ratio * 0.9);
+                    return ColorUtils.applyAlpha(urgencyColor(u), alpha);
+                }
+
+                function urgencyIsCliff(aboveValue, belowValue) {
+                    const drop = (Number(aboveValue) || 0) - (Number(belowValue) || 0);
+                    return drop >= 2.2 && drop / Math.max(10, rawMaxUrgency) >= 0.13;
+                }
 
                 // Instead of all tasks the menu shows those of a project and its sub-projects, or all repeating ones.
                 // Both have the repeating ones on a timeline.
                 property string project: ""
                 property bool repeating: false
-                // "/" looks for a project: its letters open the best match at once, and before the first
+                // "p" looks for a project: its letters open the best match at once, and before the first
                 // letter there is a list to choose from
                 property bool picking: false
                 property string pickText: ""
@@ -297,6 +346,7 @@ Scope {
 
                 function startNew() {
                     leaveForm();
+                    searching = false;
                     searchQuery = "";
                     const now = new Date();
                     draft = Object.assign({ due: Qt.formatDate(now, "yyyy-MM-dd") + "T23:59:59" }, shownProject ? { project: shownProject } : {});
@@ -546,6 +596,7 @@ Scope {
                             { title: Translation.tr("Today"), icon: "today", tasks: Taskwarrior.todayTasks },
                             { title: Translation.tr("General"), icon: "checklist", tasks: Taskwarrior.generalTasks }
                         ];
+                    const hasSpine = !finishedMode && !shownProject && !shownRepeating && !pickingDepends;
                     sections.forEach(section => {
                         const tasks = section.tasks.filter(task => (!q
                             || normalize(task.description).indexOf(q) !== -1
@@ -555,9 +606,23 @@ Scope {
                         if (tasks.length === 0)
                             return;
                         result.push({ type: "header", title: section.title, icon: section.icon, count: tasks.length, chores: Boolean(section.chores) });
-                        tasks.forEach(task => result.push({
-                            type: "task", task: task, chore: section.chores ? shownChores.find(chore => chore.task === task) : null
-                        }));
+                        tasks.forEach((task, i) => {
+                            const u = Number(task.urgency) || 0;
+                            const prevU = i > 0 ? (Number(tasks[i - 1].urgency) || 0) : null;
+                            const nextU = i + 1 < tasks.length ? (Number(tasks[i + 1].urgency) || 0) : null;
+                            result.push({
+                                type: "task",
+                                task: task,
+                                chore: section.chores ? shownChores.find(chore => chore.task === task) : null,
+                                hasSpine: hasSpine,
+                                spineFirst: i === 0,
+                                spineLast: i === tasks.length - 1,
+                                cliffAbove: hasSpine && prevU !== null && urgencyIsCliff(prevU, u),
+                                cliffBelow: hasSpine && nextU !== null && urgencyIsCliff(u, nextU),
+                                prevUrgency: prevU,
+                                nextUrgency: nextU
+                            });
+                        });
                     });
                     return result;
                 }
@@ -565,6 +630,8 @@ Scope {
                 function toggleFinishedMode() {
                     leaveForm();
                     finishedMode = !finishedMode;
+                    if (finishedMode)
+                        urgencyLens = false;
                     startOver();
                     if (finishedMode)
                         Taskwarrior.refreshCompleted();
@@ -572,6 +639,7 @@ Scope {
 
                 // After the menu shows something else: the cursor goes to the first task, or stays on the one given
                 function startOver(uuid) {
+                    searching = false;
                     searchQuery = "";
                     selectedUuid = uuid || "";
                     selectedPosition = 0;
@@ -586,6 +654,8 @@ Scope {
                     picking = false;
                     repeating = !shownRepeating;
                     finishedMode = false;
+                    if (repeating)
+                        urgencyLens = false;
                     startOver();
                 }
 
@@ -623,6 +693,7 @@ Scope {
                 function startPicking() {
                     pickReturn = selectedUuid;
                     const current = shownProject || selectedTask?.project || "";
+                    searching = false;
                     searchQuery = "";
                     pickText = "";
                     picking = true;
@@ -666,6 +737,36 @@ Scope {
                             typeProject(pickMatch + ".");
                     } else if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && event.text && !/[\x00-\x20\x7f\/]/.test(event.text)) {
                         typeProject(pickText + event.text);
+                    }
+                }
+
+                function startSearching() {
+                    searching = true;
+                }
+
+                function handleSearchKey(event) {
+                    const ctrl = Boolean(event.modifiers & Qt.ControlModifier);
+                    const shift = Boolean(event.modifiers & Qt.ShiftModifier);
+                    const altOrMeta = Boolean(event.modifiers & (Qt.AltModifier | Qt.MetaModifier));
+                    if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_C)) {
+                        searching = false;
+                        searchQuery = "";
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        searching = false;
+                    } else if (ctrl && event.key === Qt.Key_U) {
+                        searchQuery = "";
+                    } else if (event.key === Qt.Key_Backspace) {
+                        if (!searchQuery)
+                            searching = false;
+                        else
+                            searchQuery = ctrl ? "" : searchQuery.slice(0, -1);
+                    } else if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !shift) || (ctrl && event.key === Qt.Key_N)) {
+                        moveSelection(1);
+                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (shift && event.key === Qt.Key_Tab)
+                        || (ctrl && event.key === Qt.Key_P)) {
+                        moveSelection(-1);
+                    } else if (!ctrl && !altOrMeta && event.text && !/[\x00-\x1f\x7f]/.test(event.text)) {
+                        searchQuery += normalize(event.text);
                     }
                 }
 
@@ -811,7 +912,7 @@ Scope {
                     const plain = !(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier));
                     const days = { [Qt.Key_H]: -1, [Qt.Key_Left]: -1, [Qt.Key_L]: 1, [Qt.Key_Right]: 1 }[event.key];
                     const weeks = { [Qt.Key_J]: 1, [Qt.Key_Down]: 1, [Qt.Key_K]: -1, [Qt.Key_Up]: -1 }[event.key];
-                    if (event.key === Qt.Key_Escape || (event.key === Qt.Key_C && ctrl !== shift)) {
+                    if (event.key === Qt.Key_Escape || (event.key === Qt.Key_C && (plain || ctrl))) {
                         leaveCalendar();
                         revealRow(rowIndex(selectedUuid));
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -842,6 +943,7 @@ Scope {
                     landed = null;
                     if (picking)
                         openProject(pickMatch);
+                    searching = false;
                     leaveForm();
                     leaveCalendar();
                     selectTask(task.uuid, true);
@@ -874,9 +976,9 @@ Scope {
                         submitNew(shift);
                     } else if (isEnter || event.key === Qt.Key_Space) {
                         formMode === "new" ? openField("description") : leaveForm();
-                    } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down || (shift && event.key === Qt.Key_J)) {
+                    } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down || (!ctrl && event.key === Qt.Key_J)) {
                         formMode === "new" ? openField("description") : moveSelection(1);
-                    } else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up || (shift && event.key === Qt.Key_K)) {
+                    } else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up || (!ctrl && event.key === Qt.Key_K)) {
                         formMode === "new" ? openField("description") : moveSelection(-1);
                     } else if (!ctrl && shift && event.key === Qt.Key_U) {
                         if (formMode === "edit")
@@ -950,6 +1052,7 @@ Scope {
                     const ctrl = Boolean(event.modifiers & Qt.ControlModifier);
                     const shift = Boolean(event.modifiers & Qt.ShiftModifier);
                     const altOrMeta = Boolean(event.modifiers & (Qt.AltModifier | Qt.MetaModifier));
+                    const plain = !ctrl && !shift && !altOrMeta;
                     if (![Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Meta, Qt.Key_CapsLock].includes(event.key))
                         landed = null;
                     if (field) {
@@ -972,9 +1075,16 @@ Scope {
                         event.accepted = true;
                         return;
                     }
+                    if (searching) {
+                        handleSearchKey(event);
+                        event.accepted = true;
+                        return;
+                    }
                     if (event.key === Qt.Key_Escape) {
                         if (searchQuery)
                             searchQuery = "";
+                        else if (urgencyLens)
+                            urgencyLens = false;
                         else if (finishedMode)
                             toggleFinishedMode();
                         else if (repeating)
@@ -985,35 +1095,40 @@ Scope {
                             GlobalStates.clockPopupOpen = false;
                     } else if (ctrl && event.key === Qt.Key_U) {
                         searchQuery = "";
-                    } else if (event.text === "/") {
-                        startPicking();
+                    } else if (!ctrl && !altOrMeta && event.text === "/") {
+                        startSearching();
                     } else if (event.key === Qt.Key_Backspace && !searchQuery && shownProject) {
                         openProject(project.split(".").slice(0, -1).join("."), selectedUuid);
-                    } else if (event.key === Qt.Key_Backspace) {
+                    } else if (event.key === Qt.Key_Backspace && searchQuery) {
                         searchQuery = ctrl ? "" : searchQuery.slice(0, -1);
                     } else if (event.key === Qt.Key_Down || (event.key === Qt.Key_Tab && !shift)
-                        || (ctrl && event.key === Qt.Key_N) || (shift && event.key === Qt.Key_J)) {
+                        || (ctrl && event.key === Qt.Key_N) || (plain && event.key === Qt.Key_J)) {
                         moveSelection(1);
                     } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab || (shift && event.key === Qt.Key_Tab)
-                        || (ctrl && event.key === Qt.Key_P) || (shift && event.key === Qt.Key_K)) {
+                        || (ctrl && event.key === Qt.Key_P) || (plain && event.key === Qt.Key_K)) {
                         moveSelection(-1);
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                         actOnSelected(true);
-                    } else if (shift && event.key === Qt.Key_S) {
+                    } else if (plain && event.key === Qt.Key_S) {
                         if (!finishedMode)
                             actOnSelected(false);
-                    } else if (!ctrl && shift && event.key === Qt.Key_P) {
+                    } else if (plain && event.key === Qt.Key_B) {
                         startPostpone();
-                    } else if (shift && event.key === Qt.Key_T) {
+                    } else if (plain && event.key === Qt.Key_P) {
+                        startPicking();
+                    } else if (plain && event.key === Qt.Key_T) {
                         if (!finishedMode)
                             startNew();
-                    } else if (!ctrl && shift && event.key === Qt.Key_C) {
+                    } else if (plain && event.key === Qt.Key_C) {
                         enterCalendar();
-                    } else if (!ctrl && shift && event.key === Qt.Key_R) {
+                    } else if (plain && event.key === Qt.Key_R) {
                         toggleRepeating();
-                    } else if (!ctrl && shift && event.key === Qt.Key_F) {
+                    } else if (plain && event.key === Qt.Key_F) {
                         toggleFinishedMode();
-                    } else if (!ctrl && shift && event.key === Qt.Key_U) {
+                    } else if (plain && event.key === Qt.Key_G) {
+                        if (!finishedMode && !shownRepeating)
+                            urgencyLens = !urgencyLens;
+                    } else if (plain && event.key === Qt.Key_U) {
                         Taskwarrior.undoLastAction();
                     } else if (event.key === Qt.Key_Space) {
                         startEdit();
@@ -1022,8 +1137,6 @@ Scope {
                             taskDetails.scrollBy(event.key === Qt.Key_PageDown ? 100 : -100);
                         else
                             taskCalendar.showMonth(event.key === Qt.Key_PageDown ? 1 : -1);
-                    } else if (!ctrl && !altOrMeta && event.text && !/[\x00-\x1f\x7f]/.test(event.text)) {
-                        searchQuery += normalize(event.text);
                     } else {
                         return;
                     }
@@ -1074,7 +1187,7 @@ Scope {
                             Row { // The project being typed, the rest of its name, and what else matches
                                 visible: controller.picking
                                 StyledText {
-                                    text: "/" + controller.pickText
+                                    text: controller.pickText
                                     textFormat: Text.PlainText
                                     font.pixelSize: Appearance.font.pixelSize.large
                                     font.weight: Font.Bold
@@ -1088,8 +1201,8 @@ Scope {
                                 }
                                 StyledText {
                                     readonly property bool completes: controller.pickMatch.toLowerCase().startsWith(controller.pickText.toLowerCase())
-                                    visible: Boolean(controller.pickText)
-                                    text: completes ? controller.pickMatch.slice(controller.pickText.length) : "  " + controller.pickMatch
+                                    text: !controller.pickText ? Translation.tr("Project")
+                                        : completes ? controller.pickMatch.slice(controller.pickText.length) : "  " + controller.pickMatch
                                     textFormat: Text.PlainText
                                     font.pixelSize: Appearance.font.pixelSize.large
                                     color: Appearance.colors.colSubtext
@@ -1124,9 +1237,9 @@ Scope {
                                 }
                             }
                             StyledText {
-                                visible: Boolean(controller.searchQuery)
+                                visible: controller.searching || Boolean(controller.searchQuery)
                                 Layout.maximumWidth: 260
-                                text: controller.searchQuery + "▏"
+                                text: "/" + controller.searchQuery + (controller.searching ? "▏" : "")
                                 textFormat: Text.PlainText
                                 elide: Text.ElideLeft
                                 color: Appearance.colors.colPrimary
@@ -1146,12 +1259,35 @@ Scope {
                                 delegate: KeyHint {
                                     required property var modelData
                                     required property int index
-                                    Layout.leftMargin: index === 0 ? 9 : 3
+                                    Layout.leftMargin: index === 0 ? 6 : 0
                                     shift: modelData[0].startsWith("⇧")
                                     key: modelData[0].replace("⇧", "")
                                     label: modelData[1]
                                     keyColor: Appearance.colors.colOnSurfaceVariant
                                     opacity: 0.85
+                                }
+                            }
+                            Rectangle {
+                                visible: controller.urgencyLensActive && !controller.formMode && !controller.calendarDay
+                                implicitWidth: urgencyPillHint.implicitWidth + 16
+                                implicitHeight: 24
+                                radius: Appearance.rounding.verysmall
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+                                border.width: 1
+                                border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
+
+                                KeyHint {
+                                    id: urgencyPillHint
+                                    anchors.centerIn: parent
+                                    key: "g"
+                                    label: Translation.tr("Urgency")
+                                    keyColor: Appearance.colors.colPrimary
+                                    labelColor: Appearance.colors.colOnLayer0
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: controller.urgencyLens = false
                                 }
                             }
                             Item { Layout.fillWidth: true }
@@ -1246,10 +1382,77 @@ Scope {
                             radius: Appearance.rounding.small
                             color: Appearance.colors.colMenuSection
 
+                            Item {
+                                id: urgencyAxis
+                                objectName: "clockUrgencyAxis"
+                                visible: controller.urgencyLensActive && controller.listRows.length > 0 && controller.rawMaxUrgency > 0
+                                anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 5; rightMargin: 5; topMargin: 4 }
+                                height: 22
+
+                                Row {
+                                    id: urgencyAxisTitle
+                                    anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                                    spacing: 5
+                                    MaterialSymbol {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "equalizer"
+                                        iconSize: 14
+                                        color: Appearance.colors.colPrimary
+                                    }
+                                    StyledText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: Translation.tr("Urgency")
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: Font.DemiBold
+                                        color: Appearance.colors.colOnLayer0
+                                    }
+                                }
+                                Repeater {
+                                    model: urgencyAxis.visible ? controller.urgencyTicks : []
+                                    delegate: StyledText {
+                                        required property var modelData
+                                        y: Math.round((urgencyAxis.height - height) / 2)
+                                        x: Math.round((modelData / controller.urgencyAxisMax) * urgencyAxis.width) - width / 2
+                                        visible: x > urgencyAxisTitle.x + urgencyAxisTitle.width + 12 && x + width < urgencyAxisMaxLabel.x - 10
+                                        text: String(modelData)
+                                        font.family: Appearance.font.family.numbers
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                }
+                                StyledText {
+                                    id: urgencyAxisMaxLabel
+                                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                                    text: controller.rawMaxUrgency.toFixed(1)
+                                    font.family: Appearance.font.family.numbers
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.DemiBold
+                                    color: controller.urgencyColor(controller.rawMaxUrgency)
+                                }
+                            }
+
+                            Item {
+                                id: urgencyGrid
+                                visible: urgencyAxis.visible
+                                z: 0
+                                anchors { top: urgencyAxis.bottom; bottom: parent.bottom; left: taskList.left; right: taskList.right; bottomMargin: 5 }
+                                Repeater {
+                                    model: urgencyAxis.visible ? controller.urgencyTicks : []
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        x: Math.round((modelData / controller.urgencyAxisMax) * urgencyGrid.width)
+                                        width: 1
+                                        height: urgencyGrid.height
+                                        color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.88)
+                                    }
+                                }
+                            }
+
                             StyledListView {
                                 id: taskList
                                 objectName: "clockTaskList"
-                                anchors { fill: parent; margins: 5; topMargin: 4 }
+                                z: 1
+                                anchors { fill: parent; margins: 5; topMargin: urgencyAxis.visible ? 28 : 4 }
                                 clip: true
                                 focus: false
                                 keyNavigationEnabled: false
@@ -1282,6 +1485,26 @@ Scope {
                                             finishedMode: controller.finishedMode
                                             searchQuery: controller.activeListQuery
                                             pendingState: Taskwarrior.pendingStates[task.uuid] || ""
+                                            showUrgencySpine: Boolean(rowLoader.modelData.hasSpine)
+                                            spineFirst: Boolean(rowLoader.modelData.spineFirst)
+                                            spineLast: Boolean(rowLoader.modelData.spineLast)
+                                            cliffAbove: Boolean(rowLoader.modelData.cliffAbove)
+                                            cliffBelow: Boolean(rowLoader.modelData.cliffBelow)
+                                            spineTopColor: {
+                                                const own = controller.urgencySpineColor(task.urgency);
+                                                if (spineFirst || cliffAbove || rowLoader.modelData.prevUrgency === null)
+                                                    return own;
+                                                return ColorUtils.mix(controller.urgencySpineColor(rowLoader.modelData.prevUrgency), own, 0.5);
+                                            }
+                                            spineBottomColor: {
+                                                const own = controller.urgencySpineColor(task.urgency);
+                                                if (spineLast || cliffBelow || rowLoader.modelData.nextUrgency === null)
+                                                    return own;
+                                                return ColorUtils.mix(own, controller.urgencySpineColor(rowLoader.modelData.nextUrgency), 0.5);
+                                            }
+                                            urgencyLens: controller.urgencyLensActive
+                                            urgencyNorm: controller.rawMaxUrgency > 0 ? Math.max(0, Math.min(1, (Number(task.urgency) || 0) / controller.urgencyAxisMax)) : 0
+                                            urgencyColor: controller.urgencyColor(task.urgency)
                                             onSelectedByPointer: {
                                                 controller.landed = null;
                                                 if (controller.pickingDepends) {
@@ -1428,16 +1651,18 @@ Scope {
 
                 // "⇧" stands for the shift arrow
                 function viewHints() {
-                    if (picking || searchQuery || formMode || field || calendarDay || width < 740)
+                    if (picking || searching || searchQuery || formMode || field || calendarDay || width < 740)
                         return [];
                     if (shownProject)
-                        return [["⇧C", Translation.tr("Calendar")]];
-                    return [["/", Translation.tr("Project")], ...(shownRepeating ? [] : [["⇧R", Translation.tr("Repeating")]]),
-                        ["⇧C", Translation.tr("Calendar")], ...(finishedMode ? [] : [["⇧F", Translation.tr("Finished")]])];
+                        return [["/", Translation.tr("Search")], ["c", Translation.tr("Calendar")]];
+                    return [["/", Translation.tr("Search")], ["p", Translation.tr("Project")],
+                        ...(shownRepeating ? [] : [["r", Translation.tr("Repeating")]]),
+                        ["c", Translation.tr("Calendar")], ...(finishedMode ? [] : [["f", Translation.tr("Finished")]]),
+                        ...(!finishedMode && !shownRepeating && !urgencyLens && width >= 820 ? [["g", Translation.tr("Urgency")]] : [])];
                 }
 
                 function keyHints() {
-                    const undo = Taskwarrior.canUndo ? [["⇧U", Translation.tr("Undo")]] : [];
+                    const undo = Taskwarrior.canUndo ? [[formMode ? "⇧U" : "u", Translation.tr("Undo")]] : [];
                     const cancel = ["Esc", Translation.tr("Cancel")];
                     if (field === "postpone")
                         return [["d w h", Translation.tr("Push back at once")], ["Enter", Translation.tr("Use the date")], cancel];
@@ -1465,13 +1690,17 @@ Scope {
                         return [["h l", Translation.tr("Day")], ["j k", Translation.tr("Week")], ["PgUp PgDn", Translation.tr("Month")],
                             ...(dayTasks.length > 1 ? [["Tab", Translation.tr("Next task")]] : []),
                             ...(dayTasks.length > 0 ? [["Enter", Translation.tr("Show in list")]] : []), ["Esc", Translation.tr("Back")]];
-                    const escape = ["Esc", searchQuery ? Translation.tr("Clear filter") : finishedMode ? Translation.tr("Back")
+                    if (searching)
+                        return [["↑↓", Translation.tr("Move")], ["Enter", Translation.tr("Filter")], ["Ctrl+U", Translation.tr("Clear")], cancel];
+                    const escape = ["Esc", searchQuery ? Translation.tr("Clear filter")
+                        : urgencyLensActive ? Translation.tr("Hide urgency")
+                        : finishedMode ? Translation.tr("Back")
                         : repeating && project ? project : repeating || project ? Translation.tr("All tasks") : Translation.tr("Close")];
                     if (finishedMode)
                         return [["Enter", Translation.tr("Restore")], ...undo, escape];
                     return [...(selectedChore?.locked ? [] : [["Enter", Translation.tr("Done")]]), ...(canChange ? [["Space", Translation.tr("Edit")]] : []),
-                        ...(selectedChore?.locked ? [] : [["⇧S", selectedTask?.start ? Translation.tr("Stop") : Translation.tr("Start")]]),
-                        ...(canChange ? [["⇧P", Translation.tr("Push back")]] : []), ["⇧T", Translation.tr("New")], ...undo, escape];
+                        ...(selectedChore?.locked ? [] : [["s", selectedTask?.start ? Translation.tr("Stop") : Translation.tr("Start")]]),
+                        ...(canChange ? [["b", Translation.tr("Push back")]] : []), ["t", Translation.tr("New")], ...undo, escape];
                 }
             }
         }

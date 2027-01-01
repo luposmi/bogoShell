@@ -7,7 +7,7 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * The projects with open tasks, sub-projects below theirs, while one is looked for with "/".
+ * The projects with open tasks, sub-projects below theirs, while one is looked for with "p".
  */
 Rectangle {
     id: root

@@ -23,6 +23,16 @@ Rectangle {
     property string shownProject: "" // If all tasks are of one project, the box shows where they stand instead
     property string standing: "open" // For the box
     property string pendingState: ""
+    property bool showUrgencySpine: false
+    property bool spineFirst: false
+    property bool spineLast: false
+    property bool cliffAbove: false
+    property bool cliffBelow: false
+    property color spineTopColor: "transparent"
+    property color spineBottomColor: "transparent"
+    property bool urgencyLens: false
+    property real urgencyNorm: 0
+    property color urgencyColor: Appearance.colors.colSubtext
     signal selectedByPointer()
     signal completeRequested()
     signal restoreRequested()
@@ -38,7 +48,6 @@ Rectangle {
     implicitHeight: 30
     radius: Appearance.rounding.verysmall
     color: root.landed ? ColorUtils.transparentize(icon.accent, 0.8)
-        : root.ofDay && !root.selected ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9)
         : !root.selected && (rowMouse.containsMouse || actionsHover.hovered) ? Appearance.colors.colLayer1Hover : "transparent"
 
     function highlightedText(value) {
@@ -53,6 +62,52 @@ Rectangle {
         onClicked: root.selectedByPointer()
     }
 
+    Item {
+        id: urgencyBar
+        visible: root.urgencyLens && !root.finishedMode && !root.dependsPickerMode && root.urgencyNorm > 0
+        z: -0.6
+        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+        width: Math.max(4, Math.round(parent.width * root.urgencyNorm))
+        height: parent.height - 3
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Appearance.rounding.verysmall
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: ColorUtils.transparentize(root.urgencyColor, 0.87) }
+                GradientStop { position: 1.0; color: ColorUtils.transparentize(root.urgencyColor, 0.77) }
+            }
+        }
+        Rectangle {
+            anchors {
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+                leftMargin: Math.min(3, Math.floor(parent.width / 4))
+                rightMargin: Math.min(3, Math.floor(parent.width / 4))
+            }
+            height: 1.5
+            radius: 0.75
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: ColorUtils.transparentize(root.urgencyColor, 0.55) }
+                GradientStop { position: 1.0; color: ColorUtils.transparentize(root.urgencyColor, 0.20) }
+            }
+        }
+    }
+
+    SectionTint {
+        visible: root.ofDay && !root.selected && !root.landed
+        z: -0.5
+        radius: root.radius
+        accent: Appearance.colors.colPrimary
+        fromLeft: true
+        strength: 0.14
+        endStrength: 0.03
+        reach: width
+    }
+
     SelectionHighlight {
         visible: root.selected
         focused: root.focused || root.ofDay
@@ -60,7 +115,11 @@ Rectangle {
 
     RowLayout {
         id: content
-        anchors { fill: parent; leftMargin: 8; rightMargin: 9 }
+        anchors {
+            fill: parent
+            leftMargin: 8
+            rightMargin: urgencySpine.visible ? 13 : 9
+        }
         spacing: 9
 
         ProjectIcon {
@@ -186,6 +245,29 @@ Rectangle {
             font.weight: root.landed ? Font.Bold : Font.Normal
             color: root.landed ? icon.accent
                 : !root.finishedMode && root.task.isOverdue ? Appearance.colors.colError : Appearance.colors.colSubtext
+        }
+    }
+
+    Rectangle {
+        id: urgencySpine
+        visible: root.showUrgencySpine && !root.urgencyLens && !root.finishedMode && !root.dependsPickerMode
+        anchors {
+            right: parent.right
+            rightMargin: 2
+            top: parent.top
+            bottom: parent.bottom
+            topMargin: root.spineFirst ? 4 : root.cliffAbove ? 1.5 : 0
+            bottomMargin: root.spineLast ? 4 : root.cliffBelow ? 1.5 : 0
+        }
+        width: 3
+        topLeftRadius: root.spineFirst || root.cliffAbove ? 1.5 : 0
+        topRightRadius: topLeftRadius
+        bottomLeftRadius: root.spineLast || root.cliffBelow ? 1.5 : 0
+        bottomRightRadius: bottomLeftRadius
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop { position: 0.0; color: root.spineTopColor }
+            GradientStop { position: 1.0; color: root.spineBottomColor }
         }
     }
 }

@@ -104,6 +104,24 @@ Rectangle {
         }
     }
 
+    readonly property real urgencyValue: Number(root.task?.urgency) || 0
+    readonly property real urgencyRatio: {
+        const list = Taskwarrior.tasks || [];
+        let minU = 0;
+        let maxU = 12;
+        for (let i = 0; i < list.length; i++) {
+            const u = Number(list[i]?.urgency) || 0;
+            if (u < minU) minU = u;
+            if (u > maxU) maxU = u;
+        }
+        return Math.max(0, Math.min(1, (root.urgencyValue - minU) / Math.max(1, maxU - minU)));
+    }
+    readonly property int urgencySegments: root.urgencyValue <= 0 ? 0 : Math.max(1, Math.min(5, Math.ceil(root.urgencyRatio * 5)))
+    readonly property color urgencyColor: root.urgencySegments >= 5 ? Appearance.colors.colError
+        : root.urgencySegments === 4 ? Appearance.colors.colPaletteOrange
+        : root.urgencySegments === 3 ? Appearance.colors.colPaletteYellow
+        : Appearance.colors.colSubtext
+
     radius: Appearance.rounding.small
     color: Appearance.colors.colMenuSection
     clip: true
@@ -166,8 +184,7 @@ Rectangle {
                     }
                     KeyHint {
                         visible: !root.postponing && Taskwarrior.canUndo
-                        shift: true
-                        key: "U"
+                        key: "u"
                         label: Translation.tr("Undo")
                     }
                 }
@@ -455,11 +472,39 @@ Rectangle {
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
             }
-            StyledText {
+            Row {
                 visible: !root.finished && root.task?.urgency !== undefined
-                text: Translation.tr("Urgency") + " " + (Number(root.task?.urgency) || 0).toFixed(1)
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
+                spacing: 6
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Translation.tr("Urgency")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colSubtext
+                }
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 3
+                    Repeater {
+                        model: 5
+                        delegate: Rectangle {
+                            required property int index
+                            width: 8
+                            height: 4
+                            radius: 2
+                            color: index < root.urgencySegments
+                                ? root.urgencyColor
+                                : ColorUtils.transparentize(Appearance.colors.colSubtext, 0.78)
+                        }
+                    }
+                }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.urgencyValue.toFixed(1)
+                    font.family: Appearance.font.family.numbers
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.weight: root.urgencySegments >= 3 ? Font.DemiBold : Font.Normal
+                    color: root.urgencyColor
+                }
             }
         }
     }
