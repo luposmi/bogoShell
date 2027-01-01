@@ -6,10 +6,13 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
+import "../../../common/widgets/calendar_inspect.js" as Inspect
+import "today_layout.js" as TodayLayout
 
 /**
  * The rest of today above the month: a timeline from now, or from the start of the appointment
- * running now, to midnight. One line with the next appointment when today has nothing left.
+ * running now, through the end of the last appointment today. One line with the next appointment
+ * when today has nothing left.
  */
 Item {
     id: root
@@ -26,21 +29,23 @@ Item {
     readonly property var next: root.hasTimeline ? null : Calendar.nextAppointment(root.nowDate)
     // An appointment running since yesterday would start the timeline at midnight
     readonly property real startMinute: Math.min(root.nowMinute, ...root.remaining.filter(event => !event.continuesBefore).map(event => event.displayStartMin))
-    readonly property real hours: (1440 - root.startMinute) / 60
 
     readonly property real minHourHeight: 34
     readonly property real maxHourHeight: 56
+    readonly property real minCardHeight: 20
     readonly property real timelinePadding: 8
-    readonly property real hourHeight: Math.max(root.minHourHeight, Math.min(root.maxHourHeight, (timeline.height - root.timelinePadding * 2) / root.hours))
+    readonly property var dayLayout: TodayLayout.layout(root.startMinute, root.remaining, root.minHourHeight, root.minCardHeight)
+    readonly property real fixedHeight: root.timelinePadding * 2 + root.dayLayout.fixedHeight
+    readonly property real hourHeight: Math.max(root.minHourHeight, Math.min(root.maxHourHeight, (timeline.height - root.fixedHeight) / Math.max(1 / 60, root.dayLayout.hours)))
 
     // The height it would like to have; 0 without calendars
     readonly property real wantedHeight: !Calendar.hasConfiguredCalendars ? 0
         : Math.ceil(column.spacing + header.implicitHeight + column.anchors.topMargin + column.anchors.bottomMargin
             + (root.today.allDay.length > 0 ? allDayRow.implicitHeight + column.spacing : 0)
-            + (root.hasTimeline ? root.hours * root.maxHourHeight + root.timelinePadding * 2 : nothingLeft.implicitHeight))
+            + (root.hasTimeline ? root.dayLayout.hours * root.maxHourHeight + root.fixedHeight : nothingLeft.implicitHeight))
 
     function yFor(minute) {
-        return root.timelinePadding + (minute - root.startMinute) / 60 * root.hourHeight;
+        return root.timelinePadding + TodayLayout.offsetFor(root.dayLayout, minute, root.hourHeight);
     }
     function timeText(minute) {
         const total = Math.round(minute) % 1440;
@@ -92,27 +97,13 @@ Item {
             spacing: 4
             Repeater {
                 model: root.today.allDay.slice(0, 3)
-                delegate: Rectangle {
-                    id: allDayChip
+                delegate: CalendarAllDayChip {
                     required property var modelData
-                    readonly property color calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     implicitHeight: 22
-                    radius: Appearance.rounding.verysmall
-                    color: ColorUtils.transparentize(allDayChip.calColor, 0.82)
-                    StyledText {
-                        anchors {
-                            fill: parent
-                            leftMargin: 8
-                            rightMargin: 8
-                        }
-                        text: allDayChip.modelData.title
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colOnLayer1
-                    }
+                    title: modelData.title
+                    calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
                 }
             }
         }
@@ -146,7 +137,7 @@ Item {
             Layout.fillHeight: true
             clip: true
             contentWidth: width
-            contentHeight: root.hours * root.hourHeight + root.timelinePadding * 2
+            contentHeight: root.dayLayout.hours * root.hourHeight + root.fixedHeight
             interactive: contentHeight > height + 1
             boundsBehavior: Flickable.StopAtBounds
 
@@ -159,94 +150,107 @@ Item {
                 onClicked: root.openDay()
             }
 
-            Repeater { // Full hours
-                model: 24 - Math.ceil(root.startMinute / 60) + 1
+            Repeater { // Full hours through the last appointment today
+                readonly property int firstHour: Math.ceil(root.startMinute / 60)
+                readonly property int lastHour: Math.floor(root.dayLayout.endMinute / 60)
+                model: Math.max(0, lastHour - firstHour + 1)
                 delegate: Item {
                     id: hourLine
                     required property int index
                     readonly property int minute: (Math.ceil(root.startMinute / 60) + hourLine.index) * 60
+                    visible: !root.dayLayout.gaps.some(gap => hourLine.minute > gap.start && hourLine.minute < gap.end)
                     y: root.yFor(hourLine.minute)
                     width: timeline.width
                     StyledText {
                         // Not under the label of the current time
-                        visible: Math.abs(hourLine.minute - root.nowMinute) / 60 * root.hourHeight > 12
+                        visible: Math.abs(hourLine.y - root.yFor(root.nowMinute)) > 12
                         anchors.verticalCenter: parent.top
                         width: timeline.gutter - 6
                         horizontalAlignment: Text.AlignRight
                         text: root.timeText(hourLine.minute)
+                        font.family: Appearance.font.family.numbers
                         font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: root.quietColor
+                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, (hourLine.minute / 60) % 3 === 0 ? 0.24 : 0.48)
                     }
                     Rectangle {
                         x: timeline.gutter
                         width: parent.width - x
                         height: 1
-                        color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.35)
+                        color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.48)
                     }
                 }
             }
 
+            Repeater {
+                model: root.dayLayout.gaps
+                delegate: RowLayout {
+                    id: gap
+                    required property var modelData
+                    x: timeline.gutter + 4
+                    y: root.yFor(modelData.start) + modelData.clearance
+                    width: timeline.width - x
+                    height: modelData.height
+                    spacing: 8
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 1
+                        color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.48)
+                    }
+                    StyledText {
+                        text: Translation.tr("%1 free").arg(Inspect.formatDuration((gap.modelData.end - gap.modelData.start) * 60000))
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: root.quietColor
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 1
+                        color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.48)
+                    }
+                }
+            }
+
+            // Current-time horizontal line behind cards so it never crosses titles
+            Rectangle {
+                z: 8
+                x: timeline.gutter + 4
+                y: root.yFor(root.nowMinute) - 0.75
+                width: timeline.width - x
+                height: 1.5
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.10)
+            }
+
             Item {
                 id: track
+                z: 15
                 x: timeline.gutter + 4
                 width: timeline.width - x
                 height: timeline.contentHeight
 
                 Repeater {
                     model: root.remaining
-                    delegate: Rectangle {
+                    delegate: CalendarEventCard {
                         id: card
                         required property var modelData
-                        readonly property color calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
                         readonly property int columns: Math.max(1, modelData.columnCount || 1)
                         readonly property real fromMinute: Math.max(root.startMinute, modelData.displayStartMin)
-                        readonly property bool twoLines: height >= 36
+
+                        eventData: modelData
+                        rawHeight: (modelData.displayEndMin - card.fromMinute) / 60 * root.hourHeight - 2
+                        timeRangeText: `${root.timeText(modelData.displayStartMin)}–${root.timeText(modelData.displayEndMin)}`
+                        inlineWhenTight: true
+                        clickable: false
+
                         x: track.width / card.columns * (modelData.column || 0)
                         y: root.yFor(card.fromMinute) + 1
                         width: track.width / card.columns - (card.columns > 1 ? 3 : 0)
-                        height: Math.max(20, (modelData.displayEndMin - card.fromMinute) / 60 * root.hourHeight - 2)
-                        radius: Appearance.rounding.verysmall
-                        color: ColorUtils.transparentize(ColorUtils.mix(card.calColor, Appearance.m3colors.m3surfaceContainerLowest, 0.20), 0.12)
-                        border.width: 1
-                        border.color: ColorUtils.transparentize(card.calColor, 0.50)
-
-                        Rectangle { // As in the day view
-                            anchors {
-                                left: parent.left
-                                top: parent.top
-                                bottom: parent.bottom
-                                margins: 2
-                            }
-                            width: 3
-                            radius: 2
-                            color: card.calColor
-                        }
-
-                        StyledText {
-                            anchors {
-                                left: parent.left
-                                right: parent.right
-                                top: parent.top
-                                leftMargin: 9
-                                rightMargin: 6
-                                topMargin: card.twoLines ? 3 : Math.max(0, (card.height - height) / 2)
-                            }
-                            readonly property string time: `${root.timeText(card.modelData.displayStartMin)}–${root.timeText(card.modelData.displayEndMin)}`
-                            readonly property string details: card.modelData.location ? `${time} · ${card.modelData.location}` : time
-                            text: card.twoLines ? `<b>${StringUtils.escapeHtml(card.modelData.title)}</b><br><font color="${Appearance.colors.colSubtext}">${StringUtils.escapeHtml(details)}</font>`
-                                : `<b>${StringUtils.escapeHtml(card.modelData.title)}</b> <font color="${Appearance.colors.colSubtext}">${time}</font>`
-                            textFormat: Text.StyledText
-                            maximumLineCount: card.twoLines ? 2 : 1
-                            wrapMode: Text.NoWrap
-                            elide: Text.ElideRight
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colOnLayer0
-                        }
+                        height: Math.max(root.minCardHeight, rawHeight)
                     }
                 }
             }
 
-            Item { // Now
+            // Current-time gutter readout & leading dot above cards
+            Item {
+                z: 20
                 y: root.yFor(root.nowMinute)
                 width: timeline.width
                 StyledText {
@@ -254,15 +258,17 @@ Item {
                     width: timeline.gutter - 6
                     horizontalAlignment: Text.AlignRight
                     text: root.timeText(root.nowMinute)
+                    font.family: Appearance.font.family.numbers
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.weight: Font.Bold
                     color: Appearance.colors.colPrimary
                 }
                 Rectangle {
-                    x: timeline.gutter
-                    y: -1
-                    width: parent.width - x
-                    height: 2
+                    x: timeline.gutter + 0.5
+                    y: -3.5
+                    width: 7
+                    height: 7
+                    radius: 3.5
                     color: Appearance.colors.colPrimary
                 }
             }

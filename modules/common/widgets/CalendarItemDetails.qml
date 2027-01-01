@@ -5,6 +5,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "calendar_inspect.js" as Inspect
 
@@ -26,12 +27,20 @@ Rectangle {
         ? Appearance.colors.colSecondary
         : Appearance.resolveColor(root.info?.color ?? "", Appearance.colors.colPrimary)
 
-    implicitHeight: Math.min(root.maxHeight, detailsColumn.implicitHeight + 24)
-    radius: Appearance.rounding.normal
-    color: Appearance.m3colors.m3surfaceContainerHigh
+    implicitHeight: Math.min(root.maxHeight, detailsColumn.implicitHeight + 28)
+    radius: Appearance.rounding.small
+    color: Appearance.m3colors.m3surfaceContainer
     border.width: 1
-    border.color: ColorUtils.transparentize(root.accent, 0.45)
+    border.color: ColorUtils.transparentize(root.accent, 0.22)
     clip: true
+
+    SectionTint {
+        visible: Boolean(root.item)
+        radius: root.radius
+        accent: root.accent
+        strength: 0.11
+        reach: 160
+    }
 
     function scrollBy(direction) {
         const maxY = Math.max(0, detailsFlick.contentHeight - detailsFlick.height);
@@ -152,12 +161,16 @@ Rectangle {
         id: detailsFlick
         anchors {
             fill: parent
-            margins: 12
+            margins: 14
         }
         contentWidth: width
         contentHeight: detailsColumn.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        ScrollBar.vertical: ScrollBar {
+            policy: ScrollBar.AsNeeded
+            width: 4
+        }
 
         ColumnLayout {
             id: detailsColumn
@@ -174,35 +187,24 @@ Rectangle {
                 text: Translation.tr("No appointments on %1").arg(root.dateText(root.dayDate))
             }
 
-            // Title with the calendar / task accent
-            RowLayout {
+            // Title with calendar/task accent dot and emphasized time beneath
+            ColumnLayout {
                 visible: !!root.item
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 4
 
-                Rectangle {
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: 4
-                    radius: 2
-                    color: root.accent
-                }
-
-                ColumnLayout {
+                RowLayout {
                     Layout.fillWidth: true
-                    spacing: 2
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Appearance.font.pixelSize.large
-                        font.weight: Font.Bold
-                        color: Appearance.colors.colOnLayer0
-                        text: (root.isTask ? root.info?.description : root.info?.title) ?? ""
+                    spacing: 6
+                    Rectangle {
+                        width: 8
+                        height: 8
+                        radius: 4
+                        color: root.accent
                     }
-
                     StyledText {
                         Layout.fillWidth: true
-                        wrapMode: Text.Wrap
+                        elide: Text.ElideRight
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: root.accent
                         text: {
@@ -215,15 +217,45 @@ Rectangle {
                         }
                     }
                 }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Appearance.font.pixelSize.large
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colOnLayer0
+                    text: (root.isTask ? root.info?.description : root.info?.title) ?? ""
+                }
+
+                StyledText {
+                    visible: !!root.info
+                    Layout.fillWidth: true
+                    Layout.topMargin: 2
+                    wrapMode: Text.Wrap
+                    textFormat: Text.StyledText
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    color: Appearance.colors.colOnLayer0
+                    text: {
+                        if (!root.info)
+                            return "";
+                        if (root.isTask)
+                            return `<b>${StringUtils.escapeHtml(root.dueText())}</b>`;
+                        const rel = root.relativeText(root.info.startMs, root.info.endMs);
+                        return `<b>${StringUtils.escapeHtml(root.eventWhen())}</b>&nbsp;&nbsp;<font color="${Appearance.colors.colSubtext}">${StringUtils.escapeHtml(rel)}</font>`;
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: !!root.item
+                Layout.fillWidth: true
+                Layout.topMargin: 2
+                Layout.bottomMargin: 2
+                implicitHeight: 1
+                color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.45)
             }
 
             // Event details
-            DetailRow { icon: "schedule"; shown: !root.isTask; text: root.info && !root.isTask ? root.eventWhen() : "" }
-            DetailRow {
-                icon: "timelapse"
-                shown: !root.isTask
-                text: root.info && !root.isTask ? root.relativeText(root.info.startMs, root.info.endMs) : ""
-            }
             DetailRow { icon: "repeat"; shown: !root.isTask; text: root.info?.recurrence ?? "" }
             DetailRow { icon: "location_on"; shown: !root.isTask; text: root.info?.location ?? "" }
             DetailRow { icon: "videocam"; shown: !root.isTask; text: root.info?.conferenceUrl ?? ""; rich: true }
@@ -237,7 +269,6 @@ Rectangle {
             }
 
             // Task details
-            DetailRow { icon: "event"; shown: root.isTask; text: root.isTask ? root.dueText() : "" }
             DetailRow { icon: "folder"; shown: root.isTask; text: root.info?.project ?? "" }
             DetailRow { icon: "label"; shown: root.isTask; text: (root.info?.tags ?? []).join(", ") }
             DetailRow { icon: "flag"; shown: root.isTask; text: root.priorityText(root.info?.priority ?? "") }
@@ -287,8 +318,8 @@ Rectangle {
         StyledText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colOnLayer1
+            font.pixelSize: Appearance.font.pixelSize.smallie
+            color: Appearance.colors.colOnLayer0
             textFormat: detailRow.rich ? Text.RichText : Text.PlainText
             // Rich text ignores linkColor, so colour the links inline
             text: detailRow.rich

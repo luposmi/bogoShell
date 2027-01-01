@@ -5,6 +5,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.ii.sidebarRight
+import qs.modules.ii.sidebarRight.calendar
 
 // Driven by test_calendar_inspect_ui.py with a fixture calendar in the week after next Monday.
 ShellRoot {
@@ -27,6 +28,14 @@ ShellRoot {
         BottomWidgetGroup {
             id: group
             anchors.fill: parent
+        }
+        CalendarWidget {
+            id: calendar
+            visible: root.phase === 0
+            width: parent.width
+            monthHeight: 316
+            extraHeight: 200
+            height: monthHeight + extraHeight
         }
     }
 
@@ -72,6 +81,13 @@ ShellRoot {
             root.check(root.ticks < 200, "UI timeout in phase " + root.phase);
             const t = root.timeline;
             if (root.phase === 0) {
+                // Wheel events that Today cannot scroll must not reach the month below.
+                driver.mouseWheel(calendar, 100, calendar.extraHeight - 1, 0, -120);
+                root.check(calendar.monthShift === 0, "scrolling down over Today keeps the month");
+                driver.mouseWheel(calendar, 100, 10, 0, 120);
+                root.check(calendar.monthShift === 0, "scrolling up over Today keeps the month");
+                driver.mouseWheel(calendar, 100, calendar.extraHeight + 1, 0, -120);
+                root.check(calendar.monthShift === 1, "scrolling over the month still changes it");
                 group.openWeekView(root.monday);
                 root.phase = 1;
             } else if (root.phase === 1) {

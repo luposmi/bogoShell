@@ -73,7 +73,8 @@ Item {
         }
     }
     MouseArea {
-        anchors.fill: parent
+        // Today can pass wheel events through when its timeline reaches either end.
+        anchors.fill: monthArea
         onWheel: (event) => {
             if (event.angleDelta.y > 0) {
                 monthShift--;

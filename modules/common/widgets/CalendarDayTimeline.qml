@@ -41,6 +41,7 @@ Item {
     property date nowDate: new Date()
     readonly property string selectedDateKey: Calendar.dateKey(selectedDate)
     readonly property string todayDateKey: Calendar.dateKey(nowDate)
+    readonly property real minuteY: root.timelineTopPadding + ((root.nowDate.getHours() * 60 + root.nowDate.getMinutes() - root.startHour * 60) / 60) * root.hourHeight
     readonly property bool isToday: selectedDateKey === todayDateKey
 
     readonly property date weekStartDate: {
@@ -809,7 +810,7 @@ Item {
             id: weekHeaderRow
             visible: root.weekMode
             Layout.fillWidth: true
-            height: 30
+            height: 32
 
             Item {
                 width: root.timeGutterWidth + 4
@@ -825,39 +826,46 @@ Item {
                     model: root.visibleDays
                     delegate: Item {
                         id: dayHeaderCell
+                        required property int index
                         required property var modelData
                         width: weekHeaderCols.width / Math.max(1, root.visibleDayCount)
                         height: parent.height
 
                         Rectangle {
-                            anchors.centerIn: parent
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 1
                             height: 26
-                            width: Math.min(parent.width - 6, dayHeaderRow.implicitWidth + 14)
-                            radius: Appearance.rounding.full
+                            width: Math.min(parent.width - 8, dayHeaderRow.implicitWidth + 20)
+                            radius: Appearance.rounding.verysmall
                             color: dayHeaderCell.modelData.isToday
                                 ? Appearance.colors.colPrimary
-                                : (dayHeaderMouse.containsMouse ? Appearance.colors.colMenuButton : "transparent")
-                            border.width: root.inspectMode && dayHeaderCell.modelData.isSelected ? 2 : 0
-                            border.color: Appearance.colors.colSecondary
+                                : (root.inspectMode && dayHeaderCell.modelData.isSelected
+                                    ? ColorUtils.transparentize(Appearance.colors.colSubtext, 0.84)
+                                    : (dayHeaderMouse.containsMouse ? Appearance.colors.colMenuButton : "transparent"))
+                            border.width: 0
 
                             Row {
                                 id: dayHeaderRow
                                 anchors.centerIn: parent
-                                spacing: 5
+                                spacing: 6
 
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.pixelSize.smallie
                                     font.weight: dayHeaderCell.modelData.isToday ? Font.Bold : Font.Normal
-                                    color: dayHeaderCell.modelData.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                                    color: dayHeaderCell.modelData.isToday
+                                        ? Appearance.colors.colOnPrimary
+                                        : (dayHeaderCell.index >= 5 ? Appearance.colors.colSubtextDim : Appearance.colors.colSubtext)
                                     text: dayHeaderCell.modelData.date.toLocaleDateString(Qt.locale(), "ddd")
                                 }
 
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.pixelSize: Appearance.font.pixelSize.smallie
                                     font.weight: Font.Bold
-                                    color: dayHeaderCell.modelData.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                                    color: dayHeaderCell.modelData.isToday
+                                        ? Appearance.colors.colOnPrimary
+                                        : (dayHeaderCell.index >= 5 ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnLayer0)
                                     text: String(dayHeaderCell.modelData.date.getDate())
                                 }
                             }
@@ -873,6 +881,15 @@ Item {
                                     root.weekMode = false;
                                 }
                             }
+                        }
+                        Rectangle {
+                            visible: root.inspectMode && dayHeaderCell.modelData.isSelected
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 29
+                            width: 38
+                            height: 2
+                            radius: 1
+                            color: Appearance.colors.colPrimary
                         }
                     }
                 }
@@ -897,77 +914,30 @@ Item {
 
                 Repeater {
                     model: (!root.weekMode && root.visibleDays.length > 0) ? (root.visibleDays[0].events?.allDay ?? []) : []
-                    delegate: Rectangle {
+                    delegate: CalendarAllDayChip {
                         id: dayAllDayChip
                         required property var modelData
-                        readonly property color calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
                         Layout.fillWidth: true
-                        implicitHeight: dayAllDayRow.implicitHeight + 8
-                        radius: Appearance.rounding.verysmall
-                        color: ColorUtils.transparentize(
-                            ColorUtils.mix(calColor, Appearance.m3colors.m3surfaceContainerLowest, 0.22),
-                            0.14
-                        )
-                        border.width: 1
-                        border.color: ColorUtils.transparentize(calColor, 0.55)
-
-                        Rectangle {
-                            anchors {
-                                left: parent.left
-                                top: parent.top
-                                bottom: parent.bottom
-                                margins: 2
+                        implicitHeight: 24
+                        title: modelData.title
+                        calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
+                        inspected: root.isInspected("event:" + modelData.id, root.selectedDateKey)
+                        dimmed: root.inspectMode && !inspected
+                        isPast: (modelData.endDate || modelData.startDate || "") < root.todayDateKey
+                        trailingText: {
+                            const endStr = modelData.endDate;
+                            if (endStr && endStr > root.selectedDateKey) {
+                                const endObj = Calendar.parseDateKey(endStr);
+                                if (!isNaN(endObj.getTime()))
+                                    return "→ " + endObj.toLocaleDateString(Qt.locale(), "MMM d");
                             }
-                            width: 3
-                            radius: 2
-                            color: dayAllDayChip.calColor
+                            return Translation.tr("All day");
                         }
-
-                        InspectOutline {
-                            shown: root.isInspected("event:" + dayAllDayChip.modelData.id, root.selectedDateKey)
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.inspectAt(root.selectedDate, "event:" + dayAllDayChip.modelData.id)
-                        }
-
-                        RowLayout {
-                            id: dayAllDayRow
-                            anchors {
-                                left: parent.left
-                                right: parent.right
-                                verticalCenter: parent.verticalCenter
-                                leftMargin: 9
-                                rightMargin: 6
-                            }
-                            spacing: 6
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnLayer0
-                                text: dayAllDayChip.modelData.title
-                            }
-
-                            StyledText {
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: (dayAllDayChip.modelData.endDate && dayAllDayChip.modelData.endDate > root.selectedDateKey)
-                                    ? dayAllDayChip.calColor
-                                    : Appearance.colors.colSubtext
-                                text: {
-                                    const endStr = dayAllDayChip.modelData.endDate;
-                                    if (endStr && endStr > root.selectedDateKey) {
-                                        const endObj = Calendar.parseDateKey(endStr);
-                                        if (!isNaN(endObj.getTime()))
-                                            return "→ " + endObj.toLocaleDateString(Qt.locale(), "MMM d");
-                                    }
-                                    return Translation.tr("All day");
-                                }
-                            }
-                        }
+                        trailingColor: (modelData.endDate && modelData.endDate > root.selectedDateKey)
+                            ? calColor
+                            : Appearance.colors.colSubtext
+                        clickable: true
+                        onActivated: root.inspectAt(root.selectedDate, "event:" + dayAllDayChip.modelData.id)
                     }
                 }
             }
@@ -980,7 +950,15 @@ Item {
 
                 Item {
                     width: root.timeGutterWidth + 4
-                    height: 1
+                    height: Math.max(24, weekAllDayGrid.height)
+                    StyledText {
+                        width: root.timeGutterWidth - 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        horizontalAlignment: Text.AlignRight
+                        text: Translation.tr("All day")
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.3)
+                    }
                 }
 
                 Item {
@@ -994,11 +972,10 @@ Item {
 
                     Repeater {
                         model: root.weekMode ? root.weekAllDayLayout.spans : []
-                        delegate: Rectangle {
+                        delegate: CalendarAllDayChip {
                             id: spanBar
                             required property var modelData
                             readonly property var ev: modelData.event
-                            readonly property color calColor: Appearance.resolveColor(ev.color, Appearance.colors.colPrimary)
                             readonly property real colWidth: weekAllDayGrid.width / Math.max(1, root.visibleDayCount)
                             readonly property real leftInset: modelData.continuesLeft ? 0 : 2
                             readonly property real rightInset: modelData.continuesRight ? 0 : 2
@@ -1008,68 +985,19 @@ Item {
                             width: Math.max(20, (modelData.endCol - modelData.startCol + 1) * colWidth - leftInset - rightInset)
                             height: weekAllDayGrid.laneHeight
 
-                            topLeftRadius: modelData.continuesLeft ? 2 : Appearance.rounding.verysmall
-                            bottomLeftRadius: modelData.continuesLeft ? 2 : Appearance.rounding.verysmall
-                            topRightRadius: modelData.continuesRight ? 2 : Appearance.rounding.verysmall
-                            bottomRightRadius: modelData.continuesRight ? 2 : Appearance.rounding.verysmall
-
-                            color: ColorUtils.transparentize(
-                                ColorUtils.mix(calColor, Appearance.m3colors.m3surfaceContainerLowest, 0.22),
-                                0.14
-                            )
-                            border.width: 1
-                            border.color: ColorUtils.transparentize(calColor, 0.55)
-
-                            Rectangle {
-                                visible: !spanBar.modelData.continuesLeft
-                                anchors {
-                                    left: parent.left
-                                    top: parent.top
-                                    bottom: parent.bottom
-                                    margins: 2
-                                }
-                                width: 3
-                                radius: 2
-                                color: spanBar.calColor
-                            }
-
-                            InspectOutline {
-                                shown: root.inspectMode && root.inspectKey === "event:" + spanBar.ev.id
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: mouse => {
-                                    const column = Math.max(spanBar.modelData.startCol, Math.min(spanBar.modelData.endCol,
-                                        spanBar.modelData.startCol + Math.floor((mouse.x + spanBar.leftInset) / spanBar.colWidth)));
-                                    root.inspectAt(root.visibleDays[column].date, "event:" + spanBar.ev.id);
-                                }
-                            }
-
-                            RowLayout {
-                                anchors {
-                                    fill: parent
-                                    leftMargin: spanBar.modelData.continuesLeft ? 7 : 10
-                                    rightMargin: 7
-                                }
-                                spacing: 6
-
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    font.pixelSize: Appearance.font.pixelSize.smallest
-                                    color: Appearance.colors.colOnLayer0
-                                    text: spanBar.ev.title
-                                }
-
-                                StyledText {
-                                    visible: spanBar.modelData.continuesRight && spanBar.modelData.endLabel.length > 0
-                                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                                    font.pixelSize: Appearance.font.pixelSize.smallest
-                                    color: spanBar.calColor
-                                    text: spanBar.modelData.endLabel
-                                }
+                            title: ev.title
+                            calColor: Appearance.resolveColor(ev.color, Appearance.colors.colPrimary)
+                            continuesLeft: modelData.continuesLeft
+                            continuesRight: modelData.continuesRight
+                            inspected: root.inspectMode && root.inspectKey === "event:" + ev.id
+                            dimmed: root.inspectMode && !inspected
+                            isPast: (ev.endDate || ev.startDate || "") < root.todayDateKey
+                            trailingText: modelData.continuesRight ? modelData.endLabel : ""
+                            clickable: true
+                            onActivated: clickX => {
+                                const column = Math.max(spanBar.modelData.startCol, Math.min(spanBar.modelData.endCol,
+                                    spanBar.modelData.startCol + Math.floor((clickX + spanBar.leftInset) / spanBar.colWidth)));
+                                root.inspectAt(root.visibleDays[column].date, "event:" + spanBar.ev.id);
                             }
                         }
                     }
@@ -1190,15 +1118,18 @@ Item {
                                         width: taskItems.width
                                         height: taskDescription.implicitHeight + 12
                                         radius: Appearance.rounding.verysmall
-                                        topLeftRadius: index === 0 ? 2 : 0
-                                        bottomLeftRadius: index === taskDay.tasks.length - 1 ? 2 : 0
                                         clip: true
-                                        color: ColorUtils.transparentize(
-                                            ColorUtils.mix(accent, Appearance.m3colors.m3surfaceContainerLowest, 0.20),
-                                            0.12
-                                        )
-                                        border.width: 1
-                                        border.color: ColorUtils.transparentize(accent, 0.50)
+                                        opacity: root.inspectMode && !taskCard.inspected ? 0.62 : 1
+                                        Behavior on opacity {
+                                            NumberAnimation { duration: 110 }
+                                        }
+                                        color: taskCard.inspected
+                                            ? Appearance.m3colors.m3surfaceContainerHigh
+                                            : Appearance.m3colors.m3surfaceContainerLow
+                                        border.width: taskCard.inspected ? 1.5 : 1
+                                        border.color: taskCard.inspected
+                                            ? Appearance.colors.colSecondary
+                                            : ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.36)
                                         readonly property bool inspected: root.isInspected("task:" + modelData.uuid, taskDay.modelData.dateKey)
                                         onInspectedChanged: {
                                             if (!inspected)
@@ -1209,25 +1140,46 @@ Item {
                                                 taskList.contentY = Math.max(0, y + height - taskList.height);
                                         }
 
-                                        InspectOutline {
-                                            shown: taskCard.inspected
+                                        SectionTint {
+                                            visible: taskCard.inspected
+                                            z: 2
+                                            radius: taskCard.radius
+                                            accent: Appearance.colors.colSecondary
+                                            fromLeft: true
+                                            strength: 0.14
+                                            endStrength: 0.0
+                                            reach: width
                                         }
 
                                         MouseArea {
                                             anchors.fill: parent
+                                            z: 6
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: root.inspectAt(taskDay.modelData.date, "task:" + taskCard.modelData.uuid)
                                         }
 
+                                        MaterialSymbol {
+                                            z: 4
+                                            anchors {
+                                                left: parent.left
+                                                leftMargin: 8
+                                                verticalCenter: parent.verticalCenter
+                                            }
+                                            text: "check_box_outline_blank"
+                                            iconSize: 16
+                                            color: taskCard.inspected ? Appearance.colors.colSecondary : Appearance.colors.colSubtext
+                                        }
+
                                         StyledText {
                                             id: taskDescription
+                                            z: 4
                                             anchors {
                                                 top: parent.top
                                                 left: parent.left
                                                 right: parent.right
                                                 topMargin: 6
-                                                leftMargin: 9
-                                                rightMargin: 2
+                                                leftMargin: 28
+                                                rightMargin: 8
                                             }
                                             text: taskCard.modelData.description ?? ""
                                             textFormat: Text.PlainText
@@ -1238,16 +1190,6 @@ Item {
                                         }
                                     }
                                 }
-                            }
-
-                            Rectangle {
-                                x: 0
-                                y: 0
-                                z: 1
-                                width: 3
-                                height: taskItems.implicitHeight
-                                radius: 2
-                                color: Appearance.colors.colSecondary
                             }
                         }
                     }
@@ -1277,9 +1219,10 @@ Item {
                             }
                             width: root.timeGutterWidth - 6
                             horizontalAlignment: Text.AlignRight
-                            font.family: Appearance.font.family.monospace
+                            font.family: Appearance.font.family.numbers
                             font.pixelSize: 11
-                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.15)
+                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, hourValue % 3 === 0 ? 0.24 : 0.48)
+                            visible: !root.todayInVisibleRange || Math.abs(parent.y - root.minuteY) > 14
                             text: root.pad2(hourValue) + ":00"
                         }
 
@@ -1293,7 +1236,7 @@ Item {
                                 top: parent.top
                             }
                             height: 1
-                            color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.25)
+                            color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.48)
                         }
 
                         // Half-hour subtle guide
@@ -1307,7 +1250,7 @@ Item {
                                 topMargin: root.hourHeight / 2
                             }
                             height: 1
-                            color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.60)
+                            color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.82)
                         }
                     }
                 }
@@ -1317,9 +1260,9 @@ Item {
                     y: root.timelineTopPadding + root.totalHours * root.hourHeight - 7
                     width: root.timeGutterWidth - 6
                     horizontalAlignment: Text.AlignRight
-                    font.family: Appearance.font.family.monospace
+                    font.family: Appearance.font.family.numbers
                     font.pixelSize: 11
-                    color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.15)
+                    color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.24)
                     text: root.pad2(root.endHour) + ":00"
                 }
                 Rectangle {
@@ -1327,7 +1270,21 @@ Item {
                     x: root.timeGutterWidth
                     width: timelineCanvas.width - root.timeGutterWidth - 4
                     height: 1
-                    color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.25)
+                    color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.48)
+                }
+
+                StyledText {
+                    visible: root.todayInVisibleRange && root.minuteY >= 0 && root.minuteY <= timelineCanvas.height
+                    x: 0
+                    y: root.minuteY - height / 2
+                    z: 50
+                    width: root.timeGutterWidth - 6
+                    horizontalAlignment: Text.AlignRight
+                    font.family: Appearance.font.family.numbers
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colPrimary
+                    text: root.pad2(root.nowDate.getHours()) + ":" + root.pad2(root.nowDate.getMinutes())
                 }
 
                 // Multi-column day tracks (1 column in Day mode, 5 or 7 in Week mode)
@@ -1353,21 +1310,30 @@ Item {
                             width: colWidth
                             height: eventsTrack.height
 
+                            // Subtle weekend hush (Sat & Sun in 7-day mode)
+                            Rectangle {
+                                visible: root.weekMode && dayCol.index >= 5
+                                anchors.fill: parent
+                                color: ColorUtils.transparentize("#000000", 0.84)
+                            }
+
                             // Subtle tint behind Today's column in Week mode
                             Rectangle {
                                 visible: root.weekMode && dayCol.modelData.isToday
                                 anchors.fill: parent
-                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.94)
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.955)
                             }
 
-                            // The inspected day in Week mode
-                            Rectangle {
+                            // Inspected day column
+                            SectionTint {
                                 visible: root.inspectMode && root.weekMode && dayCol.modelData.isSelected
-                                anchors.fill: parent
-                                color: ColorUtils.transparentize(Appearance.colors.colSecondary, 0.94)
+                                accent: Appearance.colors.colPrimary
+                                strength: 0.04
+                                endStrength: 0.0
+                                reach: 260
                             }
 
-                            // Vertical day column divider (Week mode)
+                            // Vertical day column divider (stronger before Saturday in 7-day mode)
                             Rectangle {
                                 visible: root.weekMode && dayCol.index > 0
                                 anchors {
@@ -1376,12 +1342,13 @@ Item {
                                     bottom: parent.bottom
                                 }
                                 width: 1
-                                color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.45)
+                                color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, dayCol.index === 5 ? 0.24 : 0.62)
                             }
 
-                            // Timed events for this day
+                            // Timed events for this day (above the current-time line so it never crosses text)
                             Item {
                                 id: dayEventsArea
+                                z: 15
                                 anchors {
                                     fill: parent
                                     leftMargin: dayCol.innerPad
@@ -1390,120 +1357,54 @@ Item {
 
                                 Repeater {
                                     model: dayCol.modelData.events?.timed ?? []
-                                    delegate: Rectangle {
+                                    delegate: CalendarEventCard {
                                         id: eventCard
                                         required property var modelData
-                                        readonly property color calColor: Appearance.resolveColor(modelData.color, Appearance.colors.colPrimary)
                                         readonly property int colCount: Math.max(1, modelData.columnCount || 1)
                                         readonly property int colIdx: modelData.column || 0
                                         readonly property real colGap: colCount > 1 ? 3 : 0
-                                        readonly property real rawHeight: ((modelData.displayEndMin - modelData.displayStartMin) / 60) * root.hourHeight - 2
-                                        readonly property bool inspected: root.isInspected("event:" + modelData.id, dayCol.modelData.dateKey)
+                                        readonly property real edge: rawHeight < 16 ? 0.5 : 1.0
+
+                                        eventData: modelData
+                                        rawHeight: ((modelData.displayEndMin - modelData.displayStartMin) / 60) * root.hourHeight - 2
+                                        inspected: root.isInspected("event:" + modelData.id, dayCol.modelData.dateKey)
+                                        dimmed: root.inspectMode && !inspected
+                                        isPast: dayCol.modelData.dateKey < root.todayDateKey
+                                            || (dayCol.modelData.isToday && modelData.displayEndMin <= dayCol.nowMins)
+                                        weekMode: root.weekMode
+                                        timeRangeText: root.formatTimeRange(modelData)
                                         z: inspected ? 5 : 0
 
                                         x: (dayEventsArea.width / colCount) * colIdx
-                                        y: ((modelData.displayStartMin - root.startHour * 60) / 60) * root.hourHeight + 1
+                                        y: ((modelData.displayStartMin - root.startHour * 60) / 60) * root.hourHeight + edge
                                         width: Math.max(20, (dayEventsArea.width / colCount) - colGap)
-                                        height: Math.max(20, rawHeight)
-                                        radius: Appearance.rounding.verysmall
-                                        clip: true
-                                        color: ColorUtils.transparentize(
-                                            ColorUtils.mix(calColor, Appearance.m3colors.m3surfaceContainerLowest, 0.20),
-                                            0.12
-                                        )
-                                        border.width: 1
-                                        border.color: ColorUtils.transparentize(calColor, 0.50)
-
-                                        Rectangle {
-                                            anchors {
-                                                left: parent.left
-                                                top: parent.top
-                                                bottom: parent.bottom
-                                                margins: 2
-                                            }
-                                            width: 3
-                                            radius: 2
-                                            color: eventCard.calColor
-                                        }
-
-                                        InspectOutline {
-                                            shown: eventCard.inspected
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.inspectAt(dayCol.modelData.date, "event:" + eventCard.modelData.id)
-                                        }
-
-                                        ColumnLayout {
-                                            anchors {
-                                                fill: parent
-                                                leftMargin: 8
-                                                rightMargin: 5
-                                                topMargin: 2
-                                                bottomMargin: 2
-                                            }
-                                            spacing: 1
-
-                                            StyledText {
-                                                Layout.fillWidth: true
-                                                elide: Text.ElideRight
-                                                maximumLineCount: eventCard.height >= 48 ? 2 : 1
-                                                wrapMode: eventCard.height >= 48 ? Text.Wrap : Text.NoWrap
-                                                font.pixelSize: root.weekMode ? Appearance.font.pixelSize.smallest : Appearance.font.pixelSize.smaller
-                                                font.weight: Font.Bold
-                                                color: Appearance.colors.colOnLayer0
-                                                text: eventCard.modelData.title
-                                            }
-
-                                            StyledText {
-                                                visible: eventCard.height >= 32
-                                                Layout.fillWidth: true
-                                                elide: Text.ElideRight
-                                                font.pixelSize: root.weekMode ? 10 : Appearance.font.pixelSize.smallest
-                                                color: Appearance.colors.colOnLayer1
-                                                text: {
-                                                    const timeStr = root.formatTimeRange(eventCard.modelData);
-                                                    const loc = eventCard.modelData.location;
-                                                    return (!root.weekMode && loc && loc.length > 0) ? (timeStr + " · " + loc) : timeStr;
-                                                }
-                                            }
-
-                                            Item { Layout.fillHeight: true }
-                                        }
+                                        height: Math.max(10, rawHeight + 2 - edge * 2)
+                                        onActivated: root.inspectAt(dayCol.modelData.date, "event:" + eventCard.modelData.id)
                                     }
                                 }
                             }
 
-                            // Current time indicator line inside Today's column
-                            Item {
+                            // Current time indicator line behind cards
+                            Rectangle {
                                 visible: dayCol.modelData.isToday && dayCol.nowMins >= root.startHour * 60 && dayCol.nowMins <= root.endHour * 60
-                                z: 10
-                                x: root.weekMode ? -4 : -7
-                                y: ((dayCol.nowMins - root.startHour * 60) / 60) * root.hourHeight - 4
-                                width: dayCol.width + (root.weekMode ? 4 : 7)
-                                height: 8
+                                z: 8
+                                x: 0
+                                y: ((dayCol.nowMins - root.startHour * 60) / 60) * root.hourHeight - 0.75
+                                width: dayCol.width
+                                height: 1.5
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.10)
+                            }
 
-                                Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 8
-                                    height: 8
-                                    radius: 4
-                                    color: Appearance.colors.colPrimary
-                                }
-
-                                Rectangle {
-                                    anchors {
-                                        left: parent.left
-                                        leftMargin: 6
-                                        right: parent.right
-                                        verticalCenter: parent.verticalCenter
-                                    }
-                                    height: 2
-                                    color: Appearance.colors.colPrimary
-                                }
+                            // Leading dot on Today's left edge (stays visible above cards)
+                            Rectangle {
+                                visible: dayCol.modelData.isToday && dayCol.nowMins >= root.startHour * 60 && dayCol.nowMins <= root.endHour * 60
+                                z: 20
+                                x: -3.5
+                                y: ((dayCol.nowMins - root.startHour * 60) / 60) * root.hourHeight - 3.5
+                                width: 7
+                                height: 7
+                                radius: 3.5
+                                color: Appearance.colors.colPrimary
                             }
                         }
                     }
@@ -1551,6 +1452,15 @@ Item {
                 }
             }
         }
+    }
+
+    StyledRectangularShadow {
+        visible: inspectDetails.visible
+        z: inspectDetails.z - 1
+        target: inspectDetails
+        offset: Qt.vector2d(root.weekMode ? (inspectDetails.onRightSide ? 4 : -4) : 0, 6)
+        blur: 24
+        spread: 0
     }
 
     // Details of the inspected item. Week mode: over the days on the far side of the inspected
@@ -1634,14 +1544,4 @@ Item {
             : flickPos.y + timelineFlickable.height - height - 4
     }
 
-    component InspectOutline: Rectangle {
-        property bool shown: false
-        visible: shown
-        anchors.fill: parent
-        z: 10
-        radius: Appearance.rounding.verysmall
-        color: "transparent"
-        border.width: 2
-        border.color: Appearance.colors.colOnLayer0
-    }
 }
