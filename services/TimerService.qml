@@ -16,9 +16,21 @@ Singleton {
 
     readonly property bool timerRunning: Persistent.states.timer.countdown.running
     readonly property int timerDuration: Math.max(1, Persistent.states.timer.countdown.duration)
+    readonly property double timerEndTimeMs: Persistent.states.timer.countdown.endTimeMs
     property int timerSecondsLeft: timerDuration
-    readonly property bool timerAtStart: !timerRunning && timerSecondsLeft === timerDuration
+    readonly property string formattedRemainingTime: formatDuration(timerSecondsLeft)
+    readonly property bool timerAtStart: !timerRunning && Persistent.states.timer.countdown.remainingMs >= timerDuration * 1000
     readonly property bool timerFinished: !timerRunning && timerSecondsLeft === 0
+
+    function formatDuration(totalSeconds) {
+        const total = Math.max(0, Math.floor(totalSeconds));
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60).toString().padStart(2, "0");
+        const seconds = (total % 60).toString().padStart(2, "0");
+        if (hours > 0)
+            return `${hours.toString().padStart(2, "0")}:${minutes}:${seconds}`;
+        return `${minutes}:${seconds}`;
+    }
     readonly property bool alarmAudible: Config.options.sounds.timer
     // A custom alarm file plays once to its end; the short theme sound loops until acknowledged
     readonly property bool alarmLoops: !Config.options.sounds.timerAlarmFile

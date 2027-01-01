@@ -45,6 +45,8 @@ Rectangle {
     property bool focused: false
     property bool suppressTabSwitchAnim: false
     readonly property int weekViewColumns: dayViewLoader.item?.visibleDayCount ?? 5
+    readonly property bool timerTabVisible: !root.collapsed && !root.dayViewOpen
+        && (root.tabs[root.selectedTab]?.type === "timer")
     property date selectedDay: new Date()
     signal dayViewBackRequested()
     signal focusRequested()

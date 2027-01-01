@@ -11,7 +11,9 @@ Rectangle {
     id: root
     property bool showShortcutHints: false
     property bool focused: false
+    property bool timerTabVisible: false
     signal focusRequested()
+    signal openTimerRequested()
 
     radius: Appearance.rounding.small
     color: Appearance.colors.colMenuSection
@@ -45,7 +47,9 @@ Rectangle {
         anchors.margins: 5
         showShortcutHints: root.showShortcutHints
         selectionActive: root.focused
+        timerTabVisible: root.timerTabVisible
         onFocusRequested: root.focusRequested()
+        onOpenTimerRequested: root.openTimerRequested()
     }
 
     // Pass-through press detector so clicking anywhere in the notifications area

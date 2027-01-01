@@ -305,6 +305,7 @@ Item {
                 id: centerWidgetGroup
                 showShortcutHints: root.outerShortcutHintsVisible
                 focused: root.focusSection === "notifications" && !bottomWidgetGroup.dayViewOpen
+                timerTabVisible: bottomWidgetGroup.timerTabVisible
                 visible: !bottomWidgetGroup.dayViewOpen
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: !bottomWidgetGroup.dayViewOpen
@@ -312,6 +313,11 @@ Item {
                 onFocusRequested: {
                     bottomWidgetGroup.exitFocusMode();
                     root.focusSection = "notifications";
+                }
+                onOpenTimerRequested: {
+                    root.closeSidebarOnCalendarDismiss = false;
+                    if (bottomWidgetGroup.selectTabByType("timer"))
+                        root.focusSection = "bottom";
                 }
             }
 

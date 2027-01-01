@@ -74,16 +74,6 @@ Item {
         return out;
     }
 
-    function formattedRemainingTime() {
-        const total = Math.max(0, TimerService.timerSecondsLeft);
-        const hours = Math.floor(total / 3600);
-        const minutes = Math.floor((total % 3600) / 60).toString().padStart(2, "0");
-        const seconds = (total % 60).toString().padStart(2, "0");
-        if (hours > 0)
-            return `${hours.toString().padStart(2, "0")}:${minutes}:${seconds}`;
-        return `${minutes}:${seconds}`;
-    }
-
     readonly property bool showingHours: root.hasInput
         ? root.inputDigits.length > 4
         : TimerService.timerSecondsLeft >= 3600
@@ -111,7 +101,7 @@ Item {
 
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: root.hasInput ? root.formattedInputHtml() : root.formattedRemainingTime()
+                    text: root.hasInput ? root.formattedInputHtml() : TimerService.formattedRemainingTime
                     textFormat: root.hasInput ? Text.StyledText : Text.PlainText
                     font.pixelSize: root.showingHours ? 30 : 40
                     color: Appearance.m3colors.m3onSurface
