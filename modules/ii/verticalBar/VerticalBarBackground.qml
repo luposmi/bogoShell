@@ -7,9 +7,9 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * The bar's background, in a layer of its own below the bar. While two workspaces slide past each other, the dotfiles'
- * scroll-limiter plugin draws it in the compositor, in the same frame as the windows: a frame from here would
- * always come after theirs. Everything else, and the slide without the plugin, is drawn here.
+ * The bar's background, in a layer of its own below the bar. The dotfiles' scroll-limiter plugin draws it in the
+ * compositor, in the same frame as the windows and in their color: a frame from here would always come after theirs.
+ * What is drawn here shows without the plugin. Its version 1.7 draws only while two workspaces slide past each other.
  */
 PanelWindow {
     id: root
@@ -19,6 +19,9 @@ PanelWindow {
     readonly property bool shown: Config.options.bar.showBackground
     readonly property bool hugging: Config.options.bar.cornerStyle === 0
     readonly property real inset: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0
+
+    // Whether the plugin always draws it, and the divider beside the windows as well
+    property bool drawnByPlugin: false
 
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "quickshell:verticalBarBackground"
@@ -52,7 +55,7 @@ PanelWindow {
     }
     onWantedBackgroundChanged: {
         if (!lastSlide?.y)
-            setBackground(wantedBackground, true);
+            setBackground(wantedBackground, !drawnByPlugin);
     }
     ParallelAnimation {
         id: backgroundFade
@@ -117,7 +120,16 @@ PanelWindow {
         GradientStop { position: slideGradient.position(slideGradient.halfPixel); color: root.slideBottom }
     }
 
-    // What the plugin needs to draw the bar: its shape, and the backgrounds beside an empty workspace and the others.
+    // The divider, without the steps in which the theme fades when a workspace gets its first window
+    property color divider: Appearance.colors.colOutlineVariant
+    Binding on divider {
+        when: Appearance.occupiedThemeBlend === Appearance.occupiedThemeBlendTarget
+        value: Appearance.colors.colOutlineVariant
+        restoreMode: Binding.RestoreNone
+    }
+
+    // What the plugin needs to draw the bar: its shape, and the backgrounds. It knows itself which one a workspace has;
+    // version 1.7 has to be told, and takes no notice of the names with an @.
     // Only the monitor's name leaves the bar to this window: the plugin knows neither a floating nor a hidden one.
     readonly property string pluginColors: {
         if (!monitorData)
@@ -127,6 +139,7 @@ PanelWindow {
         const empty = String(backgroundFor("\n")); // No workspace has this address
         const addresses = [...new Set(HyprlandData.windowList.map(w => w.workspace?.address).filter(Boolean))].sort();
         return [monitorData.name, Config.options.bar.bottom ? "right" : "left", content.width, Appearance.rounding.screenRounding, empty,
+            `@cut=${Appearance.colors.colBarOverWindow}`, `@covered=${Appearance.colors.colBarCovered}`, `@divider=${divider}`,
             ...addresses.map(address => `${address.replace(/ /g, "%20")}=${backgroundFor(address)}`)].join(" ");
     }
     onPluginColorsChanged: sendColors()
@@ -145,6 +158,9 @@ PanelWindow {
     }
     Process {
         id: colorSender
+        stdout: StdioCollector {
+            onStreamFinished: root.drawnByPlugin = text.trim() === "drawn"
+        }
         onExited: {
             if (colorPause.again && !colorPause.running)
                 root.sendColors();

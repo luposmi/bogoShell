@@ -27,6 +27,7 @@ ShellRoot {
         Updates.load()
         Calendar.load()
         ActionErrors.load()
+        TerminalGlass.load()
     }
 
     IllogicalImpulseFamily {}

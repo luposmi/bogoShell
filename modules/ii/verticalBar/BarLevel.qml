@@ -14,6 +14,17 @@ MouseArea {
     readonly property bool showsNumber: root.containsMouse || scrolledTimer.running
     property alias icon: ring.icon
     property string badge: "" // A small icon at the ring's top right, also shown with the number
+    property string shownBadge: ""
+    property real badgeProgress: root.badge !== "" ? 1 : 0
+    onBadgeChanged: if (root.badge !== "") root.shownBadge = root.badge
+    Component.onCompleted: if (root.badge !== "") root.shownBadge = root.badge
+    Behavior on badgeProgress {
+        NumberAnimation {
+            duration: Appearance.animation.elementMoveFast.duration
+            easing.type: Appearance.animation.elementMoveFast.type
+            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+        }
+    }
     property alias arcValue: ring.value
     property alias colArc: ring.colArc
     property alias colTrack: ring.colTrack
@@ -34,7 +45,7 @@ MouseArea {
         value: root.value
         colIcon: root.colIcon
         number: root.showsNumber ? String(root.percent) : ""
-        layer.enabled: root.badge !== ""
+        layer.enabled: root.badgeProgress > 0.005
         layer.effect: OpacityMask { // Cuts the ring out around the badge
             invert: true
             maskSource: Item {
@@ -46,13 +57,15 @@ MouseArea {
                     width: badgeSpot.width
                     height: width
                     radius: width / 2
+                    opacity: root.badgeProgress
                 }
             }
         }
     }
     Item {
         id: badgeSpot
-        visible: root.badge !== ""
+        visible: root.badgeProgress > 0.005
+        opacity: root.badgeProgress
         anchors {
             horizontalCenter: ring.right
             verticalCenter: ring.top
@@ -64,7 +77,7 @@ MouseArea {
 
         MaterialSymbol {
             anchors.centerIn: parent
-            text: root.badge
+            text: root.shownBadge
             fill: 1
             iconSize: 11
             color: Appearance.colors.colPrimary

@@ -44,6 +44,7 @@ Scope {
                 }
 
                 VerticalBarBackground {
+                    id: barBackground
                     screen: barLoader.modelData
                     implicitWidth: barRoot.implicitWidth
                     content: barContent
@@ -80,6 +81,8 @@ Scope {
                     return isActive ? "active" : "inactive";
                 }
 
+                // As in the dotfiles' appearance.lua
+                readonly property color inactiveBorder: ColorUtils.mix(Appearance.m3colors.m3outline, Appearance.m3colors.m3outlineVariant, 0.5)
                 readonly property string topCornerBorderState: {
                     void HyprlandData.windowList;
                     void HyprlandData.monitors;
@@ -159,6 +162,7 @@ Scope {
 
                     VerticalBarContent {
                         id: barContent
+                        dividerShown: !barBackground.drawnByPlugin
 
                         Connections {
                             target: bar
@@ -241,11 +245,11 @@ Scope {
 
                                 implicitSize: Appearance.rounding.screenRounding
                                 color: "transparent"
-                                borderWidth: !showBarBackground ? 0 : (barRoot.topCornerBorderState !== "none" ? 2 : 1)
+                                borderWidth: !showBarBackground ? 0 : barRoot.topCornerBorderState !== "none" ? 2 : barBackground.drawnByPlugin ? 0 : 1
                                 borderColor: barRoot.topCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
                                     : barRoot.topCornerBorderState === "inactive"
-                                        ? Appearance.m3colors.m3surfaceContainerHighest
+                                        ? barRoot.inactiveBorder
                                         : Appearance.colors.colOutlineVariant
 
                                 corner: RoundCorner.CornerEnum.TopLeft
@@ -266,11 +270,11 @@ Scope {
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
                                 color: "transparent"
-                                borderWidth: !showBarBackground ? 0 : (barRoot.bottomCornerBorderState !== "none" ? 2 : 1)
+                                borderWidth: !showBarBackground ? 0 : barRoot.bottomCornerBorderState !== "none" ? 2 : barBackground.drawnByPlugin ? 0 : 1
                                 borderColor: barRoot.bottomCornerBorderState === "active"
                                     ? Appearance.m3colors.m3outline
                                     : barRoot.bottomCornerBorderState === "inactive"
-                                        ? Appearance.m3colors.m3surfaceContainerHighest
+                                        ? barRoot.inactiveBorder
                                         : Appearance.colors.colOutlineVariant
 
                                 corner: RoundCorner.CornerEnum.BottomLeft
