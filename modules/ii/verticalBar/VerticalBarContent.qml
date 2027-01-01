@@ -13,8 +13,6 @@ import qs.modules.ii.bar as Bar
 Item { // Bar content region
     id: root
 
-    property color background: Appearance.colors.colBarCovered
-    property Gradient backgroundGradient: null // Instead of background
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
 
@@ -30,41 +28,17 @@ Item { // Bar content region
         color: Appearance.colors.colOutlineVariant
     }
 
-    // Background shadow
-    Loader {
-        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 1
-        anchors.fill: barBackground
-        sourceComponent: StyledRectangularShadow {
-            anchors.fill: undefined // The loader's anchors act on this, and this should not have any anchor
-            target: barBackground
-        }
-    }
-    // Background
-    Rectangle {
-        id: barBackground
+    Rectangle { // Beside the windows. The background itself is VerticalBarBackground, in a window below.
+        visible: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 0
         anchors {
-            fill: parent
-            margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0
+            top: parent.top
+            bottom: parent.bottom
+            topMargin: Appearance.rounding.screenRounding
+            bottomMargin: Appearance.rounding.screenRounding
         }
-        color: Config.options.bar.showBackground ? root.background : "transparent"
-        gradient: Config.options.bar.showBackground ? root.backgroundGradient : null
-        radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
-        border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
-        border.color: Appearance.colors.colLayer0Border
-
-        Rectangle {
-            visible: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 0
-            anchors {
-                top: parent.top
-                bottom: parent.bottom
-                topMargin: Appearance.rounding.screenRounding
-                bottomMargin: Appearance.rounding.screenRounding
-                right: !Config.options.bar.bottom ? parent.right : undefined
-                left: Config.options.bar.bottom ? parent.left : undefined
-            }
-            width: 1
-            color: Appearance.colors.colOutlineVariant
-        }
+        x: Config.options.bar.bottom ? 0 : parent.width - width
+        width: 1
+        color: Appearance.colors.colOutlineVariant
     }
 
     MouseArea { // Top section | clock + battery, notifications + wlan

@@ -137,9 +137,11 @@ Singleton {
         return { width: (turned ? monitor.height : monitor.width) / monitor.scale, height: (turned ? monitor.width : monitor.height) / monitor.scale };
     }
 
-    // Where two workspaces meet while they slide past each other, by the monitor's name: { y, active, other }, with the
-    // active one y px below its place, and the addresses of both ("" for a new one). y is 0 once it has arrived. From the scroll-limiter plugin.
+    // Where two workspaces meet while they slide past each other, by the monitor's name: { y, active, other, drawn }, with the
+    // active one y px below its place, and the addresses of both ("" for a new one). y is 0 once it has arrived. From the scroll-limiter plugin,
+    // and drawn is whether it draws the bar's background meanwhile.
     property var workspaceSlides: ({})
+    signal barColorsWanted() // By that plugin, when it is loaded
 
     // The functions below are about the active workspace of a monitor, or another one, by its address
     function shownWindows(monitor, workspace) {
@@ -184,13 +186,18 @@ Singleton {
             // console.log("Hyprland raw event:", event.name);
             if (["openlayer", "closelayer", "screencast"].includes(event.name)) return;
             if (event.name === "workspaceslide") { // With every frame
-                const [monitor, y, active, other] = event.data.split(",");
-                root.workspaceSlides = Object.assign({}, root.workspaceSlides, { [monitor]: { y: Number(y), active, other } });
+                const [monitor, y, active, other, drawn] = event.data.split(",");
+                root.workspaceSlides = Object.assign({}, root.workspaceSlides, { [monitor]: { y: Number(y), active, other, drawn: drawn === "1" } });
+                return;
+            }
+            if (event.name === "barcolors") {
+                root.barColorsWanted();
                 return;
             }
             if (event.name === "configreloaded")
                 getLayoutConfig.running = true;
-            updateAll()
+            // A workspace switch emits a burst of related events. Refresh once after the burst.
+            Qt.callLater(root.updateAll);
         }
     }
 
