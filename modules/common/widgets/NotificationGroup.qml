@@ -98,11 +98,8 @@ MouseArea { // Notification group area
             easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
         }
         onFinished: () => {
-            root.notifications.forEach((notif) => {
-                Qt.callLater(() => {
-                    Notifications.discardNotification(notif.notificationId);
-                });
-            });
+            const ids = root.notifications.map(notif => notif.notificationId);
+            Qt.callLater(() => Notifications.discardNotifications(ids));
         }
     }
 

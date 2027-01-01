@@ -39,9 +39,19 @@ Singleton {
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
         property Timer timer
+        property bool discarded: false
+
+        function prepareForRemoval() {
+            // Dismissing a tracked notification also clears its object later.
+            discarded = true;
+            if (timer) {
+                timer.stop();
+                timer.destroy();
+            }
+        }
 
         onNotificationChanged: {
-            if (notification === null) {
+            if (notification === null && !discarded) {
                 root.discardNotification(notificationId);
             }
         }
@@ -71,10 +81,11 @@ Singleton {
         onTriggered: () => {
             const index = root.list.findIndex((notif) => notif.notificationId === notificationId);
             const notifObject = root.list[index];
-            print("[Notifications] Notification timer triggered for ID: " + notificationId + ", transient: " + notifObject?.isTransient);
+            destroy();
+            if (!notifObject) return;
+            notifObject.timer = null;
             if (notifObject.isTransient) root.discardNotification(notificationId);
             else root.timeoutNotification(notificationId);
-            destroy()
         }
     }
 
@@ -209,41 +220,46 @@ Singleton {
     }
 
     function discardNotification(id) {
-        console.log("[Notifications] Discarding notification with ID: " + id);
-        const index = root.list.findIndex((notif) => notif.notificationId === id);
-        const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
-        if (index !== -1) {
-            if (root.list[index].unread) {
-                root.unread = Math.max(0, root.unread - 1);
-            }
-            if (root.replyingNotificationId === id) {
+        root.discardNotifications([id]);
+    }
+
+    function discardNotifications(ids) {
+        const selected = new Set(ids);
+        let removedUnread = 0;
+        const remaining = root.list.filter(notif => {
+            if (!selected.has(notif.notificationId))
+                return true;
+            notif.prepareForRemoval();
+            if (notif.unread)
+                removedUnread++;
+            return false;
+        });
+        if (remaining.length !== root.list.length) {
+            root.unread = Math.max(0, root.unread - removedUnread);
+            if (selected.has(root.replyingNotificationId))
                 root.replyingNotificationId = -1;
-            }
-            root.list.splice(index, 1);
-            notifFileView.setText(stringifyList(root.list));
-            triggerListChange()
+            root.list = remaining;
+            notifFileView.setText(stringifyList(remaining));
         }
-        if (notifServerIndex !== -1) {
-            notifServer.trackedNotifications.values[notifServerIndex].dismiss()
-        }
-        root.discard(id); // Emit signal
+        // Snapshot before dismissing, since dismiss() changes the tracked list.
+        const tracked = notifServer.trackedNotifications.values.filter(notif => selected.has(notif.id + root.idOffset));
+        tracked.forEach(notif => notif.dismiss());
+        selected.forEach(id => root.discard(id));
     }
 
     function discardNotificationsImmediately(ids) {
         root.suppressRemoveAnimation = true;
         suppressRemoveAnimTimer.restart();
-        ids.forEach((id) => {
-            root.discardNotification(id);
-        });
+        root.discardNotifications(ids);
     }
 
     function discardAllNotifications() {
+        root.list.forEach(notif => notif.prepareForRemoval());
         root.list = []
         root.unread = 0
         root.replyingNotificationId = -1
-        triggerListChange()
         notifFileView.setText(stringifyList(root.list));
-        notifServer.trackedNotifications.values.forEach((notif) => {
+        notifServer.trackedNotifications.values.slice().forEach((notif) => {
             notif.dismiss()
         })
         root.discardAll();
@@ -306,10 +322,6 @@ Singleton {
             console.log("Notification not found in server: " + id)
         }
         root.discardNotification(id);
-    }
-
-    function triggerListChange() {
-        root.list = root.list.slice(0)
     }
 
     function refresh() {

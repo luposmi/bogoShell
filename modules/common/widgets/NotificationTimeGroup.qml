@@ -72,7 +72,7 @@ SwipeToDismiss {
         if (atOnce)
             Notifications.discardNotificationsImmediately(ids);
         else
-            ids.forEach(id => Notifications.discardNotification(id));
+            Notifications.discardNotifications(ids);
     }
     function deleteSelected() {
         const index = root.expanded ? root.indexOfSelected() : -1;

@@ -21,24 +21,30 @@ Scope {
     // (MenuFocus.keyboardFocus): Hyprland then focuses the window under the pointer. Dropping straight to
     // none, or destroying the window, makes Hyprland refocus the last focused window instead, which is
     // on the workspace where the overlay was opened.
-    property bool closing: false
+    // Keep the same window through the handover. Binding the loader directly to overlayOpen
+    // would unload it before its close handler could start the timer.
+    property bool keepLoaded: false
+    Component.onCompleted: root.keepLoaded = GlobalStates.overlayOpen
     Connections {
         target: GlobalStates
         function onOverlayOpenChanged() {
-            root.closing = !GlobalStates.overlayOpen;
-            if (root.closing)
+            if (GlobalStates.overlayOpen) {
+                closingTimer.stop();
+                root.keepLoaded = true;
+            } else {
                 closingTimer.restart();
+            }
         }
     }
     Timer {
         id: closingTimer
         interval: 600 // Longer than MenuFocus keeps a closed menu on demand
-        onTriggered: root.closing = false
+        onTriggered: root.keepLoaded = false
     }
 
     Loader {
         id: overlayLoader
-        active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets || root.closing
+        active: root.keepLoaded || OverlayContext.hasPinnedWidgets
         sourceComponent: PanelWindow {
             id: overlayWindow
             exclusionMode: ExclusionMode.Ignore
@@ -89,7 +95,10 @@ Scope {
                 target: GlobalStates
                 function onOverlayOpenChanged() {
                     MenuFocus.track(overlayWindow, GlobalStates.overlayOpen);
-                    delayedGrabTimer.restart();
+                    if (GlobalStates.overlayOpen)
+                        delayedGrabTimer.restart();
+                    else
+                        grab.active = false;
                 }
             }
 

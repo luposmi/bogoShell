@@ -20,8 +20,10 @@ TESTS = Path(__file__).resolve().parent
 
 def messages():
     """The oldest first, as the shell saves them."""
-    texts = [("notify-send", title, "1") for title in ("Script", "Other script", "Script")] + [("Power", "Battery", "critical")] + [("Builds", "Failed", "1")] + [("Builds", "Done", "1")] * 6 \
-        + [("Mail", title, "1") for title in ("First", "Second", "Third")]
+    texts = ([("notify-send", title, "1") for title in ("Script", "Other script", "Script")]
+             + [("Power", "Battery", "critical")] * 2
+             + [("Builds", "Failed", "1")] + [("Builds", "Done", "1")] * 50
+             + [("Mail", title, "1") for title in ("First", "Second", "Third")])
     start = time.time() * 1000 - 60000 * len(texts)
     return [{"notificationId": i + 1, "actions": [], "appIcon": "", "appName": app, "body": f"Text of {title}",
              "image": "", "summary": title, "time": start + 60000 * i, "urgency": urgency}
@@ -48,6 +50,7 @@ def main():
                                 env=environment, capture_output=True, text=True, timeout=60)
         output = result.stdout + result.stderr
         assert "PASS:" in output and "FAIL:" not in output, output
+        assert [n["summary"] for n in json.loads(saved.read_text())] == ["Script", "Other script", "Script", "Failed"]
         print(next(line for line in output.splitlines() if "PASS:" in line).split("PASS: ", 1)[1])
 
 

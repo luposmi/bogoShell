@@ -102,6 +102,12 @@ StyledOverlayWidget {
         }
     }
 
+    function goToWindow(address) {
+        // The overlay stays mapped during keyboard handover and indefinitely for pinned widgets.
+        WindowFocus.focus(address);
+        GlobalStates.overlayOpen = false;
+    }
+
     onKeyPressed: event => {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier))
             return;
@@ -137,8 +143,7 @@ StyledOverlayWidget {
             if (index >= 0)
                 root.select(index);
         } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && root.selected?.address) {
-            WindowFocus.focusAfterClose(root.selected.address, "quickshell:overlay");
-            GlobalStates.overlayOpen = false;
+            root.goToWindow(root.selected.address);
         } else {
             return;
         }
@@ -317,10 +322,7 @@ StyledOverlayWidget {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: root.select(row.index)
-                        onDoubleClicked: if (row.modelData.address) {
-                            WindowFocus.focusAfterClose(row.modelData.address, "quickshell:overlay");
-                            GlobalStates.overlayOpen = false;
-                        }
+                        onDoubleClicked: if (row.modelData.address) root.goToWindow(row.modelData.address)
                     }
 
                     RowLayout {

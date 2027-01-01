@@ -12,6 +12,14 @@ ShellRoot {
     id: root
     property int step: 0
     property bool busy: false // Sending events lets timers run
+    property int listChanges: 0
+    property var discarded: []
+
+    Connections {
+        target: Notifications
+        function onListChanged() { root.listChanges++; }
+        function onDiscard(id) { root.discarded.push(id); }
+    }
 
     PanelWindow {
         id: window
@@ -63,8 +71,8 @@ ShellRoot {
             check(Notifications.appNameList, ["Mail", "Builds", "Power", "Script", "Other script"], "groups, the latest first, by title if sent with notify-send");
             check(cursor(), ["Mail", ""], "the first group is selected");
             check(group().entries.map(copies => copies.length), [1, 1, 1], "different messages stay apart");
-            check(list.itemAtIndex(1).entries.map(copies => copies.length), [6, 1], "the same message is one entry");
-            check(list.itemAtIndex(1).entries[0].map(n => n.time > 0), Array(6).fill(true), "with all its times");
+            check(list.itemAtIndex(1).entries.map(copies => copies.length), [50, 1], "the same message is one entry");
+            check(list.itemAtIndex(1).entries[0].every(n => n.time > 0), true, "with all its times");
             list.moveSelection(1);
             check(cursor(), ["Builds", ""], "down passes a collapsed group");
             list.moveSelection(-1);
@@ -84,7 +92,18 @@ ShellRoot {
             check(cursor(), ["Mail", "First"], "up enters the group above at its end");
             list.moveSelection(1);
             check(cursor(), ["Builds", "Done"], "down enters the next one at its start");
+            const copies = group().entries[0];
+            const ids = copies.map(n => n.notificationId);
+            copies[0].unread = copies[1].unread = group().entries[1][0].unread = true;
+            Notifications.unread = 3;
+            Notifications.replyingNotificationId = ids[1];
+            root.listChanges = 0;
+            root.discarded = [];
             list.deleteSelected();
+            check(root.listChanges, 1, "one history update for all copies");
+            check(root.discarded, ids, "each copy signals dismissal once");
+            check(Notifications.unread, 1, "only the remaining unread message counts");
+            check(Notifications.replyingNotificationId, -1, "dismissal closes the active reply");
         },
         () => {
             check(titles("Builds"), ["Failed"], "a repeated message goes away as a whole");
@@ -118,11 +137,15 @@ ShellRoot {
             check(cursor(), ["Power", "Battery"], "a right click expands a group");
             driver.mouseClick(list, at.x, at.y, Qt.RightButton);
             check(group().expanded, false, "and collapses it");
+            root.listChanges = 0;
+            root.discarded = [];
             driver.mouseClick(list, at.x, at.y, Qt.MiddleButton);
         },
         () => {},
         () => {
             check(Notifications.appNameList, ["Builds", "Script", "Other script"], "a middle click on a collapsed group dismisses all of it");
+            check(root.listChanges, 1, "animated group dismissal also updates history once");
+            check(root.discarded.length, 2, "both animated messages signal dismissal");
             console.log("PASS: keys, repeated messages and the mouse in the sidebar's notifications");
             Qt.quit();
         }
