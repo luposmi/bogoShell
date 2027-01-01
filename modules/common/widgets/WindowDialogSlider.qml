@@ -11,22 +11,36 @@ Column {
     id: root
 
     property alias text: sliderName.text
+    property string valueText: ""
     property alias from: sliderWidget.from
     property alias to: sliderWidget.to
     property alias value: sliderWidget.value
+    property alias pressed: sliderWidget.pressed
     property alias tooltipContent: sliderWidget.tooltipContent
     property alias stopIndicatorValues: sliderWidget.stopIndicatorValues
 
     signal moved()
     
     spacing: -2
-    ContentSubsectionLabel {
-        id: sliderName
-        visible: text?.length > 0
-        text: ""
+    RowLayout {
+        visible: root.text.length > 0 || root.valueText.length > 0
         anchors {
             left: parent.left
             right: parent.right
+        }
+        spacing: 8
+        ContentSubsectionLabel {
+            id: sliderName
+            Layout.fillWidth: true
+            text: ""
+        }
+        StyledText {
+            visible: root.valueText.length > 0
+            text: root.valueText
+            font.family: Appearance.font.family.numbers
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            font.weight: Font.Medium
+            color: Appearance.colors.colSubtext
         }
     }
     StyledSlider {

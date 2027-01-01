@@ -64,10 +64,11 @@ Slider {
     from: 0
     to: 1
 
-    Behavior on value { // This makes the adjusted value (like volume) shift smoothly
+    Behavior on value { // Scale-independent so wide ranges (e.g. 6500–1200 K) track just as fast as 0–1
         enabled: !root.pressed
-        SmoothedAnimation {
-            velocity: Appearance.animation.elementMoveFast.velocity
+        NumberAnimation {
+            duration: 80
+            easing.type: Easing.OutCubic
         }
     }
 

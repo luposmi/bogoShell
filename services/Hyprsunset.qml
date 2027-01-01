@@ -46,8 +46,22 @@ Singleton {
         reEvaluate();
     }
 
+    // callLater: the hour and minute properties follow one by one
+    onFromChanged: Qt.callLater(root.applySchedule)
+    onToChanged: Qt.callLater(root.applySchedule)
+    function applySchedule() {
+        const before = root.shouldBeOn;
+        root.reEvaluate();
+        if (!root.automatic)
+            return;
+        if (root.shouldBeOn !== before) // The edit decides about right now, over "Enable now"
+            root.manualActive = undefined;
+        if (root.manualActive === undefined && root.temperatureActive !== root.shouldBeOn)
+            root.ensureState();
+    }
+
     function inBetween(t, from, to) {
-        if (from < to) {
+        if (from <= to) {
             return (t >= from && t <= to);
         } else {
             // Wrapped around midnight
